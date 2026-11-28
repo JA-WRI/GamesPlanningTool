@@ -2,6 +2,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { prisma } from '@/lib/prisma';
+import { getGameById } from './games';
 import type {
   SectionCompletion,
   SettingsSectionRoute,
@@ -58,9 +59,30 @@ async function isExampleSetupComplete(gameId: number): Promise<boolean> {
   return hasRequiredText && hasValidGamesDates && hasValidPlanningPeriod;
 }
 
-// TODO(#117): Game Details
 async function isGameDetailsComplete(gameId: number): Promise<boolean> {
-  return false;
+  const game = await getGameById(String(gameId));
+  if (!game) return false;
+
+  const {
+    name,
+    country,
+    city,
+    startDate,
+    endDate,
+    planningPeriodStart,
+    planningPeriodEnd,
+  } = game;
+  return Boolean(
+    name.trim() &&
+    country.trim() &&
+    city.trim() &&
+    startDate &&
+    endDate &&
+    endDate >= startDate &&
+    planningPeriodStart &&
+    planningPeriodEnd &&
+    planningPeriodEnd >= planningPeriodStart,
+  );
 }
 
 // TODO(#118): Participating NSOs

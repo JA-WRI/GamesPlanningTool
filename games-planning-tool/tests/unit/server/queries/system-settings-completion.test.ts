@@ -31,7 +31,7 @@ type MockGame = {
   [K in keyof typeof validGame]: (typeof validGame)[K] | null;
 };
 
-function mockGame(game: Partial<MockGame> | null) {
+function mockGame(game: (Partial<MockGame> & { isActive?: boolean }) | null) {
   findUnique.mockResolvedValue(
     (game === null ? null : { ...validGame, ...game }) as never,
   );
@@ -55,7 +55,6 @@ describe('getSectionCompletion', () => {
 
   it('marks sections whose check is not filled in yet as not complete', async () => {
     const result = await getSectionCompletion(2);
-    expect(result['game-details']).toBe(false);
     expect(result['participating-nsos']).toBe(false);
     expect(result.properties).toBe(false);
     expect(result['planning-deadlines']).toBe(false);
@@ -124,5 +123,30 @@ describe('example completion check', () => {
       planningPeriodEnd: null,
     });
     expect((await getSectionCompletion(16))['example-setup']).toBe(false);
+  });
+});
+
+describe('Game Details completion check', () => {
+  it.each([
+    ['complete', {}, true],
+    ['archived and complete', { isActive: false }, true],
+    ['missing game', null, false],
+    ['blank name', { name: '  ' }, false],
+    ['blank country', { country: '' }, false],
+    ['blank city', { city: '  ' }, false],
+    ['missing Games start', { startDate: null }, false],
+    ['missing Games end', { endDate: null }, false],
+    ['missing planning start', { planningPeriodStart: null }, false],
+    ['missing planning end', { planningPeriodEnd: null }, false],
+    ['reversed Games dates', { endDate: new Date('2024-07-01') }, false],
+    [
+      'reversed planning period',
+      { planningPeriodEnd: new Date('2022-12-31') },
+      false,
+    ],
+  ] as const)('handles %s', async (_label, game, expected) => {
+    findUnique.mockReset();
+    mockGame(game);
+    expect((await getSectionCompletion(21))['game-details']).toBe(expected);
   });
 });

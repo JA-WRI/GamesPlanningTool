@@ -121,13 +121,24 @@ describe('getGameById', () => {
   });
 
   it('looks the Game up by its numeric id, without filtering out archived Games', async () => {
-    const game = { id: 8, name: 'Paris 2024' };
+    const game = {
+      id: 8,
+      name: 'Paris 2024',
+      country: 'France',
+      city: 'Paris',
+      startDate: new Date('2024-07-26'),
+      endDate: new Date('2024-08-11'),
+      planningPeriodStart: null,
+      planningPeriodEnd: null,
+      isActive: false,
+    };
     findUnique.mockResolvedValue(game as never);
 
     expect(await getGameById('8')).toEqual(game);
-    expect(findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 8 } }),
-    );
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: 8 },
+      select: Object.fromEntries(Object.keys(game).map((key) => [key, true])),
+    });
   });
 
   it('returns null when no Game has the id', async () => {
