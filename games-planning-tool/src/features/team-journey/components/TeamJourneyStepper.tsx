@@ -42,7 +42,7 @@ export default function TeamJourneyStepper({
   return (
     <nav
       aria-label="Team journey steps"
-      className="mb-6 rounded-xl bg-surface px-16 py-6 shadow-md"
+      className="mb-6 rounded-xl bg-surface px-16 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.12)]"
     >
       <ol className="flex items-center">
         {JOURNEY_STEPS.map((step, index) => {
