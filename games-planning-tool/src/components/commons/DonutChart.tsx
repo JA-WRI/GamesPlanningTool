@@ -134,42 +134,64 @@ function HoverTrackingPie({
   onHover: (tooltip: TooltipState) => void;
   onSegmentClick?: (segment: ChartSegment, index: number) => void;
 }) {
+  const chartRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = chartRef.current;
+    if (!container) return;
+
+    const handlePointerUp = (event: PointerEvent) => {
+      const target = event.target as Element;
+      const sector = target.closest('.recharts-sector');
+
+      if (!sector) return;
+
+      const index = Number(sector.getAttribute('data-recharts-item-index'));
+
+      if (Number.isInteger(index) && segments[index]) {
+        console.log('Safari sector clicked:', segments[index].label);
+        onSegmentClick?.(segments[index], index);
+      }
+    };
+
+    container.addEventListener('pointerup', handlePointerUp);
+
+    return () => {
+      container.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [segments, onSegmentClick]);
+
   return (
-    <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
-        <Pie
-          data={segments}
-          dataKey="value"
-          nameKey="label"
-          innerRadius="50%"
-          outerRadius="95%"
-          startAngle={90}
-          endAngle={-270}
-          paddingAngle={1}
-          stroke="none"
-          isAnimationActive={false}
-          onMouseEnter={(entry, index, event) =>
-            handleSectorEnter(entry, index, event, segments, total, onHover)
-          }
-          onMouseLeave={() => onHover(null)}
-          onClick={
-            onSegmentClick
-              ? (_entry, index, event) => {
-                  // The card this chart lives in is itself clickable and
-                  // opens the panel to a default status; stop the event
-                  // here so a sector click only reports its own segment.
-                  event?.stopPropagation?.();
-                  onSegmentClick(segments[index], index);
-                }
-              : undefined
-          }
-        >
-          {segments.map((segment, index) => (
-            <Cell key={`segment-${index}`} fill={segment.color} />
-          ))}
-        </Pie>
-      </PieChart>
-    </ResponsiveContainer>
+    <div ref={chartRef} className="h-full w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={segments}
+            dataKey="value"
+            nameKey="label"
+            innerRadius="50%"
+            outerRadius="95%"
+            startAngle={90}
+            endAngle={-270}
+            paddingAngle={1}
+            stroke="none"
+            isAnimationActive={false}
+            onMouseEnter={(entry, index, event) =>
+              handleSectorEnter(entry, index, event, segments, total, onHover)
+            }
+            onMouseLeave={() => onHover(null)}
+          >
+            {segments.map((segment, index) => (
+              <Cell
+                key={`segment-${index}`}
+                fill={segment.color}
+                style={{ pointerEvents: 'all' }}
+              />
+            ))}
+          </Pie>
+        </PieChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 
@@ -195,7 +217,7 @@ export default function DonutChart({
       ref={containerRef}
       className={`relative overflow-visible ${className} ${
         onSegmentClick
-          ? '[&_.recharts-sector]:cursor-pointer [&_.recharts-sector]:transition-opacity [&_.recharts-sector:hover]:opacity-80'
+          ? '[&_.recharts-sector]:cursor-pointer [&_.recharts-sector]:pointer-events-auto [&_.recharts-sector]:transition-opacity [&_.recharts-sector:hover]:opacity-80'
           : ''
       }`}
       onMouseLeave={() => setTooltip(null)}
