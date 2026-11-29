@@ -12,6 +12,7 @@ type DonutChartProps = {
   // When provided, each sector becomes clickable (with a hover affordance)
   // and reports which segment was clicked.
   onSegmentClick?: (segment: ChartSegment, index: number) => void;
+  ariaLabel?: string;
 };
 
 type TooltipState = {
@@ -203,6 +204,7 @@ export default function DonutChart({
   segments,
   className = 'h-36 w-full',
   onSegmentClick,
+  ariaLabel = 'Donut chart',
 }: DonutChartProps) {
   const [tooltip, setTooltip] = useState<TooltipState>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -219,6 +221,7 @@ export default function DonutChart({
           ? '[&_.recharts-sector]:cursor-pointer [&_.recharts-sector]:pointer-events-auto [&_.recharts-sector]:transition-opacity [&_.recharts-sector:hover]:opacity-80'
           : ''
       }`}
+      aria-label={ariaLabel}
       onMouseLeave={() => setTooltip(null)}
     >
       <HoverTrackingPie

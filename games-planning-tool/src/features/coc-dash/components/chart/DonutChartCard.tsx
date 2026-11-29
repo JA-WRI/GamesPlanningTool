@@ -8,6 +8,7 @@ type DonutChartCardProps = {
   onClick: () => void;
   onSegmentClick?: (segment: ChartSegment, index: number) => void;
   isSelected: boolean;
+  ariaLabel?: string;
 };
 
 export default function DonutChartCard({
@@ -32,6 +33,7 @@ export default function DonutChartCard({
         <DonutChart
           segments={segments}
           className="mb-6 h-36 w-full"
+          ariaLabel="NSO Progress Distribution"
           onSegmentClick={onSegmentClick}
         />
       </span>
