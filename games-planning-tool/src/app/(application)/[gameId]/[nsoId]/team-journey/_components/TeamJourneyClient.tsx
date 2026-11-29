@@ -121,13 +121,14 @@ export default function TeamJourneyClient({
         statuses={stepStatuses}
         onStepChange={goToStep}
       />
+      {/* outside the steps, so a save that fails after switching step is still seen */}
+      {saveFailed && (
+        <Alert severity="error">
+          Your last change was not saved. Please try again.
+        </Alert>
+      )}
       {/* hidden instead of removed, so unsaved edits stay when switching steps */}
       <div hidden={currentStep !== 1}>
-        {saveFailed && (
-          <Alert severity="error">
-            Your last change was not saved. Please try again.
-          </Alert>
-        )}
         <TeamSizeStep
           teamSize={teamSize}
           onTeamSizeSave={async (next) => {
