@@ -152,4 +152,38 @@ describe('DonutChart', () => {
 
     expect(onSegmentClick).toHaveBeenNthCalledWith(2, segments[1], 1);
   });
+
+  it('does not call onSegmentClick when pointer up occurs outside a segment', () => {
+    const onSegmentClick = vi.fn();
+
+    const { container } = render(
+      <DonutChart segments={segments} onSegmentClick={onSegmentClick} />,
+    );
+
+    const chartContainer = container.querySelector(
+      '.recharts-responsive-container',
+    );
+
+    expect(chartContainer).not.toBeNull();
+
+    fireEvent.pointerUp(chartContainer!);
+
+    expect(onSegmentClick).not.toHaveBeenCalled();
+  });
+
+  it('handles pointerup events (Safari compatibility)', () => {
+    const onSegmentClick = vi.fn();
+
+    const { container } = render(
+      <DonutChart segments={segments} onSegmentClick={onSegmentClick} />,
+    );
+
+    const sector = container.querySelector('.recharts-sector');
+    expect(sector).not.toBeNull();
+
+    fireEvent.pointerUp(sector!);
+
+    expect(onSegmentClick).toHaveBeenCalledTimes(1);
+    expect(onSegmentClick).toHaveBeenCalledWith(segments[0], 0);
+  });
 });
