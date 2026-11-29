@@ -46,23 +46,29 @@ export default function TeamJourneyStepper({
     >
       <ol className="flex items-center">
         {JOURNEY_STEPS.map((step, index) => {
-          const number = index + 1;
-          const state = getStepState(number, currentStep, statuses[step.key]);
+          const stepNumber = index + 1;
+          const state = getStepState(
+            stepNumber,
+            currentStep,
+            statuses[step.key],
+          );
           const isLast = index === JOURNEY_STEPS.length - 1;
           return (
             <Fragment key={step.key}>
               <li>
                 <button
                   type="button"
-                  onClick={() => onStepChange(number)}
+                  onClick={() => onStepChange(stepNumber)}
                   aria-current={state === 'current' ? 'step' : undefined}
-                  // grey background on hover so the steps look clickable
-                  className="-mx-3 -my-2 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-gray-100"
+                  // grey hover only on the other steps, clicking the open one does nothing
+                  className={`-mx-3 -my-2 flex items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${state === 'current' ? 'cursor-default' : 'cursor-pointer hover:bg-gray-100'}`}
                 >
                   <StepCircle state={state} />
                   {/* the text sits next to the circle, like the mockup */}
                   <span className="flex flex-col">
-                    <span className="text-xs text-muted">Step {number}</span>
+                    <span className="text-xs text-muted">
+                      Step {stepNumber}
+                    </span>
                     <span
                       className={`text-sm font-semibold ${state === 'current' ? 'text-warning' : 'text-foreground'}`}
                     >
