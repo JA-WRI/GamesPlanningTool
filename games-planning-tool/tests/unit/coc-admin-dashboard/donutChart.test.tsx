@@ -186,4 +186,15 @@ describe('DonutChart', () => {
     expect(onSegmentClick).toHaveBeenCalledTimes(1);
     expect(onSegmentClick).toHaveBeenCalledWith(segments[0], 0);
   });
+
+  it('provides an accessible label for the chart', () => {
+    const { container } = render(
+      <DonutChart segments={segments} ariaLabel="NSO progress distribution" />,
+    );
+
+    expect(container.firstChild).toHaveAttribute(
+      'aria-label',
+      'NSO progress distribution',
+    );
+  });
 });

@@ -40,7 +40,7 @@ describe('DonutChartCard', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Team Size' }));
+    await userEvent.click(screen.getByRole('button', { name: /Team Size/ }));
 
     expect(onClick).toHaveBeenCalledOnce();
   });
@@ -69,5 +69,19 @@ describe('DonutChartCard', () => {
     );
 
     expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
+  });
+  it('provides an accessible label based on the chart title', () => {
+    render(
+      <DonutChartCard
+        title="Registration"
+        segments={segments}
+        onClick={() => {}}
+        isSelected={false}
+      />,
+    );
+
+    expect(
+      screen.getByLabelText('NSO Progress Distribution'),
+    ).toBeInTheDocument();
   });
 });
