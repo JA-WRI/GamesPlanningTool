@@ -26,6 +26,7 @@ export default function DonutChartCard({
           : 'bg-transparent border-transparent hover:bg-[#EF8B64]/2 hover:border-[#EF8B64]/50'
       }`}
       type="button"
+      aria-label={title}
       aria-pressed={isSelected}
       onClick={onClick}
     >
