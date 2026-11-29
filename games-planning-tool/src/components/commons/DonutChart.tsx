@@ -149,7 +149,6 @@ function HoverTrackingPie({
       const index = Number(sector.getAttribute('data-recharts-item-index'));
 
       if (Number.isInteger(index) && segments[index]) {
-        console.log('Safari sector clicked:', segments[index].label);
         onSegmentClick?.(segments[index], index);
       }
     };
