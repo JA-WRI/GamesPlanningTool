@@ -65,6 +65,7 @@ export default function CompletionByStepSection({
             key={d.stepKey}
             title={d.title}
             segments={statusToSegments(d.counts)}
+            ariaLabel={`${d.title} status distribution`}
             onClick={() => onSelectChart(d)}
             onSegmentClick={(segment) =>
               onSelectChart(d, segment.label as Status)
