@@ -17,4 +17,5 @@ List of PR With Over 50% of AI Generated Work
 5. [PR #76](https://github.com/JA-WRI/GamesPlanningTool/pull/76)
 6. [PR #88](https://github.com/JA-WRI/GamesPlanningTool/pull/88)
 7. [PR #80](https://github.com/JA-WRI/GamesPlanningTool/pull/80)
-8. [PR #139](https://github.com/JA-WRI/GamesPlanningTool/pull/139)
+8. [PR #133](https://github.com/JA-WRI/GamesPlanningTool/pull/133)
+9. [PR #139](https://github.com/JA-WRI/GamesPlanningTool/pull/139)
