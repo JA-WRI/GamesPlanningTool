@@ -1,4 +1,4 @@
-//50% or more AI-generated
+// AI contribution: 50% or more AI-generated
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -70,6 +70,7 @@ describe('DonutChartCard', () => {
 
     expect(screen.getByRole('button')).toHaveAttribute('aria-pressed', 'false');
   });
+
   it('provides an accessible label based on the chart title', () => {
     render(
       <DonutChartCard
