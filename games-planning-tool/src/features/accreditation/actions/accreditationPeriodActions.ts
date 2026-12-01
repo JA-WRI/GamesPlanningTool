@@ -21,6 +21,7 @@ type DbIds = { gameId: number; nsoId: string };
 
 const INVALID = 'Some details are missing or invalid.';
 const NOT_ALLOWED = 'You are not allowed to change this NSO.';
+const CLOSED = 'This Game or NSO is no longer active.';
 const NOT_FOUND = 'This period was not found.';
 const SAVE_FAILED = 'The period could not be saved. Please try again.';
 const DELETE_FAILED = 'The period could not be deleted. Please try again.';
@@ -32,7 +33,8 @@ const inScope = (ids: DbIds) => ({
   gameMember: { gameId: ids.gameId, member: { nsoId: ids.nsoId } },
 });
 
-// the ids must be real and the user must be allowed to edit this NSO
+// the ids must be real, the user must be allowed to edit this NSO,
+// and the NSO must take part in an active Game, like the page checks
 async function checkAccess(
   gameId: string,
   nsoId: string,
@@ -40,8 +42,20 @@ async function checkAccess(
   const ids = toDbIds(gameId, nsoId);
   if (!ids) return INVALID;
   if (!(await canEditNso(nsoId))) return NOT_ALLOWED;
-  return ids;
+  const isOpen = await prisma.gameNso.count({
+    where: {
+      gameId: ids.gameId,
+      nsoId: ids.nsoId,
+      game: { isActive: true },
+      nso: { isActive: true },
+    },
+  });
+  return isOpen ? ids : CLOSED;
 }
+
+// only the error message goes to the logs, not the whole db error
+const errorText = (error: unknown) =>
+  error instanceof Error ? error.message : 'unknown error';
 
 // the checks that need the database, null when the period can be saved
 async function findProblem(
@@ -126,7 +140,7 @@ async function checkAndSave(
       { isolationLevel: 'Serializable' },
     );
   } catch (error) {
-    console.error('Saving an accreditation period failed:', error);
+    console.error('Saving an accreditation period failed:', errorText(error));
     return fail(SAVE_FAILED);
   }
 }
@@ -194,7 +208,7 @@ export async function deleteAccreditationPeriod(
     });
     return count ? { ok: true } : fail(NOT_FOUND);
   } catch (error) {
-    console.error('Deleting an accreditation period failed:', error);
+    console.error('Deleting an accreditation period failed:', errorText(error));
     return fail(DELETE_FAILED);
   }
 }
