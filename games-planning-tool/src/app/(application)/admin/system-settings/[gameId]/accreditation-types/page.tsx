@@ -1,3 +1,4 @@
+//50+% AI-generated code
 import { getAccreditationTypes } from '@/server/queries/accreditation-types';
 import AccreditationTypesForm from './AccreditationTypesForm';
 
