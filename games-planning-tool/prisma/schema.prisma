@@ -37,7 +37,7 @@ enum Discipline {
 }
 
 model Game {
-  id                  Int      @id @default(autoincrement())
+  id                  Int       @id @default(autoincrement())
   name                String
   country             String
   city                String
@@ -45,15 +45,16 @@ model Game {
   endDate             DateTime? @map("end_date") @db.Date
   planningPeriodStart DateTime? @map("planning_period_start")
   planningPeriodEnd   DateTime? @map("planning_period_end")
-  isActive            Boolean  @default(true) @map("is_active")
-  createdAt           DateTime @default(now()) @map("created_at")
+  isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at")
 
-  gameNsos        GameNso[]
-  gameMembers     GameMember[]
-  travelers       Traveler[]
-  contacts        Contact[]
-  pgtcDisciplines PgtcDiscipline[]
-  gameProperties GameProperty[]
+  gameNsos               GameNso[]
+  gameMembers            GameMember[]
+  travelers              Traveler[]
+  contacts               Contact[]
+  pgtcDisciplines        PgtcDiscipline[]
+  gameProperties         GameProperty[]
+  gameAccreditationTypes GameAccreditationType[]
 
   @@map("games")
 }
@@ -226,7 +227,7 @@ model Resource {
 
 model Contact {
   id          String      @id @default(uuid())
-  nsoId       String?     @map("nso_id")@db.Uuid
+  nsoId       String?     @map("nso_id") @db.Uuid
   gameId      Int         @map("game_id")
   role        String
   type        ContactType
@@ -238,7 +239,7 @@ model Contact {
   phone       String
 
   game Game @relation(fields: [gameId], references: [id])
-  nso  Nso?  @relation(fields: [nsoId], references: [id])
+  nso  Nso? @relation(fields: [nsoId], references: [id])
 
   @@index([nsoId, gameId])
   @@map("contacts")
@@ -284,6 +285,7 @@ model Draft {
   @@index([updatedAt])
   @@map("drafts")
 }
+
 enum TaskStatus {
   COMPLETE
   SUBMITTED
@@ -382,11 +384,10 @@ model GameProperty {
   @@map("game_properties")
 }
 
-
 // 1 per gameNso, separate for each game an NSO participates in
 model ProgressTracking {
-  id        String   @id @default(uuid()) @db.Uuid
-  gameNsoId String   @unique @map("game_nso_id") @db.Uuid
+  id          String   @id @default(uuid()) @db.Uuid
+  gameNsoId   String   @unique @map("game_nso_id") @db.Uuid
   lastUpdated DateTime @updatedAt @map("last_updated")
 
   contactInfo         TaskStatus @default(NOT_STARTED) @map("contact_info")
@@ -407,8 +408,8 @@ model Traveler {
   gameId             Int    @map("games_id")
   nsoId              String @map("nso_id") @db.Uuid
 
-  numberOfTeamMembers Int       @default(0) @map("number_of_team_members")
-  days                Int       @default(0)
+  numberOfTeamMembers Int @default(0) @map("number_of_team_members")
+  days                Int @default(0)
 
   travelCostInCents        Int @default(0) @map("travel_cost_in_cents")
   accommodationCostInCents Int @default(0) @map("accommodation_cost_in_cents")
@@ -461,4 +462,24 @@ model ConversionRate {
 
   @@unique([fromCurrency, toCurrency])
   @@map("conversion_rates")
+}
+
+model AccreditationType {
+  id                     Int                     @id @default(autoincrement())
+  name                   String                  @unique
+  gameAccreditationTypes GameAccreditationType[]
+
+  @@map("accreditation_types")
+}
+
+model GameAccreditationType {
+  gameId              Int @map("game_id")
+  accreditationTypeId Int @map("accreditation_type_id")
+
+  game              Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  accreditationType AccreditationType @relation(fields: [accreditationTypeId], references: [id])
+
+  @@id([gameId, accreditationTypeId])
+  @@index([accreditationTypeId])
+  @@map("game_accreditation_types")
 }
