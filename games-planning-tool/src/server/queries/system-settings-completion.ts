@@ -1,6 +1,10 @@
 // 50% or more AI generated code
 import 'server-only';
 import { cache } from 'react';
+import {
+  formatGameDate,
+  validateGameDetails,
+} from '@/features/system-settings/gameDetails';
 import { prisma } from '@/lib/prisma';
 import { getGameById } from './games';
 import type {
@@ -63,26 +67,15 @@ async function isGameDetailsComplete(gameId: number): Promise<boolean> {
   const game = await getGameById(String(gameId));
   if (!game) return false;
 
-  const {
-    name,
-    country,
-    city,
-    startDate,
-    endDate,
-    planningPeriodStart,
-    planningPeriodEnd,
-  } = game;
-  return Boolean(
-    name.trim() &&
-    country.trim() &&
-    city.trim() &&
-    startDate &&
-    endDate &&
-    endDate >= startDate &&
-    planningPeriodStart &&
-    planningPeriodEnd &&
-    planningPeriodEnd >= planningPeriodStart,
-  );
+  return validateGameDetails({
+    name: game.name,
+    country: game.country,
+    city: game.city,
+    startDate: formatGameDate(game.startDate),
+    endDate: formatGameDate(game.endDate),
+    planningPeriodStart: formatGameDate(game.planningPeriodStart),
+    planningPeriodEnd: formatGameDate(game.planningPeriodEnd),
+  }).ok;
 }
 
 // TODO(#118): Participating NSOs

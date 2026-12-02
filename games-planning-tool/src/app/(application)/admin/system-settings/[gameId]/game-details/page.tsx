@@ -1,6 +1,7 @@
-// More than 50% AI generated code
+// 50% or more AI generated code
 import { notFound } from 'next/navigation';
 import GameDetailsForm from '@/features/system-settings/components/GameDetailsForm';
+import { formatGameDate } from '@/features/system-settings/gameDetails';
 import { isAdmin } from '@/server/auth/permissions';
 import { getGameById } from '@/server/queries/games';
 
@@ -22,13 +23,10 @@ export default async function GameDetailsPage({
         name: game.name,
         country: game.country,
         city: game.city,
-        startDate: game.startDate?.toISOString().slice(0, 10) ?? '',
-        endDate: game.endDate?.toISOString().slice(0, 10) ?? '',
-        planningPeriodStart:
-          game.planningPeriodStart?.toISOString().slice(0, 10) ?? '',
-        planningPeriodEnd:
-          game.planningPeriodEnd?.toISOString().slice(0, 10) ?? '',
-        isActive: game.isActive,
+        startDate: formatGameDate(game.startDate),
+        endDate: formatGameDate(game.endDate),
+        planningPeriodStart: formatGameDate(game.planningPeriodStart),
+        planningPeriodEnd: formatGameDate(game.planningPeriodEnd),
       }}
     />
   );

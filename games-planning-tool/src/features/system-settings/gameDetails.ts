@@ -1,4 +1,4 @@
-// More than 50% AI generated code
+// 50% or more AI generated code
 export const gameDetailFields = [
   { name: 'name', label: 'Game Name', type: 'text' },
   { name: 'country', label: 'Country', type: 'text' },
@@ -23,40 +23,48 @@ type DateField = Extract<
   { type: 'date' }
 >['name'];
 
-export type GameDetailsInput = Record<DetailField, string> & {
-  isActive: boolean;
-};
+export type GameDetailsInput = Record<DetailField, string>;
 
-function parseDate(value: string): Date | null {
-  if (!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(value);
-  if (
-    !Number.isFinite(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== value
-  ) {
-    return null;
-  }
-  return date;
+export const GAME_DATE_MIN = '2000-01-01';
+export const GAME_DATE_MAX = '2100-12-31';
+export const GAME_DATE_RANGE_ERROR = `Enter a date between ${GAME_DATE_MIN} and ${GAME_DATE_MAX}.`;
+
+export function formatGameDate(date: Date | null): string {
+  return date?.toISOString().split('T')[0] ?? '';
 }
 
-export function validateGameDetails(input: GameDetailsInput) {
-  const errors: Partial<Record<DetailField | 'isActive', string>> = {};
-  const values = {} as Record<DetailField, string>;
-  const dates: Partial<Record<DateField, Date>> = {};
+function parseDate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && formatGameDate(date) === value
+    ? date
+    : null;
+}
 
-  for (const { name, label, type } of gameDetailFields) {
-    const raw = input?.[name];
-    const value = typeof raw === 'string' ? raw.trim() : '';
-    values[name] = value;
-    if (!value) {
-      errors[name] = `${label} is required.`;
-    } else if (type === 'date') {
-      const date = parseDate(value);
-      if (date) dates[name] = date;
-      else errors[name] = 'Enter a valid date.';
-    }
-  }
+function readValues(input: unknown): GameDetailsInput {
+  const fields: Partial<Record<DetailField, unknown>> =
+    input !== null && typeof input === 'object' && !Array.isArray(input)
+      ? input
+      : {};
+  const read = (name: DetailField) => {
+    const value = Object.hasOwn(fields, name) ? fields[name] : undefined;
+    return typeof value === 'string' ? value : '';
+  };
+  return {
+    name: read('name').trim(),
+    country: read('country').trim(),
+    city: read('city').trim(),
+    startDate: read('startDate'),
+    endDate: read('endDate'),
+    planningPeriodStart: read('planningPeriodStart'),
+    planningPeriodEnd: read('planningPeriodEnd'),
+  };
+}
 
+function validateDateRanges(
+  dates: Partial<Record<DateField, Date>>,
+  errors: Partial<Record<DetailField, string>>,
+) {
   const { startDate, endDate, planningPeriodStart, planningPeriodEnd } = dates;
   if (startDate && endDate && endDate < startDate) {
     errors.endDate = 'Games End Date must be on or after Games Start Date.';
@@ -69,32 +77,48 @@ export function validateGameDetails(input: GameDetailsInput) {
     errors.planningPeriodEnd =
       'Planning Period End Date must be on or after Planning Period Start Date.';
   }
-  const isActive = input?.isActive;
-  if (typeof isActive !== 'boolean') errors.isActive = 'Select a valid status.';
+}
+
+export function validateGameDetails(input: unknown) {
+  const values = readValues(input);
+  const errors: Partial<Record<DetailField, string>> = {};
+  const dates: Partial<Record<DateField, Date>> = {};
+
+  for (const { name, label, type } of gameDetailFields) {
+    const value = values[name];
+    if (!value.trim()) {
+      errors[name] = `${label} is required.`;
+    } else if (type === 'date') {
+      const date = parseDate(value);
+      if (!date) errors[name] = 'Enter a valid date in YYYY-MM-DD format.';
+      else if (value < GAME_DATE_MIN || value > GAME_DATE_MAX)
+        errors[name] = GAME_DATE_RANGE_ERROR;
+      else dates[name] = date;
+    }
+  }
+
+  validateDateRanges(dates, errors);
+  const { startDate, endDate, planningPeriodStart, planningPeriodEnd } = dates;
 
   if (
     Object.keys(errors).length ||
     !startDate ||
     !endDate ||
     !planningPeriodStart ||
-    !planningPeriodEnd ||
-    typeof isActive !== 'boolean'
+    !planningPeriodEnd
   ) {
     return { ok: false as const, errors };
   }
 
   return {
     ok: true as const,
-    values: { ...values, isActive },
+    values,
     data: {
-      name: values.name,
-      country: values.country,
-      city: values.city,
+      ...values,
       startDate,
       endDate,
       planningPeriodStart,
       planningPeriodEnd,
-      isActive,
     },
   };
 }

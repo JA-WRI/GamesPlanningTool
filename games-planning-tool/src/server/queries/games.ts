@@ -1,4 +1,4 @@
-// getGameById details selection and updateGame were generated with AI.
+// Less than 50% AI generated code
 import 'server-only';
 import { cache } from 'react';
 import { connection } from 'next/server';
@@ -97,7 +97,11 @@ export async function removeGame(id: number) {
 }
 
 export async function updateGameActive(id: number, isActive: boolean) {
-  return updateGame(id, { isActive });
+  return prisma.game.update({
+    where: { id },
+    data: { isActive },
+    select: { id: true },
+  });
 }
 
 export async function updateGame(
@@ -110,7 +114,6 @@ export async function updateGame(
     endDate?: Date;
     planningPeriodStart?: Date;
     planningPeriodEnd?: Date;
-    isActive: boolean;
   },
 ) {
   return prisma.game.update({

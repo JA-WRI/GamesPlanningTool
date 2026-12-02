@@ -1,15 +1,12 @@
-// More than 50% AI generated code
+// 50% or more AI generated code
 'use server';
 
 import { revalidatePath } from 'next/cache';
 import { assertAdmin } from '@/server/auth/permissions';
 import { updateGame } from '@/server/queries/games';
-import {
-  validateGameDetails,
-  type GameDetailsInput,
-} from '@/features/system-settings/gameDetails';
+import { validateGameDetails } from '@/features/system-settings/gameDetails';
 
-export async function updateGameDetails(id: number, input: GameDetailsInput) {
+export async function updateGameDetails(id: number, input: unknown) {
   await assertAdmin('Only admins can manage games.');
   if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
     return { ok: false as const, error: 'Invalid game ID.' };
@@ -27,7 +24,12 @@ export async function updateGameDetails(id: number, input: GameDetailsInput) {
   try {
     await updateGame(id, result.data);
   } catch (error) {
-    if ((error as { code?: string })?.code === 'P2025') {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      error.code === 'P2025'
+    ) {
       return { ok: false as const, error: 'This game no longer exists.' };
     }
     console.error('updateGameDetails failed:', error);

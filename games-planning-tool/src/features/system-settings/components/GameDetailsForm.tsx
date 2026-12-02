@@ -1,130 +1,87 @@
-// More than 50% AI generated code
+// 50% or more AI generated code
 'use client';
 
-import { useRef, useState } from 'react';
 import Alert from '@mui/material/Alert';
-import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
+import { useSettingsForm } from '@/hooks/useSettingsForm';
 import { updateGameDetails } from '../actions/updateGameDetails';
 import {
+  GAME_DATE_MAX,
+  GAME_DATE_MIN,
   gameDetailFields,
   validateGameDetails,
   type GameDetailsInput,
 } from '../gameDetails';
 
-export default function GameDetailsForm({
-  gameId,
-  initialValues,
+type FormProps = { gameId: number; initialValues: GameDetailsInput };
+type Field = (typeof gameDetailFields)[number];
+
+function GameDetailsField({
+  field: { name, label, type },
+  form,
 }: {
-  gameId: number;
-  initialValues: GameDetailsInput;
+  field: Field;
+  form: ReturnType<typeof useSettingsForm<GameDetailsInput>>;
 }) {
-  const [saved, setSaved] = useState(initialValues);
-  const [values, setValues] = useState(initialValues);
-  const [isSaving, setIsSaving] = useState(false);
-  const [message, setMessage] = useState<{
-    severity: 'error' | 'success';
-    text: string;
-  }>();
-  const submitting = useRef(false);
-  const isDirty =
-    values.isActive !== saved.isActive ||
-    gameDetailFields.some(({ name }) => values[name] !== saved[name]);
-  const validation = validateGameDetails(values);
-  const errors = isDirty && !validation.ok ? validation.errors : {};
-
-  function change<K extends keyof GameDetailsInput>(
-    name: K,
-    value: GameDetailsInput[K],
-  ) {
-    setValues((current) => ({ ...current, [name]: value }));
-    setMessage(undefined);
-  }
-
-  async function save() {
-    if (!isDirty || !validation.ok || submitting.current) return;
-    submitting.current = true;
-    setIsSaving(true);
-    setMessage(undefined);
-    try {
-      const result = await updateGameDetails(gameId, values);
-      if (!result.ok) {
-        setMessage({ severity: 'error', text: result.error });
-        return;
+  return (
+    <TextField
+      id={`game-details-${name}`}
+      className={name === 'name' ? 'sm:col-span-2' : undefined}
+      label={label}
+      type={type}
+      value={form.values[name]}
+      required
+      disabled={form.isSaving}
+      size="small"
+      error={Boolean(form.errors[name])}
+      helperText={form.errors[name]}
+      onChange={(event) => form.change(name, event.target.value)}
+      slotProps={
+        type === 'date'
+          ? {
+              inputLabel: { shrink: true },
+              htmlInput: { min: GAME_DATE_MIN, max: GAME_DATE_MAX },
+            }
+          : undefined
       }
-      setSaved(result.values);
-      setValues(result.values);
-      setMessage({ severity: 'success', text: 'Game details saved.' });
-    } catch (error) {
-      console.error('updateGameDetails failed:', error);
-      setMessage({
-        severity: 'error',
-        text: 'Could not save game details. Please try again.',
-      });
-    } finally {
-      submitting.current = false;
-      setIsSaving(false);
-    }
-  }
+    />
+  );
+}
+
+export default function GameDetailsForm({ gameId, initialValues }: FormProps) {
+  const form = useSettingsForm({
+    initialValues,
+    validate: validateGameDetails,
+    persist: (values) => updateGameDetails(gameId, values),
+    successMessage: 'Game details saved.',
+    failureMessage: 'Could not save game details. Please try again.',
+  });
 
   return (
     <SettingsSectionCard
       title="Game Details"
-      isDirty={isDirty}
-      errorCount={Object.keys(errors).length}
-      isSaving={isSaving}
-      onSave={save}
-      onCancel={() => {
-        setValues(saved);
-        setMessage(undefined);
-      }}
+      isDirty={form.isDirty}
+      errorCount={Object.keys(form.errors).length}
+      isSaving={form.isSaving}
+      onSave={form.save}
+      onCancel={form.cancel}
     >
       <form
         aria-label="Game Details"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          void save();
+          void form.save();
         }}
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+        className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2"
       >
-        {gameDetailFields.map(({ name, label, type }) => (
-          <TextField
-            key={name}
-            id={`game-details-${name}`}
-            className={name === 'name' ? 'sm:col-span-2' : undefined}
-            label={label}
-            type={type}
-            value={values[name]}
-            required
-            disabled={isSaving}
-            size="small"
-            error={Boolean(errors[name])}
-            helperText={errors[name]}
-            onChange={(event) => change(name, event.target.value)}
-            slotProps={
-              type === 'date' ? { inputLabel: { shrink: true } } : undefined
-            }
-          />
+        {gameDetailFields.map((field) => (
+          <GameDetailsField key={field.name} field={field} form={form} />
         ))}
-        <TextField
-          id="game-details-status"
-          label="Status"
-          select
-          value={values.isActive ? 'active' : 'archived'}
-          size="small"
-          disabled={isSaving}
-          onChange={(event) =>
-            change('isActive', event.target.value === 'active')
-          }
-        >
-          <MenuItem value="active">Active</MenuItem>
-          <MenuItem value="archived">Archived</MenuItem>
-        </TextField>
-        {message && (
-          <Alert severity={message.severity} className="sm:col-span-2">
-            {message.text}
+        {form.message && (
+          <Alert severity={form.message.severity} className="sm:col-span-2">
+            {form.message.text}
           </Alert>
         )}
       </form>

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// AI usage -> 100%
+// 50% or more AI generated code
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The real package throws outside Next's server environment.
@@ -138,6 +138,17 @@ describe('Game Details completion check', () => {
     ['missing Games end', { endDate: null }, false],
     ['missing planning start', { planningPeriodStart: null }, false],
     ['missing planning end', { planningPeriodEnd: null }, false],
+    ['before supported years', { startDate: new Date('1999-12-31') }, false],
+    [
+      'after supported years',
+      { planningPeriodEnd: new Date('2101-01-01') },
+      false,
+    ],
+    [
+      'supported boundary years',
+      { startDate: new Date('2000-01-01'), endDate: new Date('2100-12-31') },
+      true,
+    ],
     ['reversed Games dates', { endDate: new Date('2024-07-01') }, false],
     [
       'reversed planning period',
