@@ -1,0 +1,124 @@
+// 50% or more AI generated code
+export const gameDetailFields = [
+  { name: 'name', label: 'Game Name', type: 'text' },
+  { name: 'country', label: 'Country', type: 'text' },
+  { name: 'city', label: 'City', type: 'text' },
+  { name: 'startDate', label: 'Games Start Date', type: 'date' },
+  { name: 'endDate', label: 'Games End Date', type: 'date' },
+  {
+    name: 'planningPeriodStart',
+    label: 'Planning Period Start Date',
+    type: 'date',
+  },
+  {
+    name: 'planningPeriodEnd',
+    label: 'Planning Period End Date',
+    type: 'date',
+  },
+] as const;
+
+type DetailField = (typeof gameDetailFields)[number]['name'];
+type DateField = Extract<
+  (typeof gameDetailFields)[number],
+  { type: 'date' }
+>['name'];
+
+export type GameDetailsInput = Record<DetailField, string>;
+
+export const GAME_DATE_MIN = '2000-01-01';
+export const GAME_DATE_MAX = '2100-12-31';
+export const GAME_DATE_RANGE_ERROR = `Enter a date between ${GAME_DATE_MIN} and ${GAME_DATE_MAX}.`;
+
+export function formatGameDate(date: Date | null): string {
+  return date?.toISOString().split('T')[0] ?? '';
+}
+
+function parseDate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && formatGameDate(date) === value
+    ? date
+    : null;
+}
+
+function readValues(input: unknown): GameDetailsInput {
+  const fields: Partial<Record<DetailField, unknown>> =
+    input !== null && typeof input === 'object' && !Array.isArray(input)
+      ? input
+      : {};
+  const read = (name: DetailField) => {
+    const value = Object.hasOwn(fields, name) ? fields[name] : undefined;
+    return typeof value === 'string' ? value : '';
+  };
+  return {
+    name: read('name').trim(),
+    country: read('country').trim(),
+    city: read('city').trim(),
+    startDate: read('startDate'),
+    endDate: read('endDate'),
+    planningPeriodStart: read('planningPeriodStart'),
+    planningPeriodEnd: read('planningPeriodEnd'),
+  };
+}
+
+function validateDateRanges(
+  dates: Partial<Record<DateField, Date>>,
+  errors: Partial<Record<DetailField, string>>,
+) {
+  const { startDate, endDate, planningPeriodStart, planningPeriodEnd } = dates;
+  if (startDate && endDate && endDate < startDate) {
+    errors.endDate = 'Games End Date must be on or after Games Start Date.';
+  }
+  if (
+    planningPeriodStart &&
+    planningPeriodEnd &&
+    planningPeriodEnd < planningPeriodStart
+  ) {
+    errors.planningPeriodEnd =
+      'Planning Period End Date must be on or after Planning Period Start Date.';
+  }
+}
+
+export function validateGameDetails(input: unknown) {
+  const values = readValues(input);
+  const errors: Partial<Record<DetailField, string>> = {};
+  const dates: Partial<Record<DateField, Date>> = {};
+
+  for (const { name, label, type } of gameDetailFields) {
+    const value = values[name];
+    if (!value.trim()) {
+      errors[name] = `${label} is required.`;
+    } else if (type === 'date') {
+      const date = parseDate(value);
+      if (!date) errors[name] = 'Enter a valid date in YYYY-MM-DD format.';
+      else if (value < GAME_DATE_MIN || value > GAME_DATE_MAX)
+        errors[name] = GAME_DATE_RANGE_ERROR;
+      else dates[name] = date;
+    }
+  }
+
+  validateDateRanges(dates, errors);
+  const { startDate, endDate, planningPeriodStart, planningPeriodEnd } = dates;
+
+  if (
+    Object.keys(errors).length ||
+    !startDate ||
+    !endDate ||
+    !planningPeriodStart ||
+    !planningPeriodEnd
+  ) {
+    return { ok: false as const, errors };
+  }
+
+  return {
+    ok: true as const,
+    values,
+    data: {
+      ...values,
+      startDate,
+      endDate,
+      planningPeriodStart,
+      planningPeriodEnd,
+    },
+  };
+}

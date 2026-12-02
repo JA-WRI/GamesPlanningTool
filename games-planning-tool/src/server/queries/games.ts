@@ -1,4 +1,4 @@
-//no substantial AI generated code
+// Less than 50% AI generated code
 import 'server-only';
 import { cache } from 'react';
 import { connection } from 'next/server';
@@ -34,10 +34,20 @@ export const getGamesWithNsos = cache(async (): Promise<GameWithNsos[]> => {
 // One Game by id, active or archived (admins can open either).
 export const getGameById = cache(async (gameId: string) => {
   const id = Number(gameId);
-  if (!Number.isInteger(id)) return null;
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) return null;
   return prisma.game.findUnique({
     where: { id },
-    select: { id: true, name: true },
+    select: {
+      id: true,
+      name: true,
+      country: true,
+      city: true,
+      startDate: true,
+      endDate: true,
+      planningPeriodStart: true,
+      planningPeriodEnd: true,
+      isActive: true,
+    },
   });
 });
 
@@ -90,6 +100,25 @@ export async function updateGameActive(id: number, isActive: boolean) {
   return prisma.game.update({
     where: { id },
     data: { isActive },
+    select: { id: true },
+  });
+}
+
+export async function updateGame(
+  id: number,
+  data: {
+    name?: string;
+    country?: string;
+    city?: string;
+    startDate?: Date;
+    endDate?: Date;
+    planningPeriodStart?: Date;
+    planningPeriodEnd?: Date;
+  },
+) {
+  return prisma.game.update({
+    where: { id },
+    data,
     select: { id: true },
   });
 }
