@@ -73,34 +73,34 @@ export default function AccreditationTypesForm({
   }
 
   async function handleAddType(inputName: string) {
-  const name = inputName.trim();
+    const name = inputName.trim();
 
-  if (!name) {
-    setError('Please enter an accreditation type name.');
-    return;
-  }
-
-  setIsAdding(true);
-  setError('');
-
-  try {
-    const result = await addAccreditationType(gameId, name);
-
-    if (!result.ok) {
-      setError(result.message);
+    if (!name) {
+      setError('Please enter an accreditation type name.');
       return;
     }
 
-    const newType = result.type;
-    setTypes((previous) => [...previous, newType]);
-    setSavedTypes((previous) => [...previous, newType]);
-    setShowAddForm(false);
-  } catch {
-    setError('Failed to add accreditation type. Please try again.');
-  } finally {
-    setIsAdding(false);
+    setIsAdding(true);
+    setError('');
+
+    try {
+      const result = await addAccreditationType(gameId, name);
+
+      if (!result.ok) {
+        setError(result.message);
+        return;
+      }
+
+      const newType = result.type;
+      setTypes((previous) => [...previous, newType]);
+      setSavedTypes((previous) => [...previous, newType]);
+      setShowAddForm(false);
+    } catch {
+      setError('Failed to add accreditation type. Please try again.');
+    } finally {
+      setIsAdding(false);
+    }
   }
-}
 
   const isBusy = isSaving || isAdding;
 
