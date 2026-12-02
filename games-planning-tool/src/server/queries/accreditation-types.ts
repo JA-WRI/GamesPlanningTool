@@ -1,4 +1,5 @@
 //AI-usage: 30%
+import 'server-only';
 import { prisma } from '@/lib/prisma';
 
 export async function getAccreditationTypes(gameId: number) {

@@ -156,8 +156,9 @@ describe('accreditation types completion check', () => {
   });
 
   it('only counts accreditation types for the requested Game', async () => {
-    await getSectionCompletion(22);
-
+    count.mockResolvedValueOnce(1);
+    const result = await getSectionCompletion(22);
+    expect(result['accreditation-types']).toBe(true);
     expect(count).toHaveBeenCalledWith({
       where: { gameId: 22 },
     });

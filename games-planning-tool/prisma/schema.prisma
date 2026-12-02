@@ -37,7 +37,7 @@ enum Discipline {
 }
 
 model Game {
-  id                  Int       @id @default(autoincrement())
+  id                  Int      @id @default(autoincrement())
   name                String
   country             String
   city                String
@@ -227,7 +227,7 @@ model Resource {
 
 model Contact {
   id          String      @id @default(uuid())
-  nsoId       String?     @map("nso_id") @db.Uuid
+  nsoId       String?     @map("nso_id")@db.Uuid
   gameId      Int         @map("game_id")
   role        String
   type        ContactType
@@ -239,7 +239,7 @@ model Contact {
   phone       String
 
   game Game @relation(fields: [gameId], references: [id])
-  nso  Nso? @relation(fields: [nsoId], references: [id])
+  nso  Nso?  @relation(fields: [nsoId], references: [id])
 
   @@index([nsoId, gameId])
   @@map("contacts")
@@ -285,7 +285,6 @@ model Draft {
   @@index([updatedAt])
   @@map("drafts")
 }
-
 enum TaskStatus {
   COMPLETE
   SUBMITTED
@@ -384,10 +383,11 @@ model GameProperty {
   @@map("game_properties")
 }
 
+
 // 1 per gameNso, separate for each game an NSO participates in
 model ProgressTracking {
-  id          String   @id @default(uuid()) @db.Uuid
-  gameNsoId   String   @unique @map("game_nso_id") @db.Uuid
+  id        String   @id @default(uuid()) @db.Uuid
+  gameNsoId String   @unique @map("game_nso_id") @db.Uuid
   lastUpdated DateTime @updatedAt @map("last_updated")
 
   contactInfo         TaskStatus @default(NOT_STARTED) @map("contact_info")
@@ -408,8 +408,8 @@ model Traveler {
   gameId             Int    @map("games_id")
   nsoId              String @map("nso_id") @db.Uuid
 
-  numberOfTeamMembers Int @default(0) @map("number_of_team_members")
-  days                Int @default(0)
+  numberOfTeamMembers Int       @default(0) @map("number_of_team_members")
+  days                Int       @default(0)
 
   travelCostInCents        Int @default(0) @map("travel_cost_in_cents")
   accommodationCostInCents Int @default(0) @map("accommodation_cost_in_cents")

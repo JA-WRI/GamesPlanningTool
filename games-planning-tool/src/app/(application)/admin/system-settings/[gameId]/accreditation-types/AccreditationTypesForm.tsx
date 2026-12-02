@@ -4,6 +4,8 @@
 import { useState } from 'react';
 import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
 import { saveAccreditationTypes, addAccreditationType } from './actions';
+import AccreditationTypesTable from './AccreditationTypesTable';
+import AddTypeForm from './AddTypeForm';
 
 type AccreditationType = {
   id: number;
@@ -27,7 +29,6 @@ export default function AccreditationTypesForm({
   const [error, setError] = useState('');
 
   const [showAddForm, setShowAddForm] = useState(false);
-  const [newTypeName, setNewTypeName] = useState('');
   const [isAdding, setIsAdding] = useState(false);
 
   const isDirty = types.some(
@@ -69,43 +70,37 @@ export default function AccreditationTypesForm({
     setTypes(savedTypes);
     setError('');
     setShowAddForm(false);
-    setNewTypeName('');
   }
 
-  async function handleAddType() {
-    const name = newTypeName.trim();
+  async function handleAddType(inputName: string) {
+  const name = inputName.trim();
 
-    if (!name) {
-      setError('Please enter an accreditation type name.');
+  if (!name) {
+    setError('Please enter an accreditation type name.');
+    return;
+  }
+
+  setIsAdding(true);
+  setError('');
+
+  try {
+    const result = await addAccreditationType(gameId, name);
+
+    if (!result.ok) {
+      setError(result.message);
       return;
     }
 
-    const alreadyExists = types.some(
-      (type) => type.name.toLowerCase() === name.toLowerCase(),
-    );
-
-    if (alreadyExists) {
-      setError('This accreditation type already exists.');
-      return;
-    }
-
-    setIsAdding(true);
-    setError('');
-
-    try {
-      const newType = await addAccreditationType(gameId, name);
-
-      setTypes((previous) => [...previous, newType]);
-      setSavedTypes((previous) => [...previous, newType]);
-
-      setNewTypeName('');
-      setShowAddForm(false);
-    } catch {
-      setError('Failed to add accreditation type. Please try again.');
-    } finally {
-      setIsAdding(false);
-    }
+    const newType = result.type;
+    setTypes((previous) => [...previous, newType]);
+    setSavedTypes((previous) => [...previous, newType]);
+    setShowAddForm(false);
+  } catch {
+    setError('Failed to add accreditation type. Please try again.');
+  } finally {
+    setIsAdding(false);
   }
+}
 
   const isBusy = isSaving || isAdding;
 
@@ -139,53 +134,15 @@ export default function AccreditationTypesForm({
 
         {/* Add accreditation type */}
         {showAddForm && (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void handleAddType();
+          <AddTypeForm
+            isBusy={isBusy}
+            isAdding={isAdding}
+            onAdd={handleAddType}
+            onCancel={() => {
+              setShowAddForm(false);
+              setError('');
             }}
-            className="space-y-3 rounded-md border border-black/15 p-4"
-          >
-            <label
-              htmlFor="accreditation-name"
-              className="block text-sm font-medium"
-            >
-              Accreditation type name
-            </label>
-
-            <input
-              id="accreditation-name"
-              type="text"
-              value={newTypeName}
-              disabled={isBusy}
-              onChange={(event) => setNewTypeName(event.target.value)}
-              placeholder="e.g. Performance Analyst"
-              className="w-full rounded-md border border-black/20 px-3 py-2 text-sm"
-            />
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => {
-                  setShowAddForm(false);
-                  setNewTypeName('');
-                  setError('');
-                }}
-                className="rounded border px-3 py-1.5 text-sm"
-              >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                disabled={isBusy || !newTypeName.trim()}
-                className="rounded bg-black/10 px-3 py-1.5 text-sm disabled:opacity-50"
-              >
-                {isAdding ? 'Adding…' : 'Add type'}
-              </button>
-            </div>
-          </form>
+          />
         )}
 
         {/* Error message */}
@@ -196,52 +153,11 @@ export default function AccreditationTypesForm({
         )}
 
         {/* Accreditation types table */}
-        <div className="overflow-hidden rounded-md border border-black/15">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-black/5">
-              <tr>
-                <th className="w-1/2 px-4 py-3">Accreditation type</th>
-                <th className="px-4 py-3">Enabled for this Game</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {types.map((type) => (
-                <tr key={type.id} className="border-t border-black/15">
-                  <td className="px-4 py-3">{type.name}</td>
-
-                  <td className="px-4 py-3">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={type.isEnabled}
-                      aria-label={`${type.name} accreditation`}
-                      disabled={isBusy}
-                      onClick={() => handleToggle(type.id)}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50 ${
-                        type.isEnabled ? 'bg-green-600' : 'bg-gray-400'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-5 w-5 rounded-full bg-white transition-transform ${
-                          type.isEnabled ? 'translate-x-5' : 'translate-x-0.5'
-                        }`}
-                      />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {types.length === 0 && (
-                <tr>
-                  <td colSpan={2} className="text-muted px-4 py-6 text-center">
-                    No accreditation types have been created yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <AccreditationTypesTable
+          types={types}
+          disabled={isBusy}
+          onToggle={handleToggle}
+        />
 
         <p className="text-muted text-sm" aria-live="polite">
           {enabledCount} of {types.length} types enabled

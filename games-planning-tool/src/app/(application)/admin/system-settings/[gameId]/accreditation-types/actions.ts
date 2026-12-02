@@ -9,48 +9,53 @@ export async function addAccreditationType(gameId: number, name: string) {
   await assertAdmin();
 
   const trimmedName = name.trim();
-
   if (!trimmedName) {
-    throw new Error('Accreditation type name is required.');
+    return {
+      ok: false,
+      message: 'Accreditation type name is required.',
+    } as const;
   }
 
-  const type = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
+    const game = await tx.game.findUnique({
+      where: { id: gameId },
+      select: { id: true },
+    });
+
+    if (!game) {
+      return { ok: false, message: 'Game not found.' } as const;
+    }
+
     const existingType = await tx.accreditationType.findFirst({
-      where: {
-        name: {
-          equals: trimmedName,
-          mode: 'insensitive',
-        },
-      },
+      where: { name: { equals: trimmedName, mode: 'insensitive' } },
     });
 
     if (existingType) {
-      throw new Error('This accreditation type already exists.');
+      return {
+        ok: false,
+        message: 'This accreditation type already exists.',
+      } as const;
     }
 
-    const newType = await tx.accreditationType.create({
-      data: {
-        name: trimmedName,
-      },
+    const type = await tx.accreditationType.create({
+      data: { name: trimmedName },
     });
 
     await tx.gameAccreditationType.create({
-      data: {
-        gameId,
-        accreditationTypeId: newType.id,
-      },
+      data: { gameId, accreditationTypeId: type.id },
     });
 
-    return newType;
+    return {
+      ok: true,
+      type: { id: type.id, name: type.name, isEnabled: true },
+    } as const;
   });
 
-  revalidatePath('/admin/system-settings', 'layout');
+  if (result.ok) {
+    revalidatePath('/admin/system-settings', 'layout');
+  }
 
-  return {
-    id: type.id,
-    name: type.name,
-    isEnabled: true,
-  };
+  return result;
 }
 
 export async function saveAccreditationTypes(
