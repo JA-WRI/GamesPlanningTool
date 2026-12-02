@@ -1,3 +1,4 @@
+// 50% or more AI generated code
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('next/cache', () => ({

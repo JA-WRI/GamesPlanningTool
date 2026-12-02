@@ -1,3 +1,4 @@
+//No substantial AI generated code
 import { redirect } from 'next/navigation';
 
 // Opening a Game lands on its first section.

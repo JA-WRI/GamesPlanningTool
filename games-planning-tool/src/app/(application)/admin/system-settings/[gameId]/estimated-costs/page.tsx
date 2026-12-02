@@ -1,3 +1,4 @@
+//No substantial AI generated code
 import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
 
 // TODO(#122): replace the placeholder content with the real section.
