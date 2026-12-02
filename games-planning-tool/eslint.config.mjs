@@ -7,6 +7,20 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   prettierConfig,
+  {
+    rules: {
+      complexity: ['warn', 15],
+      'max-lines-per-function': [
+        'warn',
+        { max: 55, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  {
+    // describe/it blocks are naturally long
+    files: ['tests/**'],
+    rules: { 'max-lines-per-function': 'off' },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     '**/.next/**',
