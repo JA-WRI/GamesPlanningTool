@@ -1,3 +1,4 @@
+//No substantial AI generated Code
 import { getSession } from './session';
 
 export async function isAdmin(): Promise<boolean> {

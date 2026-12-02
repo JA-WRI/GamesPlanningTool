@@ -1,3 +1,4 @@
+//No Substantial AI generated Code
 export type Role = 'nso' | 'coc' | 'admin';
 
 export type Game = {

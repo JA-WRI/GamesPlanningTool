@@ -1,3 +1,4 @@
+//No substantial AI generated code
 import type { TeamSize } from './teamSizeLogic';
 
 // empty Team Size page, used when nothing is saved yet
