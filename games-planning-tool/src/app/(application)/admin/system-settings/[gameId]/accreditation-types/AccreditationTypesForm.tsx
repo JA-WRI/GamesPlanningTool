@@ -18,46 +18,37 @@ type Props = {
   initialTypes: AccreditationType[];
 };
 
-export default function AccreditationTypesForm({
-  gameId,
-  initialTypes,
-}: Props) {
+function useAccreditationSelection(
+  gameId: number,
+  initialTypes: AccreditationType[],
+  setError: (message: string) => void,
+) {
   const [savedTypes, setSavedTypes] = useState(initialTypes);
   const [types, setTypes] = useState(initialTypes);
-
   const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState('');
-
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [isAdding, setIsAdding] = useState(false);
-
   const isDirty = types.some(
     (type) =>
       type.isEnabled !==
       savedTypes.find((saved) => saved.id === type.id)?.isEnabled,
   );
+  const enabledTypes = types.filter((type) => type.isEnabled);
 
-  const enabledCount = types.filter((type) => type.isEnabled).length;
-
-  function handleToggle(id: number) {
-    setTypes((previousTypes) =>
-      previousTypes.map((type) =>
+  function toggle(id: number) {
+    setTypes((previous) =>
+      previous.map((type) =>
         type.id === id ? { ...type, isEnabled: !type.isEnabled } : type,
       ),
     );
   }
 
-  async function handleSave() {
+  async function save() {
     setIsSaving(true);
     setError('');
-
     try {
-      const enabledTypeIds = types
-        .filter((type) => type.isEnabled)
-        .map((type) => type.id);
-
-      await saveAccreditationTypes(gameId, enabledTypeIds);
-
+      await saveAccreditationTypes(
+        gameId,
+        enabledTypes.map((type) => type.id),
+      );
       setSavedTypes(types);
     } catch {
       setError('Failed to save accreditation types. Please try again.');
@@ -66,35 +57,66 @@ export default function AccreditationTypesForm({
     }
   }
 
-  function handleCancel() {
-    setTypes(savedTypes);
-    setError('');
-    setShowAddForm(false);
+  function acceptAddedType(type: AccreditationType) {
+    setTypes((previous) => [...previous, type]);
+    setSavedTypes((previous) => [...previous, type]);
   }
 
-  async function handleAddType(inputName: string) {
-    const name = inputName.trim();
+  return {
+    types,
+    isDirty,
+    isSaving,
+    enabledCount: enabledTypes.length,
+    toggle,
+    save,
+    acceptAddedType,
+    reset: () => setTypes(savedTypes),
+  };
+}
 
+function useAddAccreditationType(
+  gameId: number,
+  types: AccreditationType[],
+  onAdded: (type: AccreditationType) => void,
+  setError: (message: string) => void,
+) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+
+  function open() {
+    setError('');
+    setIsOpen(true);
+  }
+
+  function close() {
+    setError('');
+    setIsOpen(false);
+  }
+
+  async function submit(inputName: string) {
+    const name = inputName.trim();
     if (!name) {
       setError('Please enter an accreditation type name.');
+      return;
+    }
+    const normalizedName = name.toLowerCase();
+    if (
+      types.some((type) => type.name.trim().toLowerCase() === normalizedName)
+    ) {
+      setError('This accreditation type already exists.');
       return;
     }
 
     setIsAdding(true);
     setError('');
-
     try {
       const result = await addAccreditationType(gameId, name);
-
       if (!result.ok) {
         setError(result.message);
         return;
       }
-
-      const newType = result.type;
-      setTypes((previous) => [...previous, newType]);
-      setSavedTypes((previous) => [...previous, newType]);
-      setShowAddForm(false);
+      onAdded(result.type);
+      close();
     } catch {
       setError('Failed to add accreditation type. Please try again.');
     } finally {
@@ -102,65 +124,81 @@ export default function AccreditationTypesForm({
     }
   }
 
-  const isBusy = isSaving || isAdding;
+  return { isOpen, isAdding, open, close, submit };
+}
+
+type AddTypeToolbarProps = {
+  disabled: boolean;
+  onAdd: () => void;
+};
+
+function AddTypeToolbar({ disabled, onAdd }: AddTypeToolbarProps) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-muted text-sm">
+        Select the accreditation types available for this Game.
+      </p>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onAdd}
+        className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-black/5 disabled:opacity-50"
+      >
+        + Add type
+      </button>
+    </div>
+  );
+}
+
+export default function AccreditationTypesForm({
+  gameId,
+  initialTypes,
+}: Props) {
+  const [error, setError] = useState('');
+  const selection = useAccreditationSelection(gameId, initialTypes, setError);
+  const add = useAddAccreditationType(
+    gameId,
+    selection.types,
+    selection.acceptAddedType,
+    setError,
+  );
+  const isBusy = selection.isSaving || add.isAdding;
+
+  function handleCancel() {
+    selection.reset();
+    add.close();
+  }
 
   return (
     <SettingsSectionCard
       title="Accreditation Types"
-      isDirty={isDirty}
+      isDirty={selection.isDirty}
       isSaving={isBusy}
-      onSave={handleSave}
+      onSave={selection.save}
       onCancel={handleCancel}
     >
       <div className="space-y-4">
-        {/* Description and add button */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-muted text-sm">
-            Select the accreditation types available for this Game.
-          </p>
-
-          <button
-            type="button"
-            disabled={isBusy}
-            onClick={() => {
-              setShowAddForm(true);
-              setError('');
-            }}
-            className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-black/5 disabled:opacity-50"
-          >
-            + Add type
-          </button>
-        </div>
-
-        {/* Add accreditation type */}
-        {showAddForm && (
+        <AddTypeToolbar disabled={isBusy} onAdd={add.open} />
+        {add.isOpen && (
           <AddTypeForm
             isBusy={isBusy}
-            isAdding={isAdding}
-            onAdd={handleAddType}
-            onCancel={() => {
-              setShowAddForm(false);
-              setError('');
-            }}
+            isAdding={add.isAdding}
+            onAdd={add.submit}
+            onCancel={add.close}
           />
         )}
-
-        {/* Error message */}
         {error && (
           <p role="alert" className="text-error text-sm">
             {error}
           </p>
         )}
-
-        {/* Accreditation types table */}
         <AccreditationTypesTable
-          types={types}
+          types={selection.types}
           disabled={isBusy}
-          onToggle={handleToggle}
+          onToggle={selection.toggle}
         />
-
         <p className="text-muted text-sm" aria-live="polite">
-          {enabledCount} of {types.length} types enabled
+          {selection.enabledCount} of {selection.types.length} types enabled
         </p>
       </div>
     </SettingsSectionCard>
