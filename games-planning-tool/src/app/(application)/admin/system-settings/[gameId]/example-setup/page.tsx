@@ -1,3 +1,4 @@
+//No substantial AI generated code
 'use client';
 
 import { useState } from 'react';

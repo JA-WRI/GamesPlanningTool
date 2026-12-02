@@ -1,3 +1,4 @@
+//No substantial AI generated code
 import { notFound } from 'next/navigation';
 import { getSession } from '@/server/auth/session';
 
