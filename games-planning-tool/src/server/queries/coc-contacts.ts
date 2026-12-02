@@ -1,3 +1,4 @@
+//50% or more AI generated code
 import 'server-only';
 import { prisma } from '@/lib/prisma';
 
