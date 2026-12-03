@@ -1,4 +1,6 @@
 // AI contribution: less than 50%
+import SearchBar from '@/components/commons/SearchBar';
+
 interface TeamJourneyToolbarProps {
   searchQuery: string;
   saveError: string | null;
@@ -12,12 +14,11 @@ export default function TeamJourneyToolbar({
 }: TeamJourneyToolbarProps) {
   return (
     <div className="space-y-3">
-      <input
-        type="search"
-        placeholder="Search by first or last name..."
+      <SearchBar
         value={searchQuery}
-        onChange={(event) => onSearchChange(event.target.value)}
-        className="w-full rounded-md border p-2"
+        onChange={onSearchChange}
+        placeholder="Search staff and athletes..."
+        clearable
       />
 
       {saveError && <p className="text-red-600">{saveError}</p>}
