@@ -3,12 +3,11 @@
 
 import { useState } from 'react';
 import type { TeamJourneyTableProps } from './types';
-import { staffColumns, athleteColumns } from './teamJourneyColumns';
 import { filterTeamJourneyRows } from './teamJourneyHelpers';
 import { useTeamJourneyGrid } from './useTeamJourneyGrid';
-import TeamJourneyToolbar from './TeamJourneyToolbar';
-import TeamJourneySection from './TeamJourneySection';
-import GridHeaderPage from '@/components/commons/GridHeader';
+import TeamJourneyHeader from './TeamJourneyHeader';
+import TeamJourneySections from './TeamJourneySections';
+import Paper from '@mui/material/Paper';
 
 export default function TeamJourneyTable({
   initialRows,
@@ -19,6 +18,7 @@ export default function TeamJourneyTable({
   const [isPreview, setIsPreview] = useState(false);
 
   const filteredRows = filterTeamJourneyRows(grid.rows, searchQuery);
+  const isTableEditing = grid.isEditing && !grid.isSaving && !isPreview;
 
   const handleEditToggle = () => {
     grid.setIsEditing(true);
@@ -31,40 +31,30 @@ export default function TeamJourneyTable({
   };
 
   return (
-    <div className="w-full space-y-6">
-      <GridHeaderPage
-        title="Team Journey"
-        description="Manage your staff and athletes' Games details."
-        isEditing={grid.isEditing}
-        isPreview={isPreview}
-        isSaving={grid.isSaving}
-        onEditToggle={handleEditToggle}
-        onPreviewToggle={setIsPreview}
-        onCancel={handleCancel}
-        onSave={grid.handleSave}
-      />
-
-      <TeamJourneyToolbar
-        searchQuery={searchQuery}
-        saveError={grid.saveError}
-        onSearchChange={setSearchQuery}
-      />
-
-      <TeamJourneySection
-        title="Staff"
-        rows={filteredRows.filter((row) => row.memberType === 'staff')}
-        columns={staffColumns}
-        isEditing={grid.isEditing && !grid.isSaving && !isPreview}
-        onRowsChange={grid.updateStaffRows}
-      />
-
-      <TeamJourneySection
-        title="Athletes"
-        rows={filteredRows.filter((row) => row.memberType === 'athlete')}
-        columns={athleteColumns}
-        isEditing={grid.isEditing && !grid.isSaving && !isPreview}
-        onRowsChange={grid.updateAthleteRows}
-      />
-    </div>
+    <Paper
+      elevation={1}
+      sx={{ width: '100%', borderRadius: 5, overflow: 'hidden' }}
+    >
+      <div className="p-4 space-y-4">
+        <TeamJourneyHeader
+          grid={grid}
+          isPreview={isPreview}
+          setIsPreview={setIsPreview}
+          onEdit={handleEditToggle}
+          onCancel={handleCancel}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
+        <TeamJourneySections
+          staffRows={filteredRows.filter((row) => row.memberType === 'staff')}
+          athleteRows={filteredRows.filter(
+            (row) => row.memberType === 'athlete',
+          )}
+          isEditing={isTableEditing}
+          onStaffRowsChange={grid.updateStaffRows}
+          onAthleteRowsChange={grid.updateAthleteRows}
+        />
+      </div>
+    </Paper>
   );
 }
