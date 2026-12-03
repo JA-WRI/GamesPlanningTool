@@ -26,6 +26,10 @@ import {
   type SavedTeamJourney,
   useTeamJourneyState,
 } from './useTeamJourneyState';
+import TeamJourneyTable from '@/features/team-journey/components/TeamJourneyTable/TeamJourneyTable';
+import type { TeamJourneyMembers } from '@/server/queries/teamjourneyDb';
+import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
+import { mapTeamJourneyMembers } from '@/features/team-journey/components/TeamJourneyTable/teamJourneyMappers';
 
 type TeamJourneyClientProps = {
   gameId: string;
@@ -48,6 +52,7 @@ type TeamJourneyClientProps = {
     estimateNotes?: string;
     disciplineNotes?: string;
   };
+  members: TeamJourneyMembers;
 };
 
 export default function TeamJourneyClient({
@@ -57,6 +62,7 @@ export default function TeamJourneyClient({
   stepStatuses,
   draftKeys,
   initialDrafts,
+  members,
 }: TeamJourneyClientProps) {
   const searchParams = useSearchParams();
   const currentStep = parseStep(searchParams.get('step'));
@@ -114,6 +120,12 @@ export default function TeamJourneyClient({
     }
   };
 
+  const initialRows = mapTeamJourneyMembers(members);
+  // Placeholder
+  const handleSaveMembers = async (rows: TeamJourneyRow[]) => {
+    console.log('Rows to save:', rows);
+  };
+
   return (
     <div className="min-h-screen bg-white px-10 py-8">
       <TeamJourneyStepper
@@ -146,12 +158,12 @@ export default function TeamJourneyClient({
           initialDrafts={initialDrafts}
         />
       </div>
-      {/* the accreditation content comes in #104 and #105 */}
-      {currentStep === 2 && (
-        <p className="py-12 text-center text-muted">
-          Accreditation is coming soon.
-        </p>
-      )}
+      <div hidden={currentStep !== 2}>
+        <TeamJourneyTable
+          initialRows={initialRows}
+          onSave={handleSaveMembers}
+        />
+      </div>
       <StepNavButtons currentStep={currentStep} onStepChange={goToStep} />
     </div>
   );
