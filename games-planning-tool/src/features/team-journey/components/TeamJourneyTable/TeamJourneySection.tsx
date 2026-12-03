@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import Grid from '@/components/commons/Grid';
 import { TeamJourneySectionProps } from './types';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 
 export default function TeamJourneySection({
   title,
@@ -19,13 +20,20 @@ export default function TeamJourneySection({
       <button
         type="button"
         onClick={() => setIsExpanded((expanded) => !expanded)}
-        className="flex w-full items-center justify-between font-semibold"
+        className="flex w-full items-center justify-start gap-2 font-semibold"
         aria-expanded={isExpanded}
       >
         <span>
-          {title} ({rows.length})
+          {isExpanded ? (
+            <ChevronDown size={22} strokeWidth={2} />
+          ) : (
+            <ChevronRight size={22} strokeWidth={2} />
+          )}
         </span>
-        <span>{isExpanded ? '−' : '+'}</span>
+        <span className="text-lg">{title}</span>
+        <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
+          {rows.length} members
+        </span>
       </button>
 
       {isExpanded && (

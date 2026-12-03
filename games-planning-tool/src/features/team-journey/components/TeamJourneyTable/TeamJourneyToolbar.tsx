@@ -20,7 +20,6 @@ export default function TeamJourneyToolbar({
         placeholder="Search staff and athletes..."
         clearable
       />
-
       {saveError && <p className="text-red-600">{saveError}</p>}
     </div>
   );
