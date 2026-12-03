@@ -25,7 +25,8 @@ import PlusIcon from '@mui/icons-material/Add';
 import GridTextBox from '@/components/commons/GridTextBox';
 import { useGridValidation } from '@/hooks/useGridValidation';
 
-export type ColumnType = 'text' | 'email' | 'tel' | 'number' | 'select';
+export type ColumnType =
+  'text' | 'email' | 'tel' | 'number' | 'select' | 'date';
 export type CalculationOperator = '+' | '-' | '*';
 
 export interface SelectOption {
