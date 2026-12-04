@@ -30,6 +30,7 @@ import TeamJourneyTable from '@/features/team-journey/components/TeamJourneyTabl
 import type { TeamJourneyMembers } from '@/server/queries/teamjourneyDb';
 import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
 import { mapTeamJourneyMembers } from '@/features/team-journey/components/TeamJourneyTable/teamJourneyMappers';
+import { saveTeamJourneyMembers } from '@/features/team-journey/actions/teamJourneyActions';
 
 type TeamJourneyClientProps = {
   gameId: string;
@@ -123,7 +124,18 @@ export default function TeamJourneyClient({
   const initialRows = mapTeamJourneyMembers(members);
   // Placeholder
   const handleSaveMembers = async (rows: TeamJourneyRow[]) => {
-    console.log('Rows to save:', rows);
+    try {
+      const result = await saveTeamJourneyMembers(gameId, nsoId, rows);
+
+      if (!result.ok) {
+        throw new Error('Team Journey save was rejected.');
+      }
+
+      setSaveFailed(false);
+    } catch (error) {
+      setSaveFailed(true);
+      throw error;
+    }
   };
 
   return (
