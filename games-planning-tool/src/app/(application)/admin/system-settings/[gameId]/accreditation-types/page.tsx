@@ -1,11 +1,16 @@
-//No substantial AI generated code
-import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
+//50+% AI-generated code
+import { getAccreditationTypes } from '@/server/queries/accreditation-types';
+import AccreditationTypesForm from './AccreditationTypesForm';
 
-// TODO(#121): replace the placeholder content with the real section.
-export default function AccreditationTypesPage() {
-  return (
-    <SettingsSectionCard title="Accreditation Types">
-      <p className="text-muted text-sm">This is where the content goes</p>
-    </SettingsSectionCard>
-  );
+export default async function AccreditationTypesPage({
+  params,
+}: {
+  params: Promise<{ gameId: string }>;
+}) {
+  const { gameId } = await params;
+  const numericGameId = Number(gameId);
+
+  const types = await getAccreditationTypes(numericGameId);
+
+  return <AccreditationTypesForm gameId={numericGameId} initialTypes={types} />;
 }
