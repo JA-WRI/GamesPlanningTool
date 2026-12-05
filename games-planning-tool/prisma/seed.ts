@@ -1344,15 +1344,17 @@ async function main() {
 //creating accreditation types and allowing a few of them
 async function seedAccreditationTypes(gameId: number) {
   const accreditationTypes = [
-    'Athlete',
-    'Coach',
-    'Team Official',
-    'Medical Staff',
-    'Technical Official',
-    'Media',
+    'Ao',
+    'Aa',
+    'FIS',
+    'VGP',
+    'FIS/VGP',
+    'NON-ACR',
+    'COC MT',
+    'NOC-G',
   ];
 
-  const enabledTypes = ['Athlete', 'Coach', 'Team Official', 'Medical Staff'];
+  const enabledTypes = ['Ao', 'Aa', 'FIS', 'VGP', 'FIS/VGP', 'COC MT', 'NOC-G'];
 
   await prisma.accreditationType.createMany({
     data: accreditationTypes.map((name) => ({ name })),

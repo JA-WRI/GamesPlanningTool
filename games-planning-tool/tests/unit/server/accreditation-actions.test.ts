@@ -74,7 +74,7 @@ describe('addAccreditationType', () => {
   it('rejects an empty accreditation name', async () => {
     await expect(addAccreditationType(8, '   ')).resolves.toEqual({
       ok: false,
-      message: 'Accreditation type name is required.',
+      error: 'Accreditation type name is required.',
     });
   });
 
@@ -85,7 +85,7 @@ describe('addAccreditationType', () => {
     });
     await expect(addAccreditationType(8, 'coach')).resolves.toEqual({
       ok: false,
-      message: 'This accreditation type already exists.',
+      error: 'This accreditation type already exists.',
     });
   });
 
@@ -94,7 +94,7 @@ describe('addAccreditationType', () => {
 
     await expect(addAccreditationType(8, 'Coach')).resolves.toEqual({
       ok: false,
-      message: 'Game not found.',
+      error: 'Game not found.',
     });
 
     expect(mocks.accreditationType.create).not.toHaveBeenCalled();
@@ -152,9 +152,10 @@ describe('saveAccreditationTypes', () => {
   it('rejects a nonexistent Game', async () => {
     mocks.game.findUnique.mockResolvedValueOnce(null);
 
-    await expect(saveAccreditationTypes(8, [1])).rejects.toThrow(
-      'Game not found.',
-    );
+    await expect(saveAccreditationTypes(8, [1])).resolves.toEqual({
+      ok: false,
+      error: 'Game not found.',
+    });
 
     expect(mocks.gameAccreditationType.deleteMany).not.toHaveBeenCalled();
   });
@@ -162,9 +163,10 @@ describe('saveAccreditationTypes', () => {
   it('rejects invalid accreditation type IDs', async () => {
     mocks.accreditationType.count.mockResolvedValueOnce(0);
 
-    await expect(saveAccreditationTypes(8, [999])).rejects.toThrow(
-      'Invalid accreditation type.',
-    );
+    await expect(saveAccreditationTypes(8, [999])).resolves.toEqual({
+      ok: false,
+      error: 'Invalid accreditation type.',
+    });
 
     expect(mocks.gameAccreditationType.deleteMany).not.toHaveBeenCalled();
   });
@@ -196,9 +198,10 @@ describe('saveAccreditationTypes', () => {
   it('rejects a selection containing both a valid and an invalid type ID', async () => {
     mocks.accreditationType.count.mockResolvedValueOnce(1);
 
-    await expect(saveAccreditationTypes(8, [1, 999])).rejects.toThrow(
-      'Invalid accreditation type.',
-    );
+    await expect(saveAccreditationTypes(8, [1, 999])).resolves.toEqual({
+      ok: false,
+      error: 'Invalid accreditation type.',
+    });
 
     expect(mocks.gameAccreditationType.deleteMany).not.toHaveBeenCalled();
     expect(mocks.gameAccreditationType.createMany).not.toHaveBeenCalled();

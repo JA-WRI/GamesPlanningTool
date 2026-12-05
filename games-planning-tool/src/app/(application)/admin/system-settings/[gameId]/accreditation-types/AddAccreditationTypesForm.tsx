@@ -1,4 +1,5 @@
 // More than 50% AI generated code
+'use client';
 import { useId, useState } from 'react';
 
 type Props = {
@@ -8,7 +9,7 @@ type Props = {
   onCancel: () => void;
 };
 
-export default function AddTypeForm({
+export default function AddAccreditationTypeForm({
   isBusy,
   isAdding,
   onAdd,
@@ -22,7 +23,6 @@ export default function AddTypeForm({
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        const name = newTypeName.trim();
         if (!isBusy && name) void onAdd(name);
       }}
       className="space-y-3 rounded-md border border-black/15 p-4"

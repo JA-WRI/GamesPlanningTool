@@ -83,7 +83,7 @@ function submitAddForm(name: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  saveTypes.mockResolvedValue(undefined);
+  saveTypes.mockResolvedValue({ ok: true });
 });
 
 afterEach(cleanup);
@@ -192,7 +192,7 @@ describe('AccreditationTypesForm', () => {
   it('shows the server’s duplicate message and keeps the name in the input', async () => {
     addType.mockResolvedValueOnce({
       ok: false,
-      message: 'This accreditation type already exists.',
+      error: 'This accreditation type already exists.',
     });
 
     renderForm();

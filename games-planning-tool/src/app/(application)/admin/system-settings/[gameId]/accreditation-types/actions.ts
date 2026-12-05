@@ -12,7 +12,7 @@ export async function addAccreditationType(gameId: number, name: string) {
   if (!trimmedName) {
     return {
       ok: false,
-      message: 'Accreditation type name is required.',
+      error: 'Accreditation type name is required.',
     } as const;
   }
 
@@ -23,7 +23,7 @@ export async function addAccreditationType(gameId: number, name: string) {
     });
 
     if (!game) {
-      return { ok: false, message: 'Game not found.' } as const;
+      return { ok: false, error: 'Game not found.' } as const;
     }
 
     const existingType = await tx.accreditationType.findFirst({
@@ -33,7 +33,7 @@ export async function addAccreditationType(gameId: number, name: string) {
     if (existingType) {
       return {
         ok: false,
-        message: 'This accreditation type already exists.',
+        error: 'This accreditation type already exists.',
       } as const;
     }
 
@@ -52,7 +52,7 @@ export async function addAccreditationType(gameId: number, name: string) {
   });
 
   if (result.ok) {
-    revalidatePath('/admin/system-settings', 'layout');
+    revalidatePath('/', 'layout');
   }
 
   return result;
@@ -65,34 +65,26 @@ export async function saveAccreditationTypes(
   await assertAdmin();
 
   const uniqueIds = [...new Set(enabledTypeIds)];
-
-  await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const game = await tx.game.findUnique({
       where: { id: gameId },
       select: { id: true },
     });
 
     if (!game) {
-      throw new Error('Game not found.');
+      return { ok: false, error: 'Game not found.' } as const;
     }
 
     const validTypeCount = await tx.accreditationType.count({
-      where: {
-        id: { in: uniqueIds },
-      },
+      where: { id: { in: uniqueIds } },
     });
 
     if (validTypeCount !== uniqueIds.length) {
-      throw new Error('Invalid accreditation type.');
+      return { ok: false, error: 'Invalid accreditation type.' } as const;
     }
 
     await tx.gameAccreditationType.deleteMany({
-      where: {
-        gameId,
-        accreditationTypeId: {
-          notIn: uniqueIds,
-        },
-      },
+      where: { gameId, accreditationTypeId: { notIn: uniqueIds } },
     });
 
     if (uniqueIds.length > 0) {
@@ -104,7 +96,13 @@ export async function saveAccreditationTypes(
         skipDuplicates: true,
       });
     }
+
+    return { ok: true } as const;
   });
 
-  revalidatePath('/admin/system-settings', 'layout');
+  if (result.ok) {
+    revalidatePath('/', 'layout');
+  }
+
+  return result;
 }

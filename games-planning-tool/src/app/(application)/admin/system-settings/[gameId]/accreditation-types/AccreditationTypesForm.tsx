@@ -5,7 +5,7 @@ import { useState } from 'react';
 import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
 import { saveAccreditationTypes, addAccreditationType } from './actions';
 import AccreditationTypesTable from './AccreditationTypesTable';
-import AddTypeForm from './AddTypeForm';
+import AddAccreditationTypeForm from './AddAccreditationTypesForm';
 
 type AccreditationType = {
   id: number;
@@ -45,10 +45,16 @@ function useAccreditationSelection(
     setIsSaving(true);
     setError('');
     try {
-      await saveAccreditationTypes(
+      const result = await saveAccreditationTypes(
         gameId,
         enabledTypes.map((type) => type.id),
       );
+
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
       setSavedTypes(types);
     } catch {
       setError('Failed to save accreditation types. Please try again.');
@@ -112,7 +118,7 @@ function useAddAccreditationType(
     try {
       const result = await addAccreditationType(gameId, name);
       if (!result.ok) {
-        setError(result.message);
+        setError(result.error);
         return;
       }
       onAdded(result.type);
@@ -180,7 +186,7 @@ export default function AccreditationTypesForm({
       <div className="space-y-4">
         <AddTypeToolbar disabled={isBusy} onAdd={add.open} />
         {add.isOpen && (
-          <AddTypeForm
+          <AddAccreditationTypeForm
             isBusy={isBusy}
             isAdding={add.isAdding}
             onAdd={add.submit}
