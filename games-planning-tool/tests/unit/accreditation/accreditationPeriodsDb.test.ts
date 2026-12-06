@@ -37,12 +37,12 @@ describe('listAccreditationPeriods', () => {
     );
   });
 
-  it('turns the dates into YYYY-MM-DD', async () => {
+  it('turns the dates into YYYY-MM-DD and gives the hotel id', async () => {
     prismaMock.accreditationPeriod.findMany.mockResolvedValue([
       {
         id: 'period-1',
         gameMemberId: 'member-1',
-        propertyId: 'hotel-1',
+        gameProperty: { propertyId: 'hotel-1' },
         startDate: new Date('2028-07-14T00:00:00Z'),
         endDate: new Date('2028-07-20T00:00:00Z'),
         status: 'CONFIRMED',

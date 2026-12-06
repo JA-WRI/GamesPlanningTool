@@ -30,7 +30,8 @@ export async function listAccreditationPeriods(
     select: {
       id: true,
       gameMemberId: true,
-      propertyId: true,
+      // the page works with the hotel id, read it through the Game link
+      gameProperty: { select: { propertyId: true } },
       startDate: true,
       endDate: true,
       status: true,
@@ -39,8 +40,9 @@ export async function listAccreditationPeriods(
     orderBy: [{ gameMemberId: 'asc' }, { startDate: 'asc' }, { id: 'asc' }],
   });
 
-  return periods.map((period) => ({
+  return periods.map(({ gameProperty, ...period }) => ({
     ...period,
+    propertyId: gameProperty.propertyId,
     startDate: formatDay(period.startDate),
     endDate: formatDay(period.endDate),
   }));
