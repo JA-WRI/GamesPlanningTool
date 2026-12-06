@@ -1112,6 +1112,8 @@ async function main() {
   await prisma.member.deleteMany();
   await prisma.user.deleteMany();
   await prisma.nso.deleteMany();
+  await prisma.gameAccreditationType.deleteMany();
+  await prisma.accreditationType.deleteMany();
   await prisma.game.deleteMany();
 
   // Games
@@ -1297,6 +1299,9 @@ async function main() {
   // Properties (hotels + prices) linked to the game
   await seedProperties(game.id);
 
+  // Accreditation types enabled for the game
+  await seedAccreditationTypes(game.id);
+
   // Resources (helper function)
   await seedResources();
 
@@ -1334,6 +1339,41 @@ async function main() {
   });
 
   console.log('Seed complete.');
+}
+
+//creating accreditation types and allowing a few of them
+async function seedAccreditationTypes(gameId: number) {
+  const accreditationTypes = [
+    'Ao',
+    'Aa',
+    'FIS',
+    'VGP',
+    'FIS/VGP',
+    'NON-ACR',
+    'COC MT',
+    'NOC-G',
+  ];
+
+  const enabledTypes = ['Ao', 'Aa', 'FIS', 'VGP', 'FIS/VGP', 'COC MT', 'NOC-G'];
+
+  await prisma.accreditationType.createMany({
+    data: accreditationTypes.map((name) => ({ name })),
+    skipDuplicates: true,
+  });
+
+  const types = await prisma.accreditationType.findMany({
+    where: {
+      name: { in: enabledTypes },
+    },
+  });
+
+  await prisma.gameAccreditationType.createMany({
+    data: types.map((type) => ({
+      gameId,
+      accreditationTypeId: type.id,
+    })),
+    skipDuplicates: true,
+  });
 }
 
 main()
