@@ -1,6 +1,7 @@
 // AI contribution: 50% or more AI-generated
 'use server';
 
+import { setStepStatus } from '@/server/queries/stepStatus';
 import { prisma } from '@/lib/prisma';
 import { runDraftSave } from '@/lib/db-helpers';
 import type { TeamSize } from '../lib/teamSizeLogic';
@@ -24,16 +25,16 @@ export async function saveTeamSize(
   const ids = toDbIds(gameId, nsoId);
   if (!ids) return { ok: false };
 
+  if (!(await canEditNso(nsoId))) return { ok: false };
+  const pairing = await prisma.gameNso.findUnique({
+    where: { gameId_nsoId: ids },
+    select: { id: true },
+  });
+  if (!pairing) return { ok: false };
+
   const outcome = await runDraftSave(
     { ids, teamSize, disciplines },
     {
-      authorize: async ({ ids: dbIds }) =>
-        (await canEditNso(nsoId)) &&
-        Boolean(
-          await prisma.gameNso.findUnique({
-            where: { gameId_nsoId: dbIds },
-          }),
-        ),
       validate: ({ teamSize: draft, disciplines: breakdown }) =>
         hasTeamSizeShape(draft, breakdown) &&
         isTeamSizeSavable(draft, breakdown),
@@ -43,6 +44,7 @@ export async function saveTeamSize(
       }),
       persist: async ({ estimate, disciplines: rows }, { ids: dbIds }) => {
         await prisma.$transaction([
+          setStepStatus(pairing.id, 'teamSize', 'start'),
           prisma.teamSizeEstimate.upsert({
             where: { nsoId_gameId: dbIds },
             create: { ...dbIds, ...estimate },

@@ -7,6 +7,7 @@ import { MOCK_DISCIPLINES, MOCK_TEAM_SIZE } from './fixtures';
 const { prismaMock, getSession } = vi.hoisted(() => ({
   prismaMock: {
     $transaction: vi.fn(),
+    $executeRaw: vi.fn(),
     teamSizeEstimate: { upsert: vi.fn(), findUnique: vi.fn() },
     disciplineBreakdown: { upsert: vi.fn() },
     gameNso: { findUnique: vi.fn() },
@@ -60,6 +61,11 @@ describe('saveTeamSize', () => {
     );
 
     expect(result).toEqual({ ok: true });
+    expect(prismaMock.$executeRaw).toHaveBeenCalledWith(
+      expect.any(Array),
+      'link',
+      'teamSize',
+    );
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
     expect(prismaMock.teamSizeEstimate.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -111,6 +117,7 @@ describe('saveTeamSize', () => {
     expect(result).toEqual({ ok: false });
     expect(prismaMock.gameNso.findUnique).toHaveBeenCalledWith({
       where: { gameId_nsoId: { gameId: 1, nsoId: NSO_ID } },
+      select: { id: true },
     });
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
