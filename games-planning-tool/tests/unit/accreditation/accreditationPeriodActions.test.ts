@@ -5,6 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // fake prisma and login check, the tests never touch a real database
 const { prismaMock, canEditNso } = vi.hoisted(() => {
   const prismaMock = {
+    gameNso: { count: vi.fn() },
     gameMember: { findFirst: vi.fn() },
     gameProperty: { findUnique: vi.fn() },
     game: { findUnique: vi.fn() },
@@ -49,6 +50,7 @@ beforeEach(() => {
   // the transaction just runs the callback with the fake prisma
   prismaMock.$transaction.mockImplementation((save) => save(prismaMock));
   canEditNso.mockResolvedValue(true);
+  prismaMock.gameNso.count.mockResolvedValue(1);
   // by default: the person and hotel are fine, the Games are 14 to 30 July
   prismaMock.gameMember.findFirst.mockResolvedValue({
     gameArrival: null,
@@ -98,6 +100,23 @@ describe('createAccreditationPeriod', () => {
       error: 'You are not allowed to change this NSO.',
     });
     expect(prismaMock.accreditationPeriod.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses an archived Game or an inactive NSO', async () => {
+    prismaMock.gameNso.count.mockResolvedValue(0);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: false,
+      error: 'This Game or NSO is no longer active.',
+    });
+    expect(prismaMock.gameNso.count).toHaveBeenCalledWith({
+      where: {
+        gameId: 1,
+        nsoId: NSO_ID,
+        game: { isActive: true },
+        nso: { isActive: true },
+      },
+    });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
   it('refuses missing or invalid details', async () => {
@@ -246,6 +265,14 @@ describe('updateAccreditationPeriod', () => {
     );
   });
 
+  it('keeps the old status when only the dates are changed', async () => {
+    prismaMock.accreditationPeriod.count.mockResolvedValue(1);
+    const datesOnly = { ...INPUT, status: undefined };
+    await updateAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID, datesOnly);
+    const { data } = prismaMock.accreditationPeriod.update.mock.calls[0][0];
+    expect(data.status).toBeUndefined();
+  });
+
   it('refuses an invalid period id', async () => {
     const result = await updateAccreditationPeriod(
       GAME_ID,
@@ -295,6 +322,14 @@ describe('deleteAccreditationPeriod', () => {
     canEditNso.mockResolvedValue(false);
     expect(await deleteAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID)).toEqual(
       { ok: false, error: 'You are not allowed to change this NSO.' },
+    );
+    expect(prismaMock.accreditationPeriod.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the Game is archived', async () => {
+    prismaMock.gameNso.count.mockResolvedValue(0);
+    expect(await deleteAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID)).toEqual(
+      { ok: false, error: 'This Game or NSO is no longer active.' },
     );
     expect(prismaMock.accreditationPeriod.deleteMany).not.toHaveBeenCalled();
   });

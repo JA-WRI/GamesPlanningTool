@@ -63,10 +63,10 @@ describe('parsePeriodInput', () => {
     });
   });
 
-  it('uses CONFIRMED when no status is sent', () => {
-    expect(parsePeriodInput({ ...input, status: undefined })?.status).toBe(
-      'CONFIRMED',
-    );
+  it('leaves the status empty when none is sent', () => {
+    const period = parsePeriodInput({ ...input, status: undefined });
+    expect(period).not.toBeNull();
+    expect(period?.status).toBeUndefined();
   });
 
   it('refuses a wrong shape or value', () => {
