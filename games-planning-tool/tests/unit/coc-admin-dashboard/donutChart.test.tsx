@@ -1,5 +1,5 @@
-//50% or more AI-generated
-import { describe, it, expect, beforeAll } from 'vitest';
+// 50% or more AI-generated
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import DonutChart from '../../../src/components/commons/DonutChart';
 import { mockChartLayout } from './chartTestUtils';
@@ -95,5 +95,106 @@ describe('DonutChart', () => {
     );
 
     expect(getByText('30%')).toBeInTheDocument();
+  });
+
+  it('calls onSegmentClick with the correct segment and index when a segment is clicked', () => {
+    const onSegmentClick = vi.fn();
+
+    const { container } = render(
+      <DonutChart segments={segments} onSegmentClick={onSegmentClick} />,
+    );
+
+    const completeSegment = container.querySelector(
+      '[data-recharts-item-index="1"].recharts-sector',
+    );
+
+    expect(completeSegment).not.toBeNull();
+
+    fireEvent.pointerUp(completeSegment!);
+
+    expect(onSegmentClick).toHaveBeenCalledTimes(1);
+    expect(onSegmentClick).toHaveBeenCalledWith(segments[1], 1);
+  });
+
+  it('does not call onSegmentClick when clicking outside a segment', () => {
+    const onSegmentClick = vi.fn();
+
+    const { container } = render(
+      <DonutChart segments={segments} onSegmentClick={onSegmentClick} />,
+    );
+
+    const chartContainer = container.querySelector(
+      '.recharts-responsive-container',
+    );
+
+    expect(chartContainer).not.toBeNull();
+
+    fireEvent.pointerUp(chartContainer!);
+
+    expect(onSegmentClick).not.toHaveBeenCalled();
+  });
+
+  it('identifies different clicked segments correctly', () => {
+    const onSegmentClick = vi.fn();
+
+    const { container } = render(
+      <DonutChart segments={segments} onSegmentClick={onSegmentClick} />,
+    );
+
+    const sectors = container.querySelectorAll('.recharts-sector');
+
+    fireEvent.pointerUp(sectors[0]);
+    fireEvent.pointerUp(sectors[1]);
+
+    expect(onSegmentClick).toHaveBeenCalledTimes(2);
+
+    expect(onSegmentClick).toHaveBeenNthCalledWith(1, segments[0], 0);
+
+    expect(onSegmentClick).toHaveBeenNthCalledWith(2, segments[1], 1);
+  });
+
+  it('does not call onSegmentClick when pointer up occurs outside a segment', () => {
+    const onSegmentClick = vi.fn();
+
+    const { container } = render(
+      <DonutChart segments={segments} onSegmentClick={onSegmentClick} />,
+    );
+
+    const chartContainer = container.querySelector(
+      '.recharts-responsive-container',
+    );
+
+    expect(chartContainer).not.toBeNull();
+
+    fireEvent.pointerUp(chartContainer!);
+
+    expect(onSegmentClick).not.toHaveBeenCalled();
+  });
+
+  it('handles pointerup events (Safari compatibility)', () => {
+    const onSegmentClick = vi.fn();
+
+    const { container } = render(
+      <DonutChart segments={segments} onSegmentClick={onSegmentClick} />,
+    );
+
+    const sector = container.querySelector('.recharts-sector');
+    expect(sector).not.toBeNull();
+
+    fireEvent.pointerUp(sector!);
+
+    expect(onSegmentClick).toHaveBeenCalledTimes(1);
+    expect(onSegmentClick).toHaveBeenCalledWith(segments[0], 0);
+  });
+
+  it('provides an accessible label for the chart', () => {
+    const { container } = render(
+      <DonutChart segments={segments} ariaLabel="NSO progress distribution" />,
+    );
+
+    expect(container.firstChild).toHaveAttribute(
+      'aria-label',
+      'NSO progress distribution',
+    );
   });
 });
