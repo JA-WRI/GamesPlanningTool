@@ -12,6 +12,7 @@ import { notFound } from 'next/navigation';
 import type { Resource } from '@/features/resources/types/resource';
 import { normalizeResourceCategories } from '@/lib/resources-data';
 import { getNsoCategories } from '@/server/queries/nsos';
+import { planningSteps } from '@/lib/dashboard-data';
 import { TaskStatus } from '@/generated/prisma/enums';
 
 type DashboardPageProps = {
@@ -57,8 +58,17 @@ export default async function Page({ params }: DashboardPageProps) {
           },
         },
         select: {
-          id: true,
-          game: { select: { season: true } },
+          announcements: {
+            select: { id: true, title: true, body: true, publishedAt: true },
+            orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
+          },
+          game: {
+            select: {
+              season: true,
+              stepDeadlines: { select: { stepKey: true, deadline: true } },
+            },
+          },
+          tasks: { select: { stepKey: true, status: true, note: true } },
           nso: { select: { name: true } },
         },
       })
@@ -66,31 +76,20 @@ export default async function Page({ params }: DashboardPageProps) {
 
   if (isDatabaseRoute && !pairing) notFound();
 
-  const [tasks, announcementRows] = pairing
-    ? await Promise.all([
-        prisma.task.findMany({
-          where: { gameNsoId: pairing.id },
-          select: {
-            id: true,
-            title: true,
-            description: true,
-            status: true,
-            deadline: true,
-          },
-          orderBy: [{ deadline: 'asc' }, { title: 'asc' }],
-        }),
-        prisma.announcement.findMany({
-          where: { gameNsoId: pairing.id },
-          select: {
-            id: true,
-            title: true,
-            body: true,
-            publishedAt: true,
-          },
-          orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
-        }),
-      ])
-    : [[], []];
+  const gameDeadlines = new Map(
+    pairing?.game.stepDeadlines.map(({ stepKey, deadline }) => [
+      stepKey,
+      deadline,
+    ]),
+  );
+  const steps = (pairing ? planningSteps(pairing.tasks) : [])
+    .map((step) => ({ ...step, deadline: gameDeadlines.get(step.key) }))
+    .sort((a, b) => {
+      // Both cards show the earliest deadline first, with undated steps last.
+      const first = a.deadline?.getTime() ?? Infinity;
+      const second = b.deadline?.getTime() ?? Infinity;
+      return first === second ? a.title.localeCompare(b.title) : first - second;
+    });
 
   const counts: Record<TaskStatus, number> = {
     COMPLETE: 0,
@@ -100,42 +99,42 @@ export default async function Page({ params }: DashboardPageProps) {
     NOT_STARTED: 0,
   };
 
-  for (const task of tasks) {
+  for (const task of steps) {
     counts[task.status] += 1;
   }
 
-  const actions = tasks
+  const actions = steps
     .filter((task) => task.status === TaskStatus.ACTION_REQUIRED)
     .map((task) => ({
-      id: task.id,
+      id: task.key,
       title: task.title,
-      description: task.description ?? '',
+      description: task.note ?? '',
     }));
 
   const today = getTodayInUtc();
 
-  const deadlines = tasks.flatMap((task) => {
-    if (!task.deadline || task.status === TaskStatus.COMPLETE) return [];
+  const deadlines = steps.flatMap(({ key, title, note, status, deadline }) => {
+    if (!deadline || status === TaskStatus.COMPLETE) return [];
 
     // Treat the stored deadline as a calendar date.
-    const date = task.deadline.toISOString().slice(0, 10);
+    const date = deadline.toISOString().slice(0, 10);
     const daysRemaining = (Date.parse(date) - today) / MS_PER_DAY;
 
     if (daysRemaining > 5) return [];
 
     return [
       {
-        id: task.id,
-        title: task.title,
-        description: task.description ?? '',
+        id: key,
+        title,
+        description: note ?? '',
         date,
-        dateLabel: deadlineFormatter.format(task.deadline),
+        dateLabel: deadlineFormatter.format(deadline),
         daysRemaining,
       },
     ];
   });
 
-  const announcements = announcementRows.map((announcement) => ({
+  const announcements = (pairing?.announcements ?? []).map((announcement) => ({
     ...announcement,
     publishedAt: announcement.publishedAt.toISOString().slice(0, 10),
   }));
@@ -196,8 +195,8 @@ export default async function Page({ params }: DashboardPageProps) {
         <div className="col-span-full min-w-0 rounded-xl border border-muted/30 bg-surface p-5 [&_h2]:text-base">
           <DashboardResourceRow
             nsoId={nsoId}
-            gameSeason={pairing?.game?.season}
-            nsoName={pairing?.nso?.name}
+            gameSeason={pairing?.game.season}
+            nsoName={pairing?.nso.name}
             nsoNames={nsoNames}
             viewerRole="nso"
             resources={resources}

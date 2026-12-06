@@ -21,8 +21,6 @@ export async function getJourneyStepStatuses(
       stepKey: { in: JOURNEY_STEPS.map((step) => step.key) },
     },
     select: { stepKey: true, status: true },
-    // same result on every load if a step has 2 tasks
-    orderBy: { id: 'asc' },
   });
 
   return Object.fromEntries(tasks.map((task) => [task.stepKey, task.status]));

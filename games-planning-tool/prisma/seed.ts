@@ -7,7 +7,6 @@ import {
   Role,
   MemberType,
   UserStatus,
-  TaskStatus,
   Season,
 } from '../src/generated/prisma/enums';
 
@@ -1087,7 +1086,6 @@ async function seedProperties(gameId: number) {
 // Exceeds 50 lines: seeds every record type in dependency order.
 async function main() {
   // Wipe in dependency order (children first)
-  await prisma.progressTracking.deleteMany();
   await prisma.resource.deleteMany();
   // Calculator data
   await prisma.traveler.deleteMany();
@@ -1107,12 +1105,24 @@ async function main() {
   // Existing data
   await prisma.gameMember.deleteMany();
   await prisma.announcement.deleteMany();
-  await prisma.task.deleteMany();
   await prisma.gameNso.deleteMany();
   await prisma.member.deleteMany();
   await prisma.user.deleteMany();
   await prisma.nso.deleteMany();
   await prisma.game.deleteMany();
+
+  // NSOs (all active)
+  const nsos = {
+    aquatics: await prisma.nso.create({
+      data: { name: 'Swimming Canada', sport: 'Swimming', isActive: true },
+    }),
+    badminton: await prisma.nso.create({
+      data: { name: 'Badminton Canada', sport: 'Badminton', isActive: true },
+    }),
+    athletics: await prisma.nso.create({
+      data: { name: 'Athletics Canada', sport: 'Athletics', isActive: true },
+    }),
+  };
 
   // Games
   const game = await prisma.game.create({
@@ -1126,25 +1136,54 @@ async function main() {
       planningPeriodStart: d('2027-06-01'),
       planningPeriodEnd: d('2028-05-01'),
       isActive: true,
+      stepDeadlines: {
+        create: [
+          { stepKey: 'contactInfo', deadline: d('2027-07-01') },
+          { stepKey: 'teamSize', deadline: d('2027-09-15') },
+          { stepKey: 'accreditation', deadline: d('2028-01-15') },
+          { stepKey: 'estimatedCosts', deadline: d('2028-03-01') },
+          { stepKey: 'reviewAndCompletion', deadline: d('2028-05-01') },
+        ],
+      },
+      gameNsos: {
+        create: [
+          {
+            nsoId: nsos.aquatics.id,
+            tasks: {
+              create: [
+                { stepKey: 'contactInfo', status: 'COMPLETE' },
+                { stepKey: 'teamSize', status: 'SUBMITTED' },
+                { stepKey: 'accreditation', status: 'IN_PROGRESS' },
+                { stepKey: 'estimatedCosts', status: 'ACTION_REQUIRED' },
+              ],
+            },
+          },
+          {
+            nsoId: nsos.athletics.id,
+            tasks: {
+              create: [
+                { stepKey: 'contactInfo', status: 'SUBMITTED' },
+                { stepKey: 'teamSize', status: 'ACTION_REQUIRED' },
+                { stepKey: 'estimatedCosts', status: 'IN_PROGRESS' },
+              ],
+            },
+          },
+        ],
+      },
     },
   });
 
-  // NSOs (all active)
-  const nsos = {
-    aquatics: await prisma.nso.create({
-      data: { name: 'Swimming Canada', sport: 'Swimming', isActive: true },
-    }),
-    athletics: await prisma.nso.create({
-      data: { name: 'Athletics Canada', sport: 'Athletics', isActive: true },
-    }),
-  };
-
-  // Game <-> NSO links (every NSO takes part in the game)
-  await prisma.gameNso.createMany({
-    data: Object.values(nsos).map((nso) => ({
-      gameId: game.id,
-      nsoId: nso.id,
-    })),
+  // An archived game covers a participating NSO with no task rows.
+  await prisma.game.create({
+    data: {
+      name: 'Summer Games 2024',
+      isActive: false,
+      country: 'France',
+      city: 'Paris',
+      startDate: d('2024-07-26'),
+      endDate: d('2024-08-11'),
+      gameNsos: { create: { nsoId: nsos.badminton.id } },
+    },
   });
 
   // Calculator seed data
@@ -1299,39 +1338,6 @@ async function main() {
 
   // Resources (helper function)
   await seedResources();
-
-  // Give each NSO a distinct planning profile and cover all five statuses.
-  // Final review stays unstarted while earlier steps still need work.
-  const progressByNso = {
-    [nsos.aquatics.id]: {
-      contactInfo: TaskStatus.COMPLETE,
-      teamSize: TaskStatus.SUBMITTED,
-      accreditation: TaskStatus.IN_PROGRESS,
-      estimatedCosts: TaskStatus.ACTION_REQUIRED,
-      reviewAndCompletion: TaskStatus.NOT_STARTED,
-    },
-    [nsos.athletics.id]: {
-      contactInfo: TaskStatus.SUBMITTED,
-      teamSize: TaskStatus.ACTION_REQUIRED,
-      accreditation: TaskStatus.NOT_STARTED,
-      estimatedCosts: TaskStatus.IN_PROGRESS,
-      reviewAndCompletion: TaskStatus.NOT_STARTED,
-    },
-  };
-
-  // Create one progress record per game/NSO pairing.
-  const gameNsos = await prisma.gameNso.findMany({
-    where: {
-      gameId: game.id,
-    },
-  });
-
-  await prisma.progressTracking.createMany({
-    data: gameNsos.map((gameNso) => ({
-      gameNsoId: gameNso.id,
-      ...progressByNso[gameNso.nsoId],
-    })),
-  });
 
   console.log('Seed complete.');
 }

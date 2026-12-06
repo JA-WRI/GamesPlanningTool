@@ -1,7 +1,7 @@
 // AI contribution: Above 50% AI generated
 import type { Status, StatusCounts } from '@/components/commons/status';
 import type { Team, DashboardChart } from '@/lib/dashboard';
-import { TaskStatus } from '@/generated/prisma/enums';
+import { PlanningStepKey, TaskStatus } from '@/generated/prisma/enums';
 
 // Db enum mapping to frontend status strings
 const statusMap = {
@@ -12,26 +12,40 @@ const statusMap = {
   [TaskStatus.ACTION_REQUIRED]: 'Action Required',
 } as const satisfies Record<TaskStatus, Status>;
 
-const STEPS = [
-  { title: 'Contact Info', field: 'contactInfo' },
-  { title: 'Team Size', field: 'teamSize' },
-  { title: 'Accreditation', field: 'accreditation' },
-  { title: 'Estimated Costs', field: 'estimatedCosts' },
-  { title: 'Review and Completion', field: 'reviewAndCompletion' },
+export const STEPS = [
+  { key: PlanningStepKey.contactInfo, title: 'Contact Info' },
+  { key: PlanningStepKey.teamSize, title: 'Team Size' },
+  { key: PlanningStepKey.accreditation, title: 'Accreditation' },
+  { key: PlanningStepKey.estimatedCosts, title: 'Estimated Costs' },
+  { key: PlanningStepKey.reviewAndCompletion, title: 'Review and Completion' },
 ] as const;
 
+export function isStepKey(key: string): key is PlanningStepKey {
+  return STEPS.some((step) => step.key === key);
+}
+
+type StepTask = {
+  stepKey: PlanningStepKey;
+  status: TaskStatus;
+  note?: string | null;
+};
+
+export function planningSteps(tasks: StepTask[]) {
+  const byStep = new Map(tasks.map((task) => [task.stepKey, task]));
+  return STEPS.map(({ key, title }) => {
+    const task = byStep.get(key);
+    return {
+      key,
+      title,
+      status: task?.status ?? TaskStatus.NOT_STARTED,
+      note: task?.note ?? null,
+    };
+  });
+}
+
 type GameNsoRecord = {
-  id: string;
-  nso: {
-    name: string;
-  };
-  progressTracking: {
-    contactInfo: TaskStatus;
-    teamSize: TaskStatus;
-    accreditation: TaskStatus;
-    estimatedCosts: TaskStatus;
-    reviewAndCompletion: TaskStatus;
-  } | null;
+  nso: { name: string };
+  tasks: StepTask[];
 };
 
 // Return logo path by parsing NSO name, e.g. "Badminton Canada" -> "Badminton_Canada_logo.png"
@@ -40,22 +54,18 @@ function getLogoPath(nsoName: string): string {
 }
 
 export function transformDashboardData(records: GameNsoRecord[]) {
-  const teams: Team[] = records.map((record) => {
-    const progress = record.progressTracking;
+  const teams: Team[] = records.map(({ nso, tasks }) => ({
+    name: nso.name,
+    logo: getLogoPath(nso.name),
+    columns: planningSteps(tasks).map((step) => ({
+      stepKey: step.key,
+      title: step.title,
+      href: '#',
+      status: statusMap[step.status],
+    })),
+  }));
 
-    return {
-      name: record.nso.name,
-      logo: getLogoPath(record.nso.name),
-      columns: STEPS.map((step) => ({
-        stepKey: step.field,
-        title: step.title,
-        href: '#',
-        status: statusMap[progress?.[step.field] ?? TaskStatus.NOT_STARTED],
-      })),
-    };
-  });
-
-  const dashboardData: DashboardChart[] = STEPS.map((step) => {
+  const dashboardData: DashboardChart[] = STEPS.map((step, index) => {
     const counts: StatusCounts = {
       'Not Started': 0,
       'In Progress': 0,
@@ -64,16 +74,12 @@ export function transformDashboardData(records: GameNsoRecord[]) {
       'Action Required': 0,
     };
 
-    records.forEach((record) => {
-      counts[
-        statusMap[
-          record.progressTracking?.[step.field] ?? TaskStatus.NOT_STARTED
-        ]
-      ]++;
-    });
+    for (const team of teams) {
+      counts[team.columns[index].status]++;
+    }
 
     return {
-      stepKey: step.field,
+      stepKey: step.key,
       title: step.title,
       counts,
     };
