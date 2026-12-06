@@ -3,24 +3,20 @@
 
 import { useState } from 'react';
 import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
-import { saveAccreditationTypes, addAccreditationType } from './actions';
+import { createAccreditationType } from '@/features/system-settings/actions/createAccreditationType';
+import { saveAccreditationTypes } from '@/features/system-settings/actions/saveAccreditationTypes';
 import AccreditationTypesTable from './AccreditationTypesTable';
 import AddAccreditationTypeForm from './AddAccreditationTypesForm';
-
-type AccreditationType = {
-  id: number;
-  name: string;
-  isEnabled: boolean;
-};
+import type { AccreditationTypeOption } from '@/lib/types';
 
 type Props = {
   gameId: number;
-  initialTypes: AccreditationType[];
+  initialTypes: AccreditationTypeOption[];
 };
 
 function useAccreditationSelection(
   gameId: number,
-  initialTypes: AccreditationType[],
+  initialTypes: AccreditationTypeOption[],
   setError: (message: string) => void,
 ) {
   const [savedTypes, setSavedTypes] = useState(initialTypes);
@@ -63,7 +59,7 @@ function useAccreditationSelection(
     }
   }
 
-  function acceptAddedType(type: AccreditationType) {
+  function acceptAddedType(type: AccreditationTypeOption) {
     setTypes((previous) => [...previous, type]);
     setSavedTypes((previous) => [...previous, type]);
   }
@@ -82,8 +78,8 @@ function useAccreditationSelection(
 
 function useAddAccreditationType(
   gameId: number,
-  types: AccreditationType[],
-  onAdded: (type: AccreditationType) => void,
+  types: AccreditationTypeOption[],
+  onAdded: (type: AccreditationTypeOption) => void,
   setError: (message: string) => void,
 ) {
   const [isOpen, setIsOpen] = useState(false);
@@ -116,7 +112,7 @@ function useAddAccreditationType(
     setIsAdding(true);
     setError('');
     try {
-      const result = await addAccreditationType(gameId, name);
+      const result = await createAccreditationType(gameId, name);
       if (!result.ok) {
         setError(result.error);
         return;

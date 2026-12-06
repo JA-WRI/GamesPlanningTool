@@ -37,11 +37,8 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
-import {
-  addAccreditationType,
-  saveAccreditationTypes,
-} from '@/app/(application)/admin/system-settings/[gameId]/accreditation-types/actions';
-
+import { createAccreditationType } from '@/features/system-settings/actions/createAccreditationType';
+import { saveAccreditationTypes } from '@/features/system-settings/actions/saveAccreditationTypes';
 beforeEach(() => {
   vi.resetAllMocks();
 
@@ -58,13 +55,13 @@ beforeEach(() => {
   mocks.game.findUnique.mockResolvedValue({ id: 8 });
 });
 
-describe('addAccreditationType', () => {
+describe('createAccreditationType', () => {
   it('rejects non-Admin users', async () => {
     mocks.assertAdmin.mockRejectedValueOnce(
       new Error('You do not have permission to do this.'),
     );
 
-    await expect(addAccreditationType(8, 'Coach')).rejects.toThrow(
+    await expect(createAccreditationType(8, 'Coach')).rejects.toThrow(
       'You do not have permission',
     );
 
@@ -72,7 +69,7 @@ describe('addAccreditationType', () => {
   });
 
   it('rejects an empty accreditation name', async () => {
-    await expect(addAccreditationType(8, '   ')).resolves.toEqual({
+    await expect(createAccreditationType(8, '   ')).resolves.toEqual({
       ok: false,
       error: 'Accreditation type name is required.',
     });
@@ -83,7 +80,7 @@ describe('addAccreditationType', () => {
       id: 1,
       name: 'Coach',
     });
-    await expect(addAccreditationType(8, 'coach')).resolves.toEqual({
+    await expect(createAccreditationType(8, 'coach')).resolves.toEqual({
       ok: false,
       error: 'This accreditation type already exists.',
     });
@@ -92,7 +89,7 @@ describe('addAccreditationType', () => {
   it('rejects an add for a nonexistent Game before creating a type', async () => {
     mocks.game.findUnique.mockResolvedValueOnce(null);
 
-    await expect(addAccreditationType(8, 'Coach')).resolves.toEqual({
+    await expect(createAccreditationType(8, 'Coach')).resolves.toEqual({
       ok: false,
       error: 'Game not found.',
     });
@@ -110,7 +107,7 @@ describe('addAccreditationType', () => {
       name: 'Performance Analyst',
     });
 
-    const result = await addAccreditationType(8, ' Performance Analyst ');
+    const result = await createAccreditationType(8, ' Performance Analyst ');
 
     expect(mocks.accreditationType.create).toHaveBeenCalledWith({
       data: { name: 'Performance Analyst' },

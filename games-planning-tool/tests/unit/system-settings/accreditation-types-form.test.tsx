@@ -11,19 +11,17 @@ import {
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import AccreditationTypesForm from '@/app/(application)/admin/system-settings/[gameId]/accreditation-types/AccreditationTypesForm';
-import {
-  addAccreditationType,
-  saveAccreditationTypes,
-} from '@/app/(application)/admin/system-settings/[gameId]/accreditation-types/actions';
+import AccreditationTypesForm from '@/features/system-settings/components/accreditation-types/AccreditationTypesForm';
+import { createAccreditationType } from '@/features/system-settings/actions/createAccreditationType';
+import { saveAccreditationTypes } from '@/features/system-settings/actions/saveAccreditationTypes';
 
-vi.mock(
-  '@/app/(application)/admin/system-settings/[gameId]/accreditation-types/actions',
-  () => ({
-    addAccreditationType: vi.fn(),
-    saveAccreditationTypes: vi.fn(),
-  }),
-);
+vi.mock('@/features/system-settings/actions/createAccreditationType', () => ({
+  createAccreditationType: vi.fn(),
+}));
+
+vi.mock('@/features/system-settings/actions/saveAccreditationTypes', () => ({
+  saveAccreditationTypes: vi.fn(),
+}));
 
 vi.mock('@/components/system-settings/SettingsSectionCard', () => ({
   default: function TestSectionCard({
@@ -57,7 +55,7 @@ vi.mock('@/components/system-settings/SettingsSectionCard', () => ({
   },
 }));
 
-const addType = vi.mocked(addAccreditationType);
+const createType = vi.mocked(createAccreditationType);
 const saveTypes = vi.mocked(saveAccreditationTypes);
 
 const initialTypes = [
@@ -161,11 +159,11 @@ describe('AccreditationTypesForm', () => {
     fireEvent.change(input, { target: { value: '   ' } });
 
     expect(screen.getByRole('button', { name: /^Add type$/ })).toBeDisabled();
-    expect(addType).not.toHaveBeenCalled();
+    expect(createType).not.toHaveBeenCalled();
   });
 
   it('passes the typed name to the server and keeps the new type after Cancel', async () => {
-    addType.mockResolvedValueOnce({
+    createType.mockResolvedValueOnce({
       ok: true,
       type: { id: 3, name: 'Performance Analyst', isEnabled: true },
     });
@@ -175,7 +173,7 @@ describe('AccreditationTypesForm', () => {
     fireEvent.click(coach);
     submitAddForm('  Performance Analyst  ');
 
-    expect(addType).toHaveBeenCalledWith(8, 'Performance Analyst');
+    expect(createType).toHaveBeenCalledWith(8, 'Performance Analyst');
 
     const analyst = await screen.findByRole('switch', {
       name: 'Performance Analyst accreditation',
@@ -190,7 +188,7 @@ describe('AccreditationTypesForm', () => {
   });
 
   it('shows the server’s duplicate message and keeps the name in the input', async () => {
-    addType.mockResolvedValueOnce({
+    createType.mockResolvedValueOnce({
       ok: false,
       error: 'This accreditation type already exists.',
     });
@@ -198,7 +196,7 @@ describe('AccreditationTypesForm', () => {
     renderForm();
     const input = submitAddForm('Medical Staff');
 
-    expect(addType).toHaveBeenCalledWith(8, 'Medical Staff');
+    expect(createType).toHaveBeenCalledWith(8, 'Medical Staff');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This accreditation type already exists.',
     );
