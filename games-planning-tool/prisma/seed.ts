@@ -1105,20 +1105,21 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
     return;
   }
   const [first, second, third] = people;
-  const [hotelA, hotelB] = hotels.map((hotel) => hotel.propertyId);
+  // the hotels as linked to this Game
+  const [hotelA, hotelB] = hotels.map((hotel) => hotel.id);
 
   await prisma.accreditationPeriod.createMany({
     data: [
       // changes hotel halfway, the periods are back to back
       {
         gameMemberId: first.id,
-        propertyId: hotelA,
+        gamePropertyId: hotelA,
         startDate: d('2028-07-14'),
         endDate: d('2028-07-20'),
       },
       {
         gameMemberId: first.id,
-        propertyId: hotelB,
+        gamePropertyId: hotelB,
         startDate: d('2028-07-21'),
         endDate: d('2028-07-30'),
         status: AccreditationStatus.TENTATIVE,
@@ -1126,21 +1127,21 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
       // stays the whole Games in one hotel
       {
         gameMemberId: second.id,
-        propertyId: hotelA,
+        gamePropertyId: hotelA,
         startDate: d('2028-07-14'),
         endDate: d('2028-07-30'),
       },
       // two periods with a gap, days in between are not accredited
       {
         gameMemberId: third.id,
-        propertyId: hotelB,
+        gamePropertyId: hotelB,
         startDate: d('2028-07-16'),
         endDate: d('2028-07-22'),
         status: AccreditationStatus.DEVIATION,
       },
       {
         gameMemberId: third.id,
-        propertyId: hotelA,
+        gamePropertyId: hotelA,
         startDate: d('2028-07-26'),
         endDate: d('2028-07-30'),
       },
