@@ -33,6 +33,8 @@ const GAME_ID = '1';
 const NSO_ID = 'b9f0193f-2e62-4141-bffb-ffa3c7f9e9d7';
 const MEMBER_ID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
 const HOTEL_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+// the id of the hotel linked to the game, what the period stores
+const GAME_HOTEL_ID = 'a1b2c3d4-1111-4222-8333-444455556666';
 const PERIOD_ID = '16fd2706-8baf-433b-82eb-8c7fada847da';
 const day = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -56,7 +58,7 @@ beforeEach(() => {
     gameArrival: null,
     gameDeparture: null,
   });
-  prismaMock.gameProperty.findUnique.mockResolvedValue({ id: 'link' });
+  prismaMock.gameProperty.findUnique.mockResolvedValue({ id: GAME_HOTEL_ID });
   prismaMock.game.findUnique.mockResolvedValue({
     startDate: day('2028-07-14'),
     endDate: day('2028-07-30'),
@@ -72,7 +74,7 @@ describe('createAccreditationPeriod', () => {
     expect(prismaMock.accreditationPeriod.create).toHaveBeenCalledWith({
       data: {
         gameMemberId: MEMBER_ID,
-        propertyId: HOTEL_ID,
+        gamePropertyId: GAME_HOTEL_ID,
         startDate: day('2028-07-21'),
         endDate: day('2028-07-30'),
         status: 'CONFIRMED',

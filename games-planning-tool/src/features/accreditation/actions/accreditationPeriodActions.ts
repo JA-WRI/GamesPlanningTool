@@ -82,14 +82,6 @@ async function findProblem(
   });
   if (!person) return 'This person is not part of this NSO for this Game.';
 
-  const hotel = await tx.gameProperty.findUnique({
-    where: {
-      gameId_propertyId: { gameId: ids.gameId, propertyId: period.propertyId },
-    },
-    select: { id: true },
-  });
-  if (!hotel) return 'This hotel is not linked to this Game.';
-
   const game = await tx.game.findUnique({
     where: { id: ids.gameId },
     select: { startDate: true, endDate: true },
@@ -122,11 +114,24 @@ async function findProblem(
   );
 }
 
+// the id of the hotel linked to this Game, null when it is not linked
+async function findGameHotelId(
+  tx: Prisma.TransactionClient,
+  gameId: number,
+  propertyId: string,
+): Promise<string | null> {
+  const hotel = await tx.gameProperty.findUnique({
+    where: { gameId_propertyId: { gameId, propertyId } },
+    select: { id: true },
+  });
+  return hotel?.id ?? null;
+}
+
 // checks and saves in one transaction, so two saves at once can't overlap
 async function checkAndSave(
   ids: DbIds,
   period: PeriodData,
-  save: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  save: (tx: Prisma.TransactionClient, gameHotelId: string) => Promise<unknown>,
   editedPeriodId?: string,
 ): Promise<PeriodResult> {
   try {
@@ -134,7 +139,13 @@ async function checkAndSave(
       async (tx) => {
         const problem = await findProblem(tx, ids, period, editedPeriodId);
         if (problem) return fail(problem);
-        await save(tx);
+        const gameHotelId = await findGameHotelId(
+          tx,
+          ids.gameId,
+          period.propertyId,
+        );
+        if (!gameHotelId) return fail('This hotel is not linked to this Game.');
+        await save(tx, gameHotelId);
         return { ok: true } as const;
       },
       { isolationLevel: 'Serializable' },
@@ -146,9 +157,9 @@ async function checkAndSave(
 }
 
 // the period columns as the db wants them
-const toDb = (period: PeriodData) => ({
+const toDb = (period: PeriodData, gameHotelId: string) => ({
   gameMemberId: period.gameMemberId,
-  propertyId: period.propertyId,
+  gamePropertyId: gameHotelId,
   startDate: period.start,
   endDate: period.end,
   status: period.status,
@@ -164,8 +175,8 @@ export async function createAccreditationPeriod(
   const period = parsePeriodInput(input);
   if (!period) return fail(INVALID);
 
-  return checkAndSave(ids, period, (tx) =>
-    tx.accreditationPeriod.create({ data: toDb(period) }),
+  return checkAndSave(ids, period, (tx, gameHotelId) =>
+    tx.accreditationPeriod.create({ data: toDb(period, gameHotelId) }),
   );
 }
 
@@ -183,10 +194,10 @@ export async function updateAccreditationPeriod(
   return checkAndSave(
     ids,
     period,
-    (tx) =>
+    (tx, gameHotelId) =>
       tx.accreditationPeriod.update({
         where: { id: periodId },
-        data: toDb(period),
+        data: toDb(period, gameHotelId),
       }),
     periodId,
   );
