@@ -1,13 +1,7 @@
 // More than 50% AI generated code
-
-type AccreditationType = {
-  id: number;
-  name: string;
-  isEnabled: boolean;
-};
-
+import type { AccreditationTypeOption } from '@/lib/types';
 type Props = {
-  types: AccreditationType[];
+  types: AccreditationTypeOption[];
   disabled: boolean;
   onToggle: (id: number) => void;
 };
@@ -54,7 +48,7 @@ export default function AccreditationTypesTable({
 }
 
 type RowProps = {
-  type: AccreditationType;
+  type: AccreditationTypeOption;
   disabled: boolean;
   onToggle: (id: number) => void;
 };
