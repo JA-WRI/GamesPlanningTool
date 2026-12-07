@@ -51,15 +51,16 @@ model Game {
   endDate             DateTime? @map("end_date") @db.Date
   planningPeriodStart DateTime? @map("planning_period_start")
   planningPeriodEnd   DateTime? @map("planning_period_end")
-  isActive            Boolean  @default(true) @map("is_active")
-  createdAt           DateTime @default(now()) @map("created_at")
+  isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at")
 
-  gameNsos        GameNso[]
-  gameMembers     GameMember[]
-  travelers       Traveler[]
-  contacts        Contact[]
-  pgtcDisciplines PgtcDiscipline[]
-  gameProperties GameProperty[]
+  gameNsos               GameNso[]
+  gameMembers            GameMember[]
+  travelers              Traveler[]
+  contacts               Contact[]
+  pgtcDisciplines        PgtcDiscipline[]
+  gameProperties         GameProperty[]
+  gameAccreditationTypes GameAccreditationType[]
 
   @@map("games")
 }
@@ -497,4 +498,24 @@ model ConversionRate {
 
   @@unique([fromCurrency, toCurrency])
   @@map("conversion_rates")
+}
+
+model AccreditationType {
+  id                     Int                     @id @default(autoincrement())
+  name                   String                  @unique
+  gameAccreditationTypes GameAccreditationType[]
+
+  @@map("accreditation_types")
+}
+
+model GameAccreditationType {
+  gameId              Int @map("game_id")
+  accreditationTypeId Int @map("accreditation_type_id")
+
+  game              Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  accreditationType AccreditationType @relation(fields: [accreditationTypeId], references: [id])
+
+  @@id([gameId, accreditationTypeId])
+  @@index([accreditationTypeId])
+  @@map("game_accreditation_types")
 }
