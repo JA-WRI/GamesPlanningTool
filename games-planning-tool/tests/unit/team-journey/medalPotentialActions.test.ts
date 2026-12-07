@@ -85,6 +85,17 @@ describe('saveMedalRows', () => {
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
+  it('rejects the save when the NSO has no pairing for the game', async () => {
+    prismaMock.gameNso.findUnique.mockResolvedValueOnce(null);
+
+    const result = await saveMedalRows(GAME_ID, NSO_ID, [ROW]);
+
+    expect(result).toEqual({ ok: false });
+    expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+    expect(prismaMock.gameMember.update).not.toHaveBeenCalled();
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
   it('does not let an NSO user save for another NSO', async () => {
     getSession.mockResolvedValue({
       user: { role: 'nso', gameId: GAME_ID, nsoId: 'another-nso' },
