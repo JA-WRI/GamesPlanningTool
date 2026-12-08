@@ -7,7 +7,7 @@ import {
   toDbIds,
   UUID_PATTERN,
 } from '@/features/team-size/lib/teamSizeDbMapping';
-import { canEditNso } from '@/features/team-size/actions/canEditNso';
+import { canEditNso } from '@/server/auth/permissions';
 import {
   allowedDays,
   findPeriodError,

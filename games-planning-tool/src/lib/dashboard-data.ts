@@ -20,10 +20,6 @@ export const STEPS = [
   { key: PlanningStepKey.reviewAndCompletion, title: 'Review and Completion' },
 ] as const;
 
-export function isStepKey(key: string): key is PlanningStepKey {
-  return STEPS.some((step) => step.key === key);
-}
-
 type StepTask = {
   stepKey: PlanningStepKey;
   status: TaskStatus;

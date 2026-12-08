@@ -1,20 +1,20 @@
 // AI contribution: 50% or more AI-generated
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { PlanningStepKey } from '@/generated/prisma/enums';
 
-const { upsert, executeRaw } = vi.hoisted(() => ({
+const { upsert } = vi.hoisted(() => ({
   upsert: vi.fn(),
-  executeRaw: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({
-  prisma: { task: { upsert }, $executeRaw: executeRaw },
+  prisma: { task: { upsert } },
 }));
 import { setStepStatus } from '@/server/queries/stepStatus';
 
 describe('setStepStatus', () => {
   it('targets the same compound key on every status change', async () => {
-    const key = { gameNsoId: 'pair-a', stepKey: 'estimatedCosts' };
+    const key = { gameNsoId: 'pair-a', stepKey: 'estimatedCosts' } as const;
     for (const change of [
       { status: 'SUBMITTED' },
       { status: 'ACTION_REQUIRED', note: 'Check the airfare.' },
@@ -28,15 +28,7 @@ describe('setStepStatus', () => {
     }
   });
 
-  it('rejects unknown keys before writing', () => {
-    vi.clearAllMocks();
-    expect(() =>
-      setStepStatus('pair-a', 'typo', { status: 'COMPLETE' }),
-    ).toThrow('Unknown planning step');
-    expect(() => setStepStatus('pair-a', 'typo', 'start')).toThrow(
-      'Unknown planning step',
-    );
-    expect(upsert).not.toHaveBeenCalled();
-    expect(executeRaw).not.toHaveBeenCalled();
+  it('requires a Prisma planning step key', () => {
+    expectTypeOf(setStepStatus).parameter(1).toEqualTypeOf<PlanningStepKey>();
   });
 });

@@ -21,7 +21,7 @@ const { prismaMock, canEditNso } = vi.hoisted(() => {
   return { prismaMock, canEditNso: vi.fn() };
 });
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
-vi.mock('@/features/team-size/actions/canEditNso', () => ({ canEditNso }));
+vi.mock('@/server/auth/permissions', () => ({ canEditNso }));
 
 import {
   createAccreditationPeriod,

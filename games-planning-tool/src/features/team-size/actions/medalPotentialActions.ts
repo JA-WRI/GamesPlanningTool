@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma';
 import type { MedalRow } from '../lib/teamSizeGridLogic';
 import { toDbIds } from '../lib/teamSizeDbMapping';
 import { hasMedalRowsShape, medalRowsToDb } from '../lib/medalDbMapping';
-import { canEditNso } from './canEditNso';
+import { canEditNso } from '@/server/auth/permissions';
 
 // saves event, medal and notes for the NSO athletes in one game
 export async function saveMedalRows(

@@ -1,8 +1,9 @@
 // AI contribution: 50% or more AI-generated
 import 'server-only';
-import type { TaskStatus } from '@/generated/prisma/enums';
-import { isStepKey } from '@/lib/dashboard-data';
+import type { Prisma } from '@/generated/prisma/client';
+import type { PlanningStepKey, TaskStatus } from '@/generated/prisma/enums';
 import { prisma } from '@/lib/prisma';
+import { canEditNso } from '@/server/auth/permissions';
 
 type StatusChange = 'start' | { status: TaskStatus; note?: string | null };
 
@@ -10,14 +11,13 @@ type StatusChange = 'start' | { status: TaskStatus; note?: string | null };
 // in the same transaction. Callers authorize the game/NSO pairing first.
 export function setStepStatus(
   gameNsoId: string,
-  stepKey: string,
+  stepKey: PlanningStepKey,
   change: StatusChange,
+  db: Prisma.TransactionClient = prisma,
 ) {
-  if (!isStepKey(stepKey)) throw new Error(`Unknown planning step: ${stepKey}`);
-
   if (change === 'start') {
     // A concurrent or repeated draft save must preserve a review decision.
-    return prisma.$executeRaw`
+    return db.$executeRaw`
       INSERT INTO tasks (game_nso_id, step_key, status, updated_at)
       VALUES (${gameNsoId}::uuid, ${stepKey}::"PlanningStepKey", 'IN_PROGRESS', CURRENT_TIMESTAMP)
       ON CONFLICT (game_nso_id, step_key) DO UPDATE
@@ -27,9 +27,28 @@ export function setStepStatus(
   }
 
   const { status, note } = change;
-  return prisma.task.upsert({
+  return db.task.upsert({
     where: { gameNsoId_stepKey: { gameNsoId, stepKey } },
     create: { gameNsoId, stepKey, status, note },
     update: { status, note },
+  });
+}
+
+export async function savePlanningStep<T>(
+  gameId: number,
+  nsoId: string,
+  stepKey: PlanningStepKey,
+  save: (tx: Prisma.TransactionClient, gameNsoId: string) => Promise<T>,
+): Promise<T> {
+  if (!(await canEditNso(nsoId))) throw new Error('Cannot edit this NSO.');
+  return prisma.$transaction(async (tx) => {
+    const pairing = await tx.gameNso.findUnique({
+      where: { gameId_nsoId: { gameId, nsoId } },
+      select: { id: true },
+    });
+    if (!pairing) throw new Error('Game or NSO not found');
+    const result = await save(tx, pairing.id);
+    await setStepStatus(pairing.id, stepKey, 'start', tx);
+    return result;
   });
 }
