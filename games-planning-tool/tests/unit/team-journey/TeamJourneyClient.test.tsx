@@ -7,7 +7,7 @@ import TeamJourneyClient from '@/app/(application)/[gameId]/[nsoId]/team-journey
 import type TeamSizeStep from '@/features/team-size/components/TeamSizeStep';
 import { saveTeamSize } from '@/features/team-size/actions/teamSizeActions';
 import { saveMedalRows } from '@/features/team-size/actions/medalPotentialActions';
-import { MOCK_DISCIPLINES, MOCK_TEAM_SIZE } from './fixtures';
+import { MOCK_DISCIPLINES, MOCK_TEAM_SIZE, MOCK_MEMBERS } from './fixtures';
 
 const { saveRejected } = vi.hoisted(() => ({ saveRejected: vi.fn() }));
 
@@ -72,6 +72,9 @@ vi.mock('@/features/team-size/components/TeamSizeStep', () => ({
     </div>
   ),
 }));
+vi.mock('@/features/team-journey/actions/teamJourneyActions', () => ({
+  saveTeamJourneyMembers: vi.fn(),
+}));
 
 const GAME_ID = '1';
 const NSO_ID = 'b9f0193f-2e62-4141-bffb-ffa3c7f9e9d7';
@@ -106,6 +109,7 @@ function renderClient() {
         disciplineNotes: 'discipline-notes',
       }}
       initialDrafts={{}}
+      members={MOCK_MEMBERS}
     />,
   );
   return userEvent.setup();

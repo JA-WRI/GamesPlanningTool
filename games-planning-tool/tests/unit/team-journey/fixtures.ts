@@ -2,6 +2,7 @@
 import { INITIAL_TEAM_SIZE } from '@/features/team-size/lib/constants';
 import type { TeamSize } from '@/features/team-size/lib/teamSizeLogic';
 import type { DisciplineBreakdown } from '@/features/team-size/lib/teamSizeGridLogic';
+import type { TeamJourneyMembers } from '@/server/queries/teamjourneyDb';
 
 // example Team Size data from the mockup, used by the tests
 export const MOCK_TEAM_SIZE: TeamSize = {
@@ -25,4 +26,9 @@ export const MOCK_DISCIPLINES: DisciplineBreakdown = {
   ],
   notes:
     'Likely to qualify a Mixed Aerial Team, bringing the total team to 32 (with SX).',
+};
+
+export const MOCK_MEMBERS:  TeamJourneyMembers = {
+  staff: [],
+  athletes: [],
 };
