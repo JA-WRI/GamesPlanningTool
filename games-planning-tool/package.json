@@ -12,6 +12,7 @@
     "format:check": "prettier --check .",
     "prepare": "husky",
     "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.mts",
     "test:watch": "vitest",
     "prisma:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
