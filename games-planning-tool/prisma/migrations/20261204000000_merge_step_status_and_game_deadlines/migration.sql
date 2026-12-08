@@ -10,6 +10,23 @@ CREATE TYPE "PlanningStepKey" AS ENUM (
     'contactInfo', 'teamSize', 'accreditation', 'estimatedCosts', 'reviewAndCompletion'
 );
 
+-- Older releases also stored free-form checklist tasks here. Keep their original
+-- records outside the dashboard schema before either backfill casts step_key.
+DO $$
+DECLARE
+    planning_keys text[] := enum_range(NULL::"PlanningStepKey")::text[];
+BEGIN
+    IF EXISTS (SELECT 1 FROM "legacy_tasks" WHERE "step_key" <> ALL (planning_keys)) THEN
+        CREATE SCHEMA IF NOT EXISTS planning_archive;
+        CREATE TABLE planning_archive.legacy_checklist_tasks AS
+        WITH checklist_tasks AS (
+            DELETE FROM "legacy_tasks" WHERE "step_key" <> ALL (planning_keys)
+            RETURNING *
+        )
+        SELECT * FROM checklist_tasks;
+    END IF;
+END $$;
+
 CREATE TABLE "game_step_deadlines" (
     "game_id" INTEGER NOT NULL REFERENCES "games"("id") ON DELETE CASCADE ON UPDATE CASCADE,
     "step_key" "PlanningStepKey" NOT NULL,
