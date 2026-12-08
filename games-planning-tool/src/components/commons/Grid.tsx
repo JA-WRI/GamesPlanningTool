@@ -1,6 +1,7 @@
 // AI contribution: Above 50% Al-generated
 // This file contains AI generated code used to define the table body of the grid template from MUI Library,
 // and to support column types, formulas, header, subtexts, and a delete confirmation popup.
+// This file has 500+ lines and the Grid function has 50+ lines (which is above the limit of good coding practices).
 'use client';
 
 import { useState } from 'react';

@@ -98,7 +98,7 @@ describe('mapTeamJourneyMembers', () => {
 
     const result = mapTeamJourneyMembers(members);
 
-    expect(result[0].eventsDiscipline).toBe('Track');
+    expect(result[1].eventsDiscipline).toBe('Track');
   });
 
   it('uses empty strings for optional fields that are missing', () => {
