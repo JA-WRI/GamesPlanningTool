@@ -189,6 +189,15 @@ describe('createAccreditationPeriod', () => {
     expect(prismaMock.accreditationPeriod.create).not.toHaveBeenCalled();
   });
 
+  it('rejects the save if the Game is missing inside the transaction', async () => {
+    prismaMock.game.findUnique.mockResolvedValue(null);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: false,
+      error: 'Some details are missing or invalid.',
+    });
+    expect(prismaMock.accreditationPeriod.create).not.toHaveBeenCalled();
+  });
+
   it('allows days before the Games when the person arrives early', async () => {
     prismaMock.gameMember.findFirst.mockResolvedValue({
       gameArrival: day('2028-07-11'),
@@ -222,17 +231,39 @@ describe('createAccreditationPeriod', () => {
     });
   });
 
-  it('shows a simple message when the database fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    prismaMock.$transaction.mockRejectedValue(new Error('connection lost'));
-    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
-      ok: false,
-      error: 'The period could not be saved. Please try again.',
-    });
-  });
+  it.each([
+    [new Error('connection lost'), 'connection lost'],
+    ['unexpected rejection', 'unknown error'],
+  ])(
+    'reports a failed save without exposing database details',
+    async (failure, loggedMessage) => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      prismaMock.$transaction.mockRejectedValue(failure);
+      expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+        ok: false,
+        error: 'The period could not be saved. Please try again.',
+      });
+      expect(log).toHaveBeenCalledWith(
+        'Saving an accreditation period failed:',
+        loggedMessage,
+      );
+      log.mockRestore();
+    },
+  );
 });
 
 describe('updateAccreditationPeriod', () => {
+  it('rejects an unauthorized update before opening a transaction', async () => {
+    canEditNso.mockResolvedValue(false);
+    expect(
+      await updateAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID, INPUT),
+    ).toEqual({
+      ok: false,
+      error: 'You are not allowed to change this NSO.',
+    });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
   it('only edits a period of this NSO and game', async () => {
     prismaMock.accreditationPeriod.count.mockResolvedValue(0);
     const result = await updateAccreditationPeriod(
@@ -290,6 +321,14 @@ describe('updateAccreditationPeriod', () => {
 });
 
 describe('deleteAccreditationPeriod', () => {
+  it('rejects an invalid period ID before deleting', async () => {
+    expect(await deleteAccreditationPeriod(GAME_ID, NSO_ID, 'abc')).toEqual({
+      ok: false,
+      error: 'Some details are missing or invalid.',
+    });
+    expect(prismaMock.accreditationPeriod.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('deletes only a period of this NSO and game', async () => {
     prismaMock.accreditationPeriod.deleteMany.mockResolvedValue({ count: 1 });
     expect(await deleteAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID)).toEqual(
