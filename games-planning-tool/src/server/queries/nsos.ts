@@ -10,3 +10,14 @@ export const getNsoCategories = cache(async (): Promise<string[]> => {
   });
   return rows.map((nso) => nso.name);
 });
+
+export async function getParticipatingNsos(gameId: number) {
+  const rows = await prisma.gameNso.findMany({
+    where: { gameId },
+    select: {
+      nso: { select: { id: true, name: true, sport: true, isActive: true } },
+    },
+    orderBy: { nso: { name: 'asc' } },
+  });
+  return rows.map(({ nso }) => nso);
+}

@@ -64,6 +64,32 @@ describe('UnsavedChangesGuard', () => {
     expect(screen.getByText(dialogTitle)).toBeInTheDocument();
   });
 
+  it('guards a dirty section even when it uses header actions instead of the footer', () => {
+    const discard = vi.fn();
+    const navigate = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    render(
+      <UnsavedChangesGuard>
+        <a href="/admin/system-settings/8/properties" onClick={navigate}>
+          Properties
+        </a>
+        <SettingsSectionCard
+          title="Participating NSOs"
+          isDirty
+          onCancel={discard}
+          showFooter={false}
+          headerActions={<button type="button">Discard Draft</button>}
+        >
+          Draft content
+        </SettingsSectionCard>
+      </UnsavedChangesGuard>,
+    );
+    fireEvent.click(screen.getByText('Properties'));
+    expect(screen.getByText(dialogTitle)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(discard).toHaveBeenCalledOnce();
+    expect(navigate).toHaveBeenCalledOnce();
+  });
+
   it('Keep editing stays on the step and keeps the changes', async () => {
     const { navigate, link } = setup();
     fireEvent.change(screen.getByLabelText('Name'), {

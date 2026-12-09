@@ -1,11 +1,16 @@
-//No substantial AI generated code
-import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
+// No Substantial AI contribution
+import { notFound } from 'next/navigation';
+import { getParticipatingNsos } from '@/server/queries/nsos';
+import ParticipatingNsos from '@/features/system-settings/components/participating-nsos/ParticipatingNsos';
 
-// TODO(#118): replace the placeholder content with the real section.
-export default function ParticipatingNsosPage() {
-  return (
-    <SettingsSectionCard title="Participating NSOs">
-      <p className="text-muted text-sm">This is where the content goes</p>
-    </SettingsSectionCard>
-  );
+export default async function ParticipatingNsosPage({
+  params,
+}: {
+  params: Promise<{ gameId: string }>;
+}) {
+  const { gameId } = await params;
+  const numericGameId = Number(gameId);
+  if (!Number.isInteger(numericGameId)) notFound();
+  const nsos = await getParticipatingNsos(numericGameId);
+  return <ParticipatingNsos key={gameId} initialNsos={nsos} />;
 }

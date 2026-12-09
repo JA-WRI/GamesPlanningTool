@@ -17,6 +17,8 @@ type SettingsSectionCardProps = {
   isSaving?: boolean;
   onSave?: () => void;
   onCancel?: () => void; // should restore the last saved values
+  headerActions?: React.ReactNode;
+  showFooter?: boolean;
 };
 
 export default function SettingsSectionCard({
@@ -28,6 +30,8 @@ export default function SettingsSectionCard({
   isSaving = false,
   onSave,
   onCancel,
+  headerActions,
+  showFooter = true,
 }: SettingsSectionCardProps) {
   const canSave = isDirty && errorCount === 0 && !isSaving && !!onSave;
   const canCancel = isDirty && !isSaving && !!onCancel;
@@ -39,7 +43,10 @@ export default function SettingsSectionCard({
   return (
     <div className="bg-surface flex flex-col rounded-lg border border-black/15 shadow-sm">
       <header className="mx-4 border-b border-black/15 pt-4 pb-3 sm:mx-6">
-        <h2 className="text-2xl">{title}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-2xl">{title}</h2>
+          {headerActions}
+        </div>
         {description && (
           <p className="text-muted mt-1 text-sm">{description}</p>
         )}
@@ -47,25 +54,27 @@ export default function SettingsSectionCard({
 
       <div className="min-h-80 flex-1 px-4 py-4 sm:px-6">{children}</div>
 
-      <footer className="mx-4 flex items-center justify-end gap-3 border-t border-black/15 py-3 sm:mx-6">
-        <FooterNote isDirty={isDirty} errorCount={errorCount} />
-        <button
-          type="button"
-          onClick={onCancel}
-          disabled={!canCancel}
-          className="rounded bg-black/10 px-4 py-1.5 text-sm hover:bg-black/15 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={!canSave}
-          className="rounded bg-black/10 px-4 py-1.5 text-sm hover:bg-black/15 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSaving ? 'Saving…' : 'Save'}
-        </button>
-      </footer>
+      {showFooter && (
+        <footer className="mx-4 flex items-center justify-end gap-3 border-t border-black/15 py-3 sm:mx-6">
+          <FooterNote isDirty={isDirty} errorCount={errorCount} />
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={!canCancel}
+            className="rounded bg-black/10 px-4 py-1.5 text-sm hover:bg-black/15 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={!canSave}
+            className="rounded bg-black/10 px-4 py-1.5 text-sm hover:bg-black/15 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSaving ? 'Saving…' : 'Save'}
+          </button>
+        </footer>
+      )}
     </div>
   );
 }

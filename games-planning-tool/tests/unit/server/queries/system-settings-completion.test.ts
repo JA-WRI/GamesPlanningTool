@@ -9,6 +9,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     game: { findUnique: vi.fn() },
+    gameNso: { count: vi.fn().mockResolvedValue(0) },
     gameAccreditationType: { count: vi.fn().mockResolvedValue(0) },
   },
 }));
@@ -19,6 +20,12 @@ import { getSectionCompletion } from '@/server/queries/system-settings-completio
 
 const findUnique = vi.mocked(prisma.game.findUnique);
 const count = vi.mocked(prisma.gameAccreditationType.count);
+const nsoCount = vi.mocked(prisma.gameNso.count);
+
+beforeEach(() => {
+  nsoCount.mockReset();
+  nsoCount.mockResolvedValue(0);
+});
 
 // A Game that passes the example check.
 const validGame = {
@@ -72,6 +79,27 @@ describe('getSectionCompletion', () => {
       expect.objectContaining({ where: { id: 3 } }),
     );
   });
+});
+
+describe('participating NSOs completion check', () => {
+  beforeEach(() => {
+    mockGame({});
+    nsoCount.mockReset();
+  });
+
+  it.each([
+    [0, false],
+    [1, true],
+    [3, true],
+  ])(
+    'returns %s participants as %s for the requested Game',
+    async (count, expected) => {
+      nsoCount.mockResolvedValueOnce(count);
+      const result = await getSectionCompletion(42);
+      expect(result['participating-nsos']).toBe(expected);
+      expect(nsoCount).toHaveBeenCalledWith({ where: { gameId: 42 } });
+    },
+  );
 });
 
 // The example check, which shows the pattern for #117–#122.
