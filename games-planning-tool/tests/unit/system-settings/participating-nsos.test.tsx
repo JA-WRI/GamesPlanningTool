@@ -1,7 +1,18 @@
 // AI contribution: over 50% AI-generated
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  checkNsoRemoval,
+  saveParticipatingNsos,
+} from '@/features/system-settings/actions/participatingNsos';
 import ParticipatingNsos from '@/features/system-settings/components/participating-nsos/ParticipatingNsos';
 import LoadingParticipatingNsos from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/loading';
 import ParticipatingNsosError from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/error';
@@ -10,6 +21,33 @@ const nsos = [
   { id: '1', name: 'Alpine Canada', sport: 'Alpine Skiing', isActive: true },
   { id: '2', name: 'Biathlon Canada', sport: 'Biathlon', isActive: false },
 ];
+const available = [
+  nsos[0],
+  { id: '3', name: 'Curling Canada', sport: 'Curling', isActive: true },
+  { id: '4', name: 'Inactive Canada', sport: 'Skating', isActive: false },
+];
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('@/features/system-settings/actions/participatingNsos', () => ({
+  checkNsoRemoval: vi.fn(),
+  saveParticipatingNsos: vi.fn(),
+}));
+
+function renderNsos(initialNsos = nsos) {
+  return render(
+    <ParticipatingNsos
+      gameId={8}
+      gameName="Test Games"
+      initialNsos={initialNsos}
+      initialAvailableNsos={available}
+    />,
+  );
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(checkNsoRemoval).mockResolvedValue({ ok: true, blocked: false });
+});
 
 afterEach(() => {
   cleanup();
@@ -18,7 +56,7 @@ afterEach(() => {
 
 describe('Participating NSOs', () => {
   it('shows names, sports and each NSO status', () => {
-    render(<ParticipatingNsos initialNsos={nsos} />);
+    renderNsos();
     expect(
       screen.getByRole('columnheader', { name: 'NSO Name' }),
     ).toBeInTheDocument();
@@ -29,7 +67,7 @@ describe('Participating NSOs', () => {
   });
 
   it('filters by name or sport, ignoring case and whitespace', () => {
-    render(<ParticipatingNsos initialNsos={nsos} />);
+    renderNsos();
     const search = screen.getByRole('textbox', {
       name: 'Search NSOs by name or sport',
     });
@@ -43,14 +81,14 @@ describe('Participating NSOs', () => {
   });
 
   it('shows an empty state for a Game with no participants', () => {
-    render(<ParticipatingNsos initialNsos={[]} />);
+    renderNsos([]);
     expect(
       screen.getByText('No NSOs participate in this Game yet.'),
     ).toBeInTheDocument();
   });
 
   it('switches edit and preview modes, keeps save disabled, and discards the draft', () => {
-    render(<ParticipatingNsos initialNsos={nsos} />);
+    renderNsos();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Edit View' })).toHaveAttribute(
@@ -66,6 +104,174 @@ describe('Participating NSOs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(screen.getByText('Biathlon Canada')).toBeInTheDocument();
+  });
+
+  it('adds only available active NSOs to the draft, previews and discards', async () => {
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add NSO to Game' });
+    expect(within(dialog).queryByText('Alpine Canada')).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByText('Inactive Canada'),
+    ).not.toBeInTheDocument();
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Search available NSOs by name or sport',
+      }),
+      {
+        target: { value: 'curl' },
+      },
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /Curling Canada/ }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Curling Canada')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByText('Curling Canada')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Remove/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
+    expect(screen.queryByText('Curling Canada')).not.toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
+  it('blocks removal when the server reports planning data', async () => {
+    vi.mocked(checkNsoRemoval).mockResolvedValueOnce({
+      ok: true,
+      blocked: true,
+    });
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Alpine Canada' }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Cannot Remove NSO' }),
+    ).toHaveTextContent('Alpine Canada could not be removed from Test Games');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Alpine Canada')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+  });
+
+  it('keeps new NSOs in the draft until saving and retains it on failure', async () => {
+    vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
+      ok: false,
+      error: 'Could not save.',
+      blockedNsoId: undefined,
+    });
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create new NSO' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'NSO name' }), {
+      target: { value: ' New Canada ' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
+      target: { value: ' New Sport ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to draft' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('New Canada')).toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save.',
+    );
+    expect(screen.getByText('New Canada')).toBeInTheDocument();
+    expect(saveParticipatingNsos).toHaveBeenCalledWith(
+      8,
+      expect.objectContaining({
+        newNsos: [{ name: 'New Canada', sport: 'New Sport' }],
+      }),
+    );
+  });
+
+  it('discards a newly drafted NSO without creating anything', async () => {
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create new NSO' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'NSO name' }), {
+      target: { value: 'Draft Canada' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
+      target: { value: 'Draft Sport' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to draft' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
+    expect(screen.queryByText('Draft Canada')).not.toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
+  it('shows a blocked removal discovered during save and keeps the remaining draft', async () => {
+    vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
+      ok: false,
+      error: 'Planning data exists.',
+      blockedNsoId: '1',
+    });
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Alpine Canada' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('Alpine Canada')).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(
+      await screen.findByRole('dialog', { name: 'Cannot Remove NSO' }),
+    ).toHaveTextContent('Alpine Canada could not be removed from Test Games');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
+    expect(screen.queryByText('Alpine Canada')).not.toBeInTheDocument();
+  });
+
+  it('saves membership changes and refreshes persisted data', async () => {
+    vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
+      ok: true,
+      nsos: [nsos[1], available[1]],
+      available,
+    });
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Alpine Canada' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('Alpine Canada')).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(screen.getByRole('button', { name: /Curling Canada/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument(),
+    );
+    expect(screen.getByText('Curling Canada')).toBeInTheDocument();
+    expect(saveParticipatingNsos).toHaveBeenCalledWith(8, {
+      originalIds: ['1', '2'],
+      existingIds: ['2', '3'],
+      newNsos: [],
+    });
   });
 
   it('renders loading and retryable error states', () => {

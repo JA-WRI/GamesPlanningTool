@@ -21,3 +21,11 @@ export async function getParticipatingNsos(gameId: number) {
   });
   return rows.map(({ nso }) => nso);
 }
+
+export async function getActiveNsos() {
+  return prisma.nso.findMany({
+    where: { isActive: true },
+    select: { id: true, name: true, sport: true, isActive: true },
+    orderBy: { name: 'asc' },
+  });
+}

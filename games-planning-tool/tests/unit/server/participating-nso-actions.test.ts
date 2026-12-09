@@ -1,0 +1,344 @@
+// AI contribution: over 50% AI-generated
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => {
+  const tx = {
+    game: { findUnique: vi.fn() },
+    gameNso: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn(),
+    },
+    nso: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+    traveler: { findFirst: vi.fn() },
+    gameMember: { findFirst: vi.fn() },
+    contact: { findFirst: vi.fn() },
+    pgtcDiscipline: { findFirst: vi.fn() },
+    draft: { findFirst: vi.fn() },
+  };
+  return {
+    tx,
+    transaction: vi.fn(),
+    assertAdmin: vi.fn(),
+    revalidatePath: vi.fn(),
+  };
+});
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/prisma', () => ({
+  prisma: { ...mocks.tx, $transaction: mocks.transaction },
+}));
+vi.mock('@/server/auth/permissions', () => ({
+  assertAdmin: mocks.assertAdmin,
+}));
+vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
+
+import {
+  checkNsoRemoval,
+  saveParticipatingNsos,
+} from '@/features/system-settings/actions/participatingNsos';
+
+const oldId = '11111111-1111-4111-8111-111111111111';
+const newId = '22222222-2222-4222-8222-222222222222';
+const createdId = '33333333-3333-4333-8333-333333333333';
+const emptyMembership = {
+  _count: { tasks: 0, announcements: 0, estimatedCostItems: 0 },
+  teamSizeEstimate: null,
+  progressTracking: null,
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.assertAdmin.mockResolvedValue(undefined);
+  mocks.transaction.mockImplementation(async (callback) => callback(mocks.tx));
+  mocks.tx.game.findUnique.mockResolvedValue({ id: 8 });
+  mocks.tx.gameNso.findMany.mockResolvedValue([{ nsoId: oldId }]);
+  mocks.tx.gameNso.findUnique.mockResolvedValue(emptyMembership);
+  mocks.tx.nso.findMany.mockImplementation(async ({ select }) =>
+    select.name && !select.id ? [] : [{ id: newId }],
+  );
+  mocks.tx.nso.create.mockResolvedValue({ id: createdId });
+  for (const model of [
+    'traveler',
+    'gameMember',
+    'contact',
+    'pgtcDiscipline',
+    'draft',
+  ] as const) {
+    mocks.tx[model].findFirst.mockResolvedValue(null);
+  }
+});
+
+describe('participating NSO actions', () => {
+  it('authorizes before validation and database access for both actions', async () => {
+    mocks.assertAdmin.mockRejectedValue(new Error('Unauthorized'));
+    await expect(
+      saveParticipatingNsos(-1, {
+        originalIds: [],
+        existingIds: [],
+        newNsos: [],
+      }),
+    ).rejects.toThrow('Unauthorized');
+    await expect(checkNsoRemoval(-1, 'invalid')).rejects.toThrow(
+      'Unauthorized',
+    );
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.tx.gameNso.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejects duplicate IDs and invalid new names without a transaction', async () => {
+    expect(
+      await saveParticipatingNsos(8, {
+        originalIds: [oldId],
+        existingIds: [newId, newId],
+        newNsos: [],
+      }),
+    ).toMatchObject({ ok: false });
+    expect(
+      await saveParticipatingNsos(8, {
+        originalIds: [oldId],
+        existingIds: [],
+        newNsos: [{ name: ' ', sport: 'Skiing' }],
+      }),
+    ).toMatchObject({ ok: false });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects duplicate new name and sport ignoring case and whitespace', async () => {
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [oldId],
+      existingIds: [oldId],
+      newNsos: [
+        { name: 'Ski Canada', sport: 'Skiing' },
+        { name: ' ski canada ', sport: 'SKIING' },
+      ],
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: 'Duplicate new NSO name and sport.',
+    });
+    expect(mocks.transaction).not.toHaveBeenCalled();
+  });
+
+  it('adds an existing active NSO and creates a new NSO only during save', async () => {
+    mocks.tx.gameNso.findMany
+      .mockResolvedValueOnce([{ nsoId: oldId }])
+      .mockResolvedValueOnce([
+        {
+          nso: { id: newId, name: 'Curling', sport: 'Curling', isActive: true },
+        },
+      ]);
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [oldId],
+      existingIds: [oldId, newId],
+      newNsos: [{ name: ' New Canada ', sport: ' Skiing ' }],
+    });
+    expect(result.ok).toBe(true);
+    expect(mocks.tx.nso.create).toHaveBeenCalledWith({
+      data: { name: 'New Canada', sport: 'Skiing' },
+      select: { id: true },
+    });
+    expect(mocks.tx.gameNso.createMany).toHaveBeenCalledWith({
+      data: [
+        { gameId: 8, nsoId: newId },
+        { gameId: 8, nsoId: createdId },
+      ],
+    });
+    expect(mocks.transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: 'Serializable',
+    });
+    expect(mocks.revalidatePath).toHaveBeenCalledWith(
+      '/admin/system-settings',
+      'layout',
+    );
+  });
+
+  it('rejects inactive or missing additions', async () => {
+    mocks.tx.nso.findMany.mockResolvedValueOnce([]);
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [oldId],
+      existingIds: [oldId, newId],
+      newNsos: [],
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/inactive/),
+    });
+    expect(mocks.tx.gameNso.createMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects stale memberships instead of overwriting concurrent changes', async () => {
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [],
+      existingIds: [],
+      newNsos: [],
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/changed elsewhere/),
+    });
+    expect(mocks.tx.gameNso.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects an existing name and sport before changing memberships', async () => {
+    mocks.tx.nso.findMany.mockResolvedValueOnce([]);
+    mocks.tx.nso.findMany.mockResolvedValueOnce([
+      { name: ' Curling Canada ', sport: ' CURLING ' },
+    ]);
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [oldId],
+      existingIds: [oldId],
+      newNsos: [{ name: 'Curling Canada', sport: 'Curling' }],
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/already exists/),
+    });
+    expect(mocks.tx.nso.create).not.toHaveBeenCalled();
+  });
+
+  it('removes only the requested membership when no data exists', async () => {
+    mocks.tx.nso.findMany.mockResolvedValueOnce([]);
+    mocks.tx.gameNso.findMany
+      .mockResolvedValueOnce([{ nsoId: oldId }])
+      .mockResolvedValueOnce([]);
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [oldId],
+      existingIds: [],
+      newNsos: [],
+    });
+    expect(result.ok).toBe(true);
+    expect(mocks.tx.gameNso.deleteMany).toHaveBeenCalledWith({
+      where: { gameId: 8, nsoId: { in: [oldId] } },
+    });
+    expect(mocks.tx.traveler.findFirst).toHaveBeenCalledWith({
+      where: { gameId: 8, nsoId: oldId },
+      select: { id: true },
+    });
+    expect(mocks.tx.gameMember.findFirst).toHaveBeenCalledWith({
+      where: { gameId: 8, member: { nsoId: oldId } },
+      select: { id: true },
+    });
+    expect(mocks.tx.contact.findFirst).toHaveBeenCalledWith({
+      where: { gameId: 8, nsoId: oldId },
+      select: { id: true },
+    });
+  });
+
+  it.each([
+    [
+      'traveler',
+      () => mocks.tx.traveler.findFirst.mockResolvedValueOnce({ id: 1 }),
+    ],
+    [
+      'member',
+      () => mocks.tx.gameMember.findFirst.mockResolvedValueOnce({ id: 'm' }),
+    ],
+    [
+      'contact',
+      () => mocks.tx.contact.findFirst.mockResolvedValueOnce({ id: 'c' }),
+    ],
+    [
+      'pgtc',
+      () =>
+        mocks.tx.pgtcDiscipline.findFirst.mockResolvedValueOnce({ id: 'p' }),
+    ],
+    [
+      'draft',
+      () =>
+        mocks.tx.draft.findFirst.mockResolvedValueOnce({ scopeKey: 'draft' }),
+    ],
+    [
+      'task',
+      () =>
+        mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
+          ...emptyMembership,
+          _count: { ...emptyMembership._count, tasks: 1 },
+        }),
+    ],
+    [
+      'announcement',
+      () =>
+        mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
+          ...emptyMembership,
+          _count: { ...emptyMembership._count, announcements: 1 },
+        }),
+    ],
+    [
+      'estimated cost',
+      () =>
+        mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
+          ...emptyMembership,
+          _count: { ...emptyMembership._count, estimatedCostItems: 1 },
+        }),
+    ],
+    [
+      'team size',
+      () =>
+        mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
+          ...emptyMembership,
+          teamSizeEstimate: { nsoId: oldId },
+        }),
+    ],
+    [
+      'progress',
+      () =>
+        mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
+          ...emptyMembership,
+          progressTracking: { id: 'p' },
+        }),
+    ],
+  ])('blocks removal for existing %s data', async (_label, arrange) => {
+    arrange();
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [oldId],
+      existingIds: [],
+      newNsos: [],
+    });
+    expect(result).toMatchObject({ ok: false, blockedNsoId: oldId });
+    expect(mocks.tx.gameNso.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('checks a removal and scopes all independent data to the selected Game', async () => {
+    expect(await checkNsoRemoval(8, oldId)).toEqual({
+      ok: true,
+      blocked: false,
+    });
+    expect(mocks.tx.gameNso.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { gameId_nsoId: { gameId: 8, nsoId: oldId } },
+      }),
+    );
+    expect(mocks.tx.pgtcDiscipline.findFirst).toHaveBeenCalledWith({
+      where: { gameId: 8, nsoId: oldId },
+      select: { id: true },
+    });
+    expect(mocks.tx.draft.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { scopeKey: { endsWith: `:8:${oldId}` } },
+            { scopeKey: { contains: `:8:${oldId}:` } },
+          ],
+        },
+      }),
+    );
+  });
+
+  it('propagates a failure after writes so the transaction rolls back without revalidation', async () => {
+    mocks.tx.nso.findMany.mockResolvedValueOnce([]);
+    mocks.tx.nso.create.mockRejectedValueOnce(
+      new Error('database write failed'),
+    );
+    await expect(
+      saveParticipatingNsos(8, {
+        originalIds: [oldId],
+        existingIds: [],
+        newNsos: [{ name: 'New Canada', sport: 'Skiing' }],
+      }),
+    ).rejects.toThrow('database write failed');
+    expect(mocks.tx.gameNso.deleteMany).toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+});

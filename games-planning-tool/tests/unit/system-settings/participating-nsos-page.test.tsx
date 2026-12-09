@@ -1,8 +1,20 @@
 // AI contribution: 100% AI-generated
 import { describe, expect, it, vi } from 'vitest';
 
-const getParticipatingNsos = vi.hoisted(() => vi.fn());
-vi.mock('@/server/queries/nsos', () => ({ getParticipatingNsos }));
+const { getParticipatingNsos, getActiveNsos, getGameById } = vi.hoisted(() => ({
+  getParticipatingNsos: vi.fn(),
+  getActiveNsos: vi.fn(),
+  getGameById: vi.fn(),
+}));
+vi.mock('@/server/queries/nsos', () => ({
+  getParticipatingNsos,
+  getActiveNsos,
+}));
+vi.mock('@/server/queries/games', () => ({ getGameById }));
+vi.mock('@/features/system-settings/actions/participatingNsos', () => ({
+  checkNsoRemoval: vi.fn(),
+  saveParticipatingNsos: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
@@ -17,6 +29,8 @@ describe('Participating NSOs page', () => {
       { id: '1', name: 'Ski Canada', sport: 'Skiing', isActive: true },
     ];
     getParticipatingNsos.mockResolvedValueOnce(nsos);
+    getActiveNsos.mockResolvedValueOnce(nsos);
+    getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
 
     const page = await ParticipatingNsosPage({
       params: Promise.resolve({ gameId: '8' }),
@@ -24,6 +38,8 @@ describe('Participating NSOs page', () => {
 
     expect(getParticipatingNsos).toHaveBeenCalledWith(8);
     expect(page.props.initialNsos).toEqual(nsos);
+    expect(page.props.initialAvailableNsos).toEqual(nsos);
+    expect(page.props.gameName).toBe('Test Games');
   });
 
   it('rejects invalid Game IDs before querying the database', async () => {
