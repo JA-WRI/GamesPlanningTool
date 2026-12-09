@@ -41,6 +41,67 @@ vi.mock('@/lib/prisma', async (importOriginal) => {
 describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
   'NSO membership transaction rollback',
   () => {
+    it('protects default progress and ignores unrelated draft keys', async () => {
+      requireLocalDatabaseUrl();
+      const { prisma } =
+        await vi.importActual<typeof import('@/lib/prisma')>('@/lib/prisma');
+      const { hasNsoPlanningData, saveNsoMemberships } =
+        await import('@/server/queries/participating-nsos');
+      const id = randomUUID();
+      const userId = randomUUID();
+      let gameId: number | undefined;
+      const keys: string[] = [];
+      try {
+        const game = await prisma.game.create({
+          data: { name: `NSO protection ${id}`, city: 'Test', country: 'Test' },
+        });
+        gameId = game.id;
+        await prisma.nso.create({
+          data: { id, name: `NSO protection ${id}`, sport: 'Test' },
+        });
+        const membership = await prisma.gameNso.create({
+          data: { gameId, nsoId: id },
+        });
+        keys.push(`admin:${userId}:all:unrelated:${gameId}:${id}`);
+        keys.push(`admin:${userId}:all:contacts:nso:${gameId}:${id}`);
+        await prisma.draft.create({ data: { scopeKey: keys[0], payload: [] } });
+        expect(await hasNsoPlanningData(prisma, gameId, id)).toBe(false);
+        await prisma.draft.create({ data: { scopeKey: keys[1], payload: [] } });
+        expect(await hasNsoPlanningData(prisma, gameId, id)).toBe(true);
+        await prisma.draft.delete({ where: { scopeKey: keys[1] } });
+
+        await prisma.progressTracking.create({
+          data: { gameNsoId: membership.id },
+        });
+        await expect(
+          saveNsoMemberships(gameId, {
+            originalIds: [id],
+            existingIds: [],
+            newNsos: [],
+          }),
+        ).rejects.toMatchObject({ blockedNsoId: id });
+        expect(
+          await prisma.gameNso.findUnique({ where: { id: membership.id } }),
+        ).not.toBeNull();
+        expect(
+          await prisma.progressTracking.findUnique({
+            where: { gameNsoId: membership.id },
+          }),
+        ).not.toBeNull();
+      } finally {
+        await prisma.draft.deleteMany({ where: { scopeKey: { in: keys } } });
+        if (gameId !== undefined) {
+          await prisma.progressTracking.deleteMany({
+            where: { gameNso: { gameId, nsoId: id } },
+          });
+          await prisma.gameNso.deleteMany({ where: { gameId, nsoId: id } });
+          await prisma.nso.deleteMany({ where: { id } });
+          await prisma.game.deleteMany({ where: { id: gameId } });
+        }
+        await prisma.$disconnect();
+      }
+    });
+
     it('restores a removed membership when a subsequent create fails', async () => {
       requireLocalDatabaseUrl();
       const { prisma } =

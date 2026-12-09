@@ -52,6 +52,27 @@ function sameNsos(left: Nso[], right: Nso[]) {
   );
 }
 
+function hasDraftConflict(
+  draft: ParticipatingNsosDraft | null,
+  current: Nso[],
+) {
+  if (!draft) return false;
+  const currentById = new Map(current.map((nso) => [nso.id, nso]));
+  if (
+    currentById.size !== draft.savedNsos.length ||
+    draft.savedNsos.some((nso) => !currentById.has(nso.id))
+  )
+    return true;
+  return draft.savedNsos.some((saved) => {
+    const changed = draft.draftNsos.find((nso) => nso.id === saved.id);
+    return (
+      changed &&
+      changed.isActive !== saved.isActive &&
+      currentById.get(saved.id)?.isActive !== saved.isActive
+    );
+  });
+}
+
 export default function ParticipatingNsos({
   gameId,
   gameName,
@@ -84,6 +105,10 @@ export default function ParticipatingNsos({
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [cleanupError, setCleanupError] = useState(false);
+  const [conflict, setConflict] = useState(() =>
+    hasDraftConflict(initialDraft, initialNsos),
+  );
+  const [requiresReload, setRequiresReload] = useState(false);
   const draftValue = useMemo(
     () => ({ savedNsos, draftNsos }),
     [savedNsos, draftNsos],
@@ -129,6 +154,13 @@ export default function ParticipatingNsos({
       setIsPreview(false);
       setAddOpen(false);
       setBlockedNso(null);
+      if (conflict) {
+        setRequiresReload(true);
+        setConflict(false);
+        setError(
+          'Draft discarded. Reload this page to load the latest participating NSOs.',
+        );
+      }
     } catch (error) {
       console.error('Failed to discard participating NSOs draft:', error);
       setError('Could not discard the draft. Please try again.');
@@ -218,8 +250,17 @@ export default function ParticipatingNsos({
       });
       if (!result.ok) {
         const blocked = savedNsos.find((nso) => nso.id === result.blockedNsoId);
-        if (blocked) setBlockedNso(blocked);
-        else setError(result.error);
+        if (blocked) {
+          setDraftNsos((previous) =>
+            previous.some((nso) => nso.id === blocked.id)
+              ? previous
+              : [...previous, { ...blocked }],
+          );
+          setBlockedNso(blocked);
+        } else {
+          if (result.conflict) setConflict(true);
+          setError(result.error);
+        }
         return;
       }
       try {
@@ -263,8 +304,8 @@ export default function ParticipatingNsos({
           onPreview={setIsPreview}
           onDiscard={discardDraft}
           onSave={save}
-          isDirty={isDirty}
-          isBusy={isBusy}
+          isDirty={isDirty && !conflict}
+          isBusy={isBusy || requiresReload}
           hasDraft={draft.hasPersistedDraft}
           statusMessage={statusMessage}
         />
@@ -283,6 +324,13 @@ export default function ParticipatingNsos({
         {error && (
           <p role="alert" className="text-error text-sm">
             {error}
+          </p>
+        )}
+        {conflict && (
+          <p role="alert" className="text-error text-sm">
+            Participating NSOs or statuses changed since this draft was started.
+            Your draft is preserved. To use the latest data, choose Discard
+            Draft and then reload this page; this discards all pending changes.
           </p>
         )}
         {isEditing && !isPreview && (

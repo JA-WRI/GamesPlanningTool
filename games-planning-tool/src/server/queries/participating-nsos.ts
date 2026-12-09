@@ -2,6 +2,7 @@
 import 'server-only';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
+import { draftKeys } from '@/lib/draft-keys';
 import type { NsoMembershipChanges } from '@/features/system-settings/participating-nsos-types';
 
 type NsoDataClient = Pick<
@@ -13,9 +14,68 @@ export class NsoMembershipError extends Error {
   constructor(
     message: string,
     public readonly blockedNsoId?: string,
+    public readonly conflict?: 'membership' | 'status',
   ) {
     super(message);
   }
+}
+
+function relevantDraftKey(scopeKey: string, gameId: number, nsoId: string) {
+  const [role, userId, scopeNsoId, ...parts] = scopeKey.split(':');
+  const uuid =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (
+    !['admin', 'coc', 'nso'].includes(role) ||
+    !(uuid.test(userId) || (role === 'admin' && userId === 'dev-admin')) ||
+    !(scopeNsoId === 'all' || uuid.test(scopeNsoId)) ||
+    (role === 'nso' && scopeNsoId.toLowerCase() !== nsoId.toLowerCase())
+  )
+    return false;
+
+  const game = String(gameId);
+  const sameGame = (value: string | undefined) =>
+    value !== undefined && /^\d+$/.test(value) && Number(value) === gameId;
+  const sameNso = (value: string | undefined) =>
+    value?.toLowerCase() === nsoId.toLowerCase();
+  const normalized = [...parts];
+  if (
+    parts[0] === 'contacts' &&
+    parts.length === 4 &&
+    sameGame(parts[2]) &&
+    sameNso(parts[3])
+  ) {
+    normalized[2] = game;
+    normalized[3] = nsoId;
+  } else if (
+    parts[0] === 'team-journey' &&
+    parts.length === 4 &&
+    sameGame(parts[1]) &&
+    sameNso(parts[2])
+  ) {
+    normalized[1] = game;
+    normalized[2] = nsoId;
+  }
+  const key = normalized.join(':');
+  const keys = [
+    draftKeys.nsoContacts(game, nsoId),
+    draftKeys.pgtcDisciplines(game, nsoId),
+    draftKeys.teamJourneyEstimate(game, nsoId),
+    draftKeys.teamJourneyDisciplines(game, nsoId),
+    draftKeys.teamJourneyPerformance(game, nsoId),
+    draftKeys.teamJourneyMedalPotential(game, nsoId),
+    draftKeys.teamJourneyEstimateNotes(game, nsoId),
+    draftKeys.teamJourneyDisciplineNotes(game, nsoId),
+  ];
+  if (keys.includes(key)) return true;
+  const [prefix, calculatorId, kind, draftGame, draftNso, ...extra] = parts;
+  return (
+    prefix === 'calculator' &&
+    calculatorId === '1' &&
+    (kind === 'travelers' || kind === 'estimated-costs') &&
+    sameGame(draftGame) &&
+    sameNso(draftNso) &&
+    extra.length === 0
+  );
 }
 
 export async function hasNsoPlanningData(
@@ -24,7 +84,6 @@ export async function hasNsoPlanningData(
   nsoId: string,
 ) {
   const pair = { gameId, nsoId };
-  const scopedKey = `:${gameId}:${nsoId}`;
   const membership = await db.gameNso.findUnique({
     where: { gameId_nsoId: pair },
     select: {
@@ -41,6 +100,8 @@ export async function hasNsoPlanningData(
   });
   if (!membership)
     throw new NsoMembershipError('This NSO is no longer part of the Game.');
+  // Default progress is protected too: its provenance is unknown and the
+  // membership's cascade would otherwise delete it.
   if (
     membership._count.tasks ||
     membership._count.announcements ||
@@ -62,16 +123,12 @@ export async function hasNsoPlanningData(
     return true;
   if (await db.pgtcDiscipline.findFirst({ where: pair, select: { id: true } }))
     return true;
-  return Boolean(
-    await db.draft.findFirst({
-      where: {
-        OR: [
-          { scopeKey: { endsWith: scopedKey } },
-          { scopeKey: { contains: `${scopedKey}:` } },
-        ],
-      },
-      select: { scopeKey: true },
-    }),
+  const drafts = await db.draft.findMany({
+    where: { scopeKey: { contains: `:${nsoId}`, mode: 'insensitive' } },
+    select: { scopeKey: true },
+  });
+  return drafts.some(({ scopeKey }) =>
+    relevantDraftKey(scopeKey, gameId, nsoId),
   );
 }
 
@@ -98,6 +155,8 @@ export async function saveNsoMemberships(
       ) {
         throw new NsoMembershipError(
           'Participating NSOs changed elsewhere. Reload the page before saving.',
+          undefined,
+          'membership',
         );
       }
 
@@ -120,6 +179,8 @@ export async function saveNsoMemberships(
       if (activeAdded.length !== added.length) {
         throw new NsoMembershipError(
           'An NSO is inactive or no longer exists. Reload the page and try again.',
+          undefined,
+          'status',
         );
       }
 
@@ -155,6 +216,8 @@ export async function saveNsoMemberships(
         if (updated.count !== 1) {
           throw new NsoMembershipError(
             'An NSO status changed elsewhere. Reload the page before saving.',
+            undefined,
+            'status',
           );
         }
       }

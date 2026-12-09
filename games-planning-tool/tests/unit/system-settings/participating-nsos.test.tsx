@@ -350,28 +350,60 @@ describe('Participating NSOs', () => {
     expect(saveParticipatingNsos).not.toHaveBeenCalled();
   });
 
-  it('retains the original snapshot when a restored draft is saved', async () => {
+  it('offers resolution for a restored draft with a stale status', async () => {
     const restored = {
       savedNsos: nsos,
       draftNsos: [{ ...nsos[0], isActive: false }, nsos[1]],
     };
+    renderNsos([{ ...nsos[0], isActive: false }, nsos[1]], restored);
+    expect(screen.getByRole('alert')).toHaveTextContent('Discard Draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
+    expect(
+      await screen.findByText(/Draft discarded. Reload/),
+    ).toBeInTheDocument();
+    expect(deleteDraftDocument).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
+  });
+
+  it('offers the same resolution for a restored draft with stale memberships', () => {
+    renderNsos([nsos[0]], {
+      savedNsos: nsos,
+      draftNsos: [nsos[1], available[1]],
+    });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'discards all pending changes',
+    );
+    expect(screen.getByText('Curling Canada')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+  });
+
+  it('preserves a draft rejected for a concurrent membership change', async () => {
     vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
       ok: false,
-      error: 'NSO status changed elsewhere.',
+      error: 'Participating NSOs changed elsewhere.',
+      conflict: 'membership',
       blockedNsoId: undefined,
     });
-    renderNsos([{ ...nsos[0], isActive: false }, nsos[1]], restored);
+    renderNsos();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Change status of Alpine Canada/ }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'status changed elsewhere',
-    );
-    expect(saveParticipatingNsos).toHaveBeenCalledWith(
-      8,
-      expect.objectContaining({
-        statusChanges: [{ id: '1', previousIsActive: true, isActive: false }],
-      }),
-    );
+    expect(
+      await screen.findByText(/Your draft is preserved/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save Changes' })).toBeDisabled();
+    expect(
+      within(screen.getByText('Alpine Canada').closest('tr')!).getByText(
+        'Inactive',
+      ),
+    ).toBeInTheDocument();
+    expect(deleteDraftDocument).not.toHaveBeenCalled();
   });
 
   it('discards a restored draft to current database values', async () => {
@@ -532,6 +564,11 @@ describe('Participating NSOs', () => {
     await waitFor(() =>
       expect(screen.queryByText('Alpine Canada')).not.toBeInTheDocument(),
     );
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(screen.getByRole('button', { name: /Curling Canada/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(
       await screen.findByRole('dialog', { name: 'Cannot Remove NSO' }),
@@ -541,7 +578,20 @@ describe('Participating NSOs', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
-    expect(screen.queryByText('Alpine Canada')).not.toBeInTheDocument();
+    expect(screen.getByText('Alpine Canada')).toBeInTheDocument();
+    expect(screen.getByText('Curling Canada')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(saveDraftDocument).toHaveBeenLastCalledWith(
+        'admin:participating-nsos:8',
+        expect.objectContaining({
+          draftNsos: expect.arrayContaining([
+            expect.objectContaining({ id: '1' }),
+            expect.objectContaining({ id: '3' }),
+          ]),
+        }),
+        1,
+      ),
+    );
   });
 
   it('saves membership changes and refreshes persisted data', async () => {

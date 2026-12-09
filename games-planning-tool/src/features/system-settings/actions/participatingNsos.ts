@@ -4,6 +4,7 @@
 import { revalidatePath } from 'next/cache';
 import { assertAdmin } from '@/server/auth/permissions';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@/generated/prisma/client';
 import {
   hasNsoPlanningData,
   NsoMembershipError,
@@ -15,6 +16,20 @@ const uuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validId = (id: unknown): id is string =>
   typeof id === 'string' && uuid.test(id);
+
+function isMembershipUniqueConflict(
+  error: Prisma.PrismaClientKnownRequestError,
+) {
+  const target = error.meta?.target;
+  return (
+    error.code === 'P2002' &&
+    (target === 'game_nsos_game_id_nso_id_key' ||
+      (Array.isArray(target) &&
+        target.length === 2 &&
+        ((target.includes('game_id') && target.includes('nso_id')) ||
+          (target.includes('gameId') && target.includes('nsoId')))))
+  );
+}
 
 function validateChanges(gameId: number, changes: NsoMembershipChanges) {
   if (
@@ -138,6 +153,29 @@ export async function saveParticipatingNsos(
         ok: false as const,
         error: error.message,
         blockedNsoId: error.blockedNsoId,
+        ...(error.conflict ? { conflict: error.conflict } : {}),
+      };
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2034'
+    ) {
+      return {
+        ok: false as const,
+        error:
+          'Another transaction changed this data. Your draft was kept; please try saving again.',
+        blockedNsoId: undefined,
+      };
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      isMembershipUniqueConflict(error)
+    ) {
+      return {
+        ok: false as const,
+        error: 'Participating NSOs changed elsewhere.',
+        blockedNsoId: undefined,
+        conflict: 'membership' as const,
       };
     }
     throw error;

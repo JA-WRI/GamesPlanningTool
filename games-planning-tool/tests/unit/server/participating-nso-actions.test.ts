@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => {
     gameMember: { findFirst: vi.fn() },
     contact: { findFirst: vi.fn() },
     pgtcDiscipline: { findFirst: vi.fn() },
-    draft: { findFirst: vi.fn() },
+    draft: { findMany: vi.fn() },
   };
   return {
     tx,
@@ -43,6 +43,7 @@ import {
   checkNsoRemoval,
   saveParticipatingNsos,
 } from '@/features/system-settings/actions/participatingNsos';
+import { Prisma } from '@/generated/prisma/client';
 
 const oldId = '11111111-1111-4111-8111-111111111111';
 const newId = '22222222-2222-4222-8222-222222222222';
@@ -70,10 +71,10 @@ beforeEach(() => {
     'gameMember',
     'contact',
     'pgtcDiscipline',
-    'draft',
   ] as const) {
     mocks.tx[model].findFirst.mockResolvedValue(null);
   }
+  mocks.tx.draft.findMany.mockResolvedValue([]);
 });
 
 describe('participating NSO actions', () => {
@@ -170,6 +171,7 @@ describe('participating NSO actions', () => {
     expect(result).toMatchObject({
       ok: false,
       error: expect.stringMatching(/inactive/),
+      conflict: 'status',
     });
     expect(mocks.tx.gameNso.createMany).not.toHaveBeenCalled();
   });
@@ -310,7 +312,9 @@ describe('participating NSO actions', () => {
     [
       'draft',
       () =>
-        mocks.tx.draft.findFirst.mockResolvedValueOnce({ scopeKey: 'draft' }),
+        mocks.tx.draft.findMany.mockResolvedValueOnce([
+          { scopeKey: `admin:dev-admin:all:contacts:nso:8:${oldId}` },
+        ]),
     ],
     [
       'task',
@@ -377,16 +381,97 @@ describe('participating NSO actions', () => {
       where: { gameId: 8, nsoId: oldId },
       select: { id: true },
     });
-    expect(mocks.tx.draft.findFirst).toHaveBeenCalledWith(
+    expect(mocks.tx.draft.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: {
-          OR: [
-            { scopeKey: { endsWith: `:8:${oldId}` } },
-            { scopeKey: { contains: `:8:${oldId}:` } },
-          ],
-        },
+        where: { scopeKey: { contains: `:${oldId}`, mode: 'insensitive' } },
       }),
     );
+  });
+
+  it('only treats recognized, well-scoped Game-NSO draft keys as dependencies', async () => {
+    const user = '44444444-4444-4444-8444-444444444444';
+    const otherNso = '55555555-5555-4555-8555-555555555555';
+    mocks.tx.draft.findMany.mockResolvedValueOnce([
+      { scopeKey: `admin:dev-admin:all:unrelated:8:${oldId}` },
+      { scopeKey: `nso:${user}:${otherNso}:contacts:nso:8:${oldId}` },
+      { scopeKey: `admin:invalid:all:contacts:nso:8:${oldId}` },
+      { scopeKey: `admin:${user}:all:team-journey:8:${oldId}:unexpected` },
+      { scopeKey: `admin:${user}:all:calculator:abc:travelers:8:${oldId}` },
+      { scopeKey: `admin:${user}:all:calculator:2:travelers:8:${oldId}` },
+      { scopeKey: `admin:${user}:all:contacts:nso:9:${oldId}` },
+    ]);
+    expect(await checkNsoRemoval(8, oldId)).toEqual({
+      ok: true,
+      blocked: false,
+    });
+    mocks.tx.draft.findMany.mockResolvedValueOnce([
+      {
+        scopeKey: `nso:${user}:${oldId}:team-journey:8:${oldId}:estimate-notes`,
+      },
+    ]);
+    expect(await checkNsoRemoval(8, oldId)).toEqual({
+      ok: true,
+      blocked: true,
+    });
+    mocks.tx.draft.findMany.mockResolvedValueOnce([
+      {
+        scopeKey: `admin:${user}:all:team-journey:008:${oldId.toUpperCase()}:estimate`,
+      },
+    ]);
+    expect(await checkNsoRemoval(8, oldId)).toEqual({
+      ok: true,
+      blocked: true,
+    });
+    mocks.tx.draft.findMany.mockResolvedValueOnce([
+      { scopeKey: `coc:${user}:all:calculator:1:estimated-costs:8:${oldId}` },
+    ]);
+    expect(await checkNsoRemoval(8, oldId)).toEqual({
+      ok: true,
+      blocked: true,
+    });
+  });
+
+  it('reports serializable transaction conflicts without discarding changes', async () => {
+    mocks.transaction.mockRejectedValueOnce(
+      new Prisma.PrismaClientKnownRequestError('conflict', {
+        code: 'P2034',
+        clientVersion: 'test',
+      }),
+    );
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [oldId],
+      existingIds: [oldId, newId],
+      newNsos: [],
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/draft was kept.*try saving again/i),
+    });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('reports membership uniqueness races, but propagates unrelated database errors', async () => {
+    const makeError = (target: string[]) =>
+      new Prisma.PrismaClientKnownRequestError('unique constraint', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta: { target },
+      });
+    const changes = {
+      originalIds: [oldId],
+      existingIds: [oldId, newId],
+      newNsos: [],
+    };
+    mocks.transaction.mockRejectedValueOnce(makeError(['game_id', 'nso_id']));
+    expect(await saveParticipatingNsos(8, changes)).toMatchObject({
+      ok: false,
+      conflict: 'membership',
+    });
+    mocks.transaction.mockRejectedValueOnce(makeError(['id']));
+    await expect(saveParticipatingNsos(8, changes)).rejects.toMatchObject({
+      code: 'P2002',
+    });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
   it('propagates a failure after writes so the transaction rolls back without revalidation', async () => {
