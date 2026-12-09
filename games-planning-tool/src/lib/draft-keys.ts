@@ -3,6 +3,7 @@
 export const DRAFT_SCHEMA_VERSION = 1;
 
 export const draftKeys = {
+  participatingNsos: (gameId: string) => `admin:participating-nsos:${gameId}`,
   nsoContacts: (gameId: string, nsoId: string) =>
     `contacts:nso:${gameId}:${nsoId}`,
   pgtcDisciplines: (gameId: string, nsoId: string) =>

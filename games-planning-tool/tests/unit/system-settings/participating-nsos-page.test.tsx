@@ -6,6 +6,9 @@ const { getParticipatingNsos, getActiveNsos, getGameById } = vi.hoisted(() => ({
   getActiveNsos: vi.fn(),
   getGameById: vi.fn(),
 }));
+vi.mock('@/lib/draft-actions', () => ({
+  getDraftDocument: vi.fn().mockResolvedValue(null),
+}));
 vi.mock('@/server/queries/nsos', () => ({
   getParticipatingNsos,
   getActiveNsos,
@@ -22,6 +25,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import ParticipatingNsosPage from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/page';
+import { getDraftDocument } from '@/lib/draft-actions';
 
 describe('Participating NSOs page', () => {
   it('loads the NSOs for the Game in the route', async () => {
@@ -40,6 +44,32 @@ describe('Participating NSOs page', () => {
     expect(page.props.initialNsos).toEqual(nsos);
     expect(page.props.initialAvailableNsos).toEqual(nsos);
     expect(page.props.gameName).toBe('Test Games');
+    expect(getDraftDocument).toHaveBeenCalledWith(
+      'admin:participating-nsos:8',
+      1,
+    );
+    expect(page.props.initialDraft).toBeNull();
+  });
+
+  it('passes the user-scoped Game draft to the component', async () => {
+    const row = {
+      id: '1',
+      name: 'Ski Canada',
+      sport: 'Skiing',
+      isActive: true,
+    };
+    const draft = {
+      savedNsos: [row],
+      draftNsos: [{ ...row, isActive: false }],
+    };
+    getParticipatingNsos.mockResolvedValueOnce([row]);
+    getActiveNsos.mockResolvedValueOnce([row]);
+    getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
+    vi.mocked(getDraftDocument).mockResolvedValueOnce(draft);
+    const page = await ParticipatingNsosPage({
+      params: Promise.resolve({ gameId: '8' }),
+    });
+    expect(page.props.initialDraft).toEqual(draft);
   });
 
   it('rejects invalid Game IDs before querying the database', async () => {

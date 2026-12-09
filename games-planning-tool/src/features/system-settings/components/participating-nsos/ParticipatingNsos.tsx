@@ -1,7 +1,7 @@
 // AI contribution: under 50% AI-generated
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Button,
@@ -10,17 +10,26 @@ import {
   DialogContent,
   DialogTitle,
 } from '@mui/material';
-import { Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import SearchBar from '@/components/commons/SearchBar';
 import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
+import {
+  getDraftStatusMessage,
+  useDraftAutosave,
+} from '@/hooks/useDraftAutosave';
 import {
   checkNsoRemoval,
   saveParticipatingNsos,
 } from '../../actions/participatingNsos';
-import type { NewNso, ParticipatingNso } from '../../participating-nsos-types';
+import type {
+  NewNso,
+  ParticipatingNso,
+  NsoDraftRow,
+  ParticipatingNsosDraft,
+} from '../../participating-nsos-types';
 import AddNsoDialog from './AddNsoDialog';
 
-type Nso = ParticipatingNso & { isNew?: boolean };
+type Nso = NsoDraftRow;
 
 function copyNsos(nsos: Nso[]) {
   return nsos.map((nso) => ({ ...nso }));
@@ -48,15 +57,24 @@ export default function ParticipatingNsos({
   gameName,
   initialNsos,
   initialAvailableNsos,
+  initialDraft,
+  draftKey,
 }: {
   gameId: number;
   gameName: string;
   initialNsos: Nso[];
   initialAvailableNsos: ParticipatingNso[];
+  initialDraft: ParticipatingNsosDraft | null;
+  draftKey: string;
 }) {
   const router = useRouter();
-  const [savedNsos, setSavedNsos] = useState(initialNsos);
-  const [draftNsos, setDraftNsos] = useState(() => copyNsos(initialNsos));
+  const [persistedNsos, setPersistedNsos] = useState(initialNsos);
+  const [savedNsos, setSavedNsos] = useState(
+    initialDraft?.savedNsos ?? initialNsos,
+  );
+  const [draftNsos, setDraftNsos] = useState(() =>
+    copyNsos(initialDraft?.draftNsos ?? initialNsos),
+  );
   const [availableNsos, setAvailableNsos] = useState(initialAvailableNsos);
   const [isEditing, setIsEditing] = useState(false);
   const [isPreview, setIsPreview] = useState(false);
@@ -65,22 +83,58 @@ export default function ParticipatingNsos({
   const [blockedNso, setBlockedNso] = useState<Nso | null>(null);
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+  const [cleanupError, setCleanupError] = useState(false);
+  const draftValue = useMemo(
+    () => ({ savedNsos, draftNsos }),
+    [savedNsos, draftNsos],
+  );
+  const draft = useDraftAutosave({
+    draftKey,
+    value: draftValue,
+    enabled: isEditing,
+    initiallyRestored: initialDraft !== null,
+  });
+  const statusMessage =
+    draft.status === 'error' && !cleanupError
+      ? 'Draft save failed'
+      : getDraftStatusMessage({
+          status: draft.status,
+          isDraftSaving: draft.isSaving,
+          isPending: draft.isPending,
+          cleanupError,
+        });
   const isDirty = !sameNsos(draftNsos, savedNsos);
   const query = search.trim().toLowerCase();
-  const currentNsos = isEditing ? draftNsos : savedNsos;
+  const currentNsos = draftNsos;
   const visibleNsos = currentNsos.filter(
     (nso) =>
       nso.name.toLowerCase().includes(query) ||
       nso.sport.toLowerCase().includes(query),
   );
 
-  function discardDraft() {
-    setDraftNsos(copyNsos(savedNsos));
-    setIsEditing(false);
-    setIsPreview(false);
+  async function discardDraft() {
+    setIsBusy(true);
     setError('');
-    setAddOpen(false);
-    setBlockedNso(null);
+    setCleanupError(false);
+    draft.cancelPending();
+    try {
+      const baseline = {
+        savedNsos: persistedNsos,
+        draftNsos: copyNsos(persistedNsos),
+      };
+      await draft.clear('discarded', baseline);
+      setSavedNsos(persistedNsos);
+      setDraftNsos(baseline.draftNsos);
+      setIsEditing(false);
+      setIsPreview(false);
+      setAddOpen(false);
+      setBlockedNso(null);
+    } catch (error) {
+      console.error('Failed to discard participating NSOs draft:', error);
+      setError('Could not discard the draft. Please try again.');
+    } finally {
+      setIsBusy(false);
+    }
   }
 
   function addNso(nso: Nso) {
@@ -98,7 +152,12 @@ export default function ParticipatingNsos({
 
   async function removeNso(nso: Nso) {
     setError('');
-    if (savedNsos.some((saved) => saved.id === nso.id)) {
+    const saved = savedNsos.find((item) => item.id === nso.id);
+    if (saved && saved.isActive !== nso.isActive) {
+      setError('Revert the status change before removing this NSO.');
+      return;
+    }
+    if (saved) {
       setIsBusy(true);
       try {
         const result = await checkNsoRemoval(gameId, nso.id);
@@ -123,16 +182,39 @@ export default function ParticipatingNsos({
     setDraftNsos((previous) => previous.filter((item) => item.id !== nso.id));
   }
 
+  function changeStatus(nso: Nso) {
+    setDraftNsos((previous) =>
+      previous.map((item) =>
+        item.id === nso.id ? { ...item, isActive: !item.isActive } : item,
+      ),
+    );
+    setError('');
+  }
+
   async function save() {
     setIsBusy(true);
     setError('');
+    setCleanupError(false);
     try {
+      await draft.flush(draftValue);
       const result = await saveParticipatingNsos(gameId, {
         originalIds: savedNsos.map((nso) => nso.id),
         existingIds: draftNsos.filter((nso) => !nso.isNew).map((nso) => nso.id),
         newNsos: draftNsos
           .filter((nso) => nso.isNew)
           .map(({ name, sport }) => ({ name, sport })),
+        statusChanges: savedNsos.flatMap((saved) => {
+          const draft = draftNsos.find((nso) => nso.id === saved.id);
+          return draft && draft.isActive !== saved.isActive
+            ? [
+                {
+                  id: saved.id,
+                  previousIsActive: saved.isActive,
+                  isActive: draft.isActive,
+                },
+              ]
+            : [];
+        }),
       });
       if (!result.ok) {
         const blocked = savedNsos.find((nso) => nso.id === result.blockedNsoId);
@@ -140,16 +222,29 @@ export default function ParticipatingNsos({
         else setError(result.error);
         return;
       }
+      try {
+        await draft.clear('committed', {
+          savedNsos: result.nsos,
+          draftNsos: copyNsos(result.nsos),
+        });
+        setIsEditing(false);
+      } catch (error) {
+        console.error('Failed to clear participating NSOs draft:', error);
+        setCleanupError(true);
+        setError(
+          'Changes were saved, but the draft could not be removed. Discard the draft before leaving.',
+        );
+      }
+      setPersistedNsos(result.nsos);
       setSavedNsos(result.nsos);
       setDraftNsos(copyNsos(result.nsos));
       setAvailableNsos(result.available);
-      setIsEditing(false);
       setIsPreview(false);
       router.refresh();
     } catch (error) {
       console.error('Failed to save participating NSOs:', error);
       setError(
-        'Could not save participating NSOs. Your draft has been kept; please try again.',
+        'Could not save participating NSOs. Your edits are still on this page; please try again.',
       );
     } finally {
       setIsBusy(false);
@@ -159,8 +254,6 @@ export default function ParticipatingNsos({
   return (
     <SettingsSectionCard
       title="Participating NSOs"
-      isDirty={isDirty}
-      onCancel={discardDraft}
       showFooter={false}
       headerActions={
         <NsoActions
@@ -172,6 +265,8 @@ export default function ParticipatingNsos({
           onSave={save}
           isDirty={isDirty}
           isBusy={isBusy}
+          hasDraft={draft.hasPersistedDraft}
+          statusMessage={statusMessage}
         />
       }
     >
@@ -190,11 +285,19 @@ export default function ParticipatingNsos({
             {error}
           </p>
         )}
+        {isEditing && !isPreview && (
+          <p className="text-sm text-gray-600">
+            NSO status changes apply across all Games. Save new memberships
+            before changing their status.
+          </p>
+        )}
         <NsoTable
           nsos={visibleNsos}
           hasParticipants={currentNsos.length > 0}
           canEdit={isEditing && !isPreview}
           isBusy={isBusy}
+          savedIds={new Set(savedNsos.map((nso) => nso.id))}
+          onChangeStatus={changeStatus}
           onRemove={removeNso}
         />
         {isEditing && !isPreview && (
@@ -243,6 +346,8 @@ function NsoActions({
   onSave,
   isDirty,
   isBusy,
+  hasDraft,
+  statusMessage,
 }: {
   isEditing: boolean;
   isPreview: boolean;
@@ -252,51 +357,82 @@ function NsoActions({
   onSave: () => void;
   isDirty: boolean;
   isBusy: boolean;
+  hasDraft: boolean;
+  statusMessage?: string;
 }) {
   const buttonClass =
     'rounded-md px-4 py-2 text-sm font-medium transition-colors';
 
-  return isEditing ? (
-    <div className="flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={onDiscard}
-        disabled={isBusy}
-        className={`${buttonClass} border border-gray-300 hover:bg-gray-50`}
-      >
-        Discard Draft
-      </button>
-      <div className="flex rounded-full bg-gray-100 p-1">
-        {[false, true].map((preview) => (
-          <button
-            key={String(preview)}
-            type="button"
-            aria-pressed={isPreview === preview}
-            onClick={() => onPreview(preview)}
-            disabled={isBusy}
-            className={`${buttonClass} ${isPreview === preview ? 'bg-burgundy text-white' : 'text-gray-700'}`}
-          >
-            {preview ? 'Preview' : 'Edit View'}
-          </button>
-        ))}
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex flex-wrap items-center gap-2">
+        {isEditing ? (
+          <>
+            <button
+              type="button"
+              onClick={onDiscard}
+              disabled={isBusy}
+              className={`${buttonClass} border border-gray-300 hover:bg-gray-50`}
+            >
+              Discard Draft
+            </button>
+            <div className="flex rounded-full bg-gray-100 p-1">
+              {[false, true].map((preview) => (
+                <button
+                  key={String(preview)}
+                  type="button"
+                  aria-pressed={isPreview === preview}
+                  onClick={() => onPreview(preview)}
+                  disabled={isBusy}
+                  className={`${buttonClass} ${isPreview === preview ? 'bg-burgundy text-white' : 'text-gray-700'}`}
+                >
+                  {preview ? 'Preview' : 'Edit View'}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={onSave}
+              disabled={!isDirty || isBusy}
+              className={`${buttonClass} bg-burgundy text-white disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              {isBusy ? 'Please wait...' : 'Save Changes'}
+            </button>
+          </>
+        ) : (
+          <>
+            {hasDraft && (
+              <button
+                type="button"
+                onClick={onDiscard}
+                disabled={isBusy}
+                className={`${buttonClass} inline-flex items-center gap-2 border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-70`}
+              >
+                <Trash2 size={16} aria-hidden />
+                Discard Draft
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onEdit}
+              disabled={isBusy}
+              className={`${buttonClass} bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:opacity-70`}
+            >
+              Edit
+            </button>
+          </>
+        )}
       </div>
-      <button
-        type="button"
-        onClick={onSave}
-        disabled={!isDirty || isBusy}
-        className={`${buttonClass} bg-burgundy text-white disabled:cursor-not-allowed disabled:opacity-50`}
-      >
-        {isBusy ? 'Please wait...' : 'Save Changes'}
-      </button>
+      {statusMessage && (
+        <span
+          role="status"
+          aria-live="polite"
+          className="text-right text-xs text-gray-600"
+        >
+          {statusMessage}
+        </span>
+      )}
     </div>
-  ) : (
-    <button
-      type="button"
-      onClick={onEdit}
-      className={`${buttonClass} bg-gray-200 text-gray-700 hover:bg-gray-300`}
-    >
-      Edit
-    </button>
   );
 }
 
@@ -305,12 +441,16 @@ function NsoTable({
   hasParticipants,
   canEdit,
   isBusy,
+  savedIds,
+  onChangeStatus,
   onRemove,
 }: {
   nsos: Nso[];
   hasParticipants: boolean;
   canEdit: boolean;
   isBusy: boolean;
+  savedIds: Set<string>;
+  onChangeStatus: (nso: Nso) => void;
   onRemove: (nso: Nso) => void;
 }) {
   return (
@@ -345,6 +485,22 @@ function NsoTable({
                 >
                   {nso.isActive ? 'Active' : 'Inactive'}
                 </span>
+                {canEdit && (
+                  <button
+                    type="button"
+                    disabled={isBusy || !savedIds.has(nso.id)}
+                    onClick={() => onChangeStatus(nso)}
+                    aria-label={`Change status of ${nso.name} (currently ${nso.isActive ? 'Active' : 'Inactive'})`}
+                    title={
+                      savedIds.has(nso.id)
+                        ? 'Change status across all Games'
+                        : 'Save this membership before changing its status'
+                    }
+                    className="ml-2 text-gray-600 disabled:opacity-50"
+                  >
+                    <Pencil size={16} aria-hidden />
+                  </button>
+                )}
               </td>
               {canEdit && (
                 <td className="px-4 py-3">

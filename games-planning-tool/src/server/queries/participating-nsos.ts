@@ -147,6 +147,18 @@ export async function saveNsoMemberships(
         }
       }
 
+      for (const change of changes.statusChanges ?? []) {
+        const updated = await tx.nso.updateMany({
+          where: { id: change.id, isActive: change.previousIsActive },
+          data: { isActive: change.isActive },
+        });
+        if (updated.count !== 1) {
+          throw new NsoMembershipError(
+            'An NSO status changed elsewhere. Reload the page before saving.',
+          );
+        }
+      }
+
       if (removed.length) {
         await tx.gameNso.deleteMany({
           where: { gameId, nsoId: { in: removed } },

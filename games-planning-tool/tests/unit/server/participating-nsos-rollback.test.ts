@@ -48,6 +48,7 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
       const { saveNsoMemberships } =
         await import('@/server/queries/participating-nsos');
       const id = randomUUID();
+      const statusId = randomUUID();
       let gameId: number | undefined;
       try {
         flags.failCreate = true;
@@ -62,13 +63,24 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
         await prisma.nso.create({
           data: { id, name: `NSO rollback test ${id}`, sport: 'Test' },
         });
+        await prisma.nso.create({
+          data: {
+            id: statusId,
+            name: `Status rollback test ${id}`,
+            sport: 'Test',
+          },
+        });
         await prisma.gameNso.create({ data: { gameId, nsoId: id } });
+        await prisma.gameNso.create({ data: { gameId, nsoId: statusId } });
 
         await expect(
           saveNsoMemberships(gameId, {
-            originalIds: [id],
-            existingIds: [],
+            originalIds: [id, statusId],
+            existingIds: [statusId],
             newNsos: [{ name: `New rollback test ${id}`, sport: 'Test' }],
+            statusChanges: [
+              { id: statusId, previousIsActive: true, isActive: false },
+            ],
           }),
         ).rejects.toThrow('injected write failure');
         expect(
@@ -81,11 +93,19 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
             where: { name: `New rollback test ${id}` },
           }),
         ).toBeNull();
+        expect(
+          (await prisma.nso.findUniqueOrThrow({ where: { id: statusId } }))
+            .isActive,
+        ).toBe(true);
       } finally {
         flags.failCreate = false;
         if (gameId !== undefined) {
-          await prisma.gameNso.deleteMany({ where: { gameId, nsoId: id } });
-          await prisma.nso.deleteMany({ where: { id } });
+          await prisma.gameNso.deleteMany({
+            where: { gameId, nsoId: { in: [id, statusId] } },
+          });
+          await prisma.nso.deleteMany({
+            where: { id: { in: [id, statusId] } },
+          });
           await prisma.game.deleteMany({ where: { id: gameId } });
         }
         await prisma.$disconnect();
@@ -123,7 +143,10 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
           ],
         });
         await prisma.gameNso.createMany({
-          data: gameIds.map((gameId) => ({ gameId, nsoId: oldId })),
+          data: [
+            ...gameIds.map((gameId) => ({ gameId, nsoId: oldId })),
+            { gameId: gameIds[1], nsoId: addedId },
+          ],
         });
         await prisma.contact.create({
           data: {
@@ -166,6 +189,37 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
           transformDashboardData([newMembership]).teams[0].columns.every(
             (column) => column.status === 'Not Started',
           ),
+        ).toBe(true);
+        const deactivated = await saveNsoMemberships(gameIds[0], {
+          originalIds: [addedId, createdId!],
+          existingIds: [addedId, createdId!],
+          newNsos: [],
+          statusChanges: [
+            { id: addedId, previousIsActive: true, isActive: false },
+          ],
+        });
+        expect(
+          deactivated.nsos.find((nso) => nso.id === addedId)?.isActive,
+        ).toBe(false);
+        const otherMembership = await prisma.gameNso.findUniqueOrThrow({
+          where: { gameId_nsoId: { gameId: gameIds[1], nsoId: addedId } },
+          include: { nso: true },
+        });
+        expect(otherMembership.nso.isActive).toBe(false);
+        expect(
+          await prisma.contact.findUnique({ where: { id: contactId } }),
+        ).not.toBeNull();
+        await saveNsoMemberships(gameIds[0], {
+          originalIds: [addedId, createdId!],
+          existingIds: [addedId, createdId!],
+          newNsos: [],
+          statusChanges: [
+            { id: addedId, previousIsActive: false, isActive: true },
+          ],
+        });
+        expect(
+          (await prisma.nso.findUniqueOrThrow({ where: { id: addedId } }))
+            .isActive,
         ).toBe(true);
       } finally {
         await prisma.contact.deleteMany({ where: { id: contactId } });

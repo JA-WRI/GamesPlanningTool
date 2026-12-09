@@ -24,7 +24,9 @@ function validateChanges(gameId: number, changes: NsoMembershipChanges) {
     !changes ||
     !Array.isArray(changes.originalIds) ||
     !Array.isArray(changes.existingIds) ||
-    !Array.isArray(changes.newNsos)
+    !Array.isArray(changes.newNsos) ||
+    (changes.statusChanges !== undefined &&
+      !Array.isArray(changes.statusChanges))
   ) {
     throw new NsoMembershipError('Invalid NSO request.');
   }
@@ -57,10 +59,43 @@ function validateChanges(gameId: number, changes: NsoMembershipChanges) {
     names.add(key);
     return { name, sport };
   });
+  const originalIds = changes.originalIds.map((id) => id.toLowerCase());
+  const existingIds = changes.existingIds.map((id) => id.toLowerCase());
+  const statusIds = new Set<string>();
+  const statusChanges = (changes.statusChanges ?? []).map((change) => {
+    if (
+      !change ||
+      !validId(change.id) ||
+      typeof change.previousIsActive !== 'boolean' ||
+      typeof change.isActive !== 'boolean' ||
+      change.isActive === change.previousIsActive
+    ) {
+      throw new NsoMembershipError('Invalid NSO status change.');
+    }
+    const id = change.id.toLowerCase();
+    if (
+      statusIds.has(id) ||
+      !originalIds.includes(id) ||
+      !existingIds.includes(id)
+    ) {
+      throw new NsoMembershipError(
+        'Status can only be changed once for an NSO that remains in this Game.',
+      );
+    }
+    statusIds.add(id);
+    return {
+      id,
+      isActive: change.isActive,
+      previousIsActive: change.previousIsActive,
+    };
+  });
+  if (statusChanges.length > 1000)
+    throw new NsoMembershipError('Too many NSO status changes.');
   return {
-    originalIds: changes.originalIds.map((id) => id.toLowerCase()),
-    existingIds: changes.existingIds.map((id) => id.toLowerCase()),
+    originalIds,
+    existingIds,
     newNsos,
+    statusChanges,
   };
 }
 
@@ -95,6 +130,7 @@ export async function saveParticipatingNsos(
     const valid = validateChanges(gameId, changes);
     const result = await saveNsoMemberships(gameId, valid);
     revalidatePath('/admin/system-settings', 'layout');
+    revalidatePath('/', 'layout');
     return { ok: true as const, ...result };
   } catch (error) {
     if (error instanceof NsoMembershipError) {

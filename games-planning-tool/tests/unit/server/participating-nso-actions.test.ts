@@ -10,7 +10,12 @@ const mocks = vi.hoisted(() => {
       deleteMany: vi.fn(),
       createMany: vi.fn(),
     },
-    nso: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+    nso: {
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
+    },
     traveler: { findFirst: vi.fn() },
     gameMember: { findFirst: vi.fn() },
     contact: { findFirst: vi.fn() },
@@ -59,6 +64,7 @@ beforeEach(() => {
     select.name && !select.id ? [] : [{ id: newId }],
   );
   mocks.tx.nso.create.mockResolvedValue({ id: createdId });
+  mocks.tx.nso.updateMany.mockResolvedValue({ count: 1 });
   for (const model of [
     'traveler',
     'gameMember',
@@ -166,6 +172,63 @@ describe('participating NSO actions', () => {
       error: expect.stringMatching(/inactive/),
     });
     expect(mocks.tx.gameNso.createMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])(
+    'saves a global status change from %s to %s',
+    async (previousIsActive, isActive) => {
+      mocks.tx.nso.findMany.mockResolvedValueOnce([]);
+      const result = await saveParticipatingNsos(8, {
+        originalIds: [oldId],
+        existingIds: [oldId],
+        newNsos: [],
+        statusChanges: [{ id: oldId, previousIsActive, isActive }],
+      });
+      expect(result.ok).toBe(true);
+      expect(mocks.tx.nso.updateMany).toHaveBeenCalledWith({
+        where: { id: oldId, isActive: previousIsActive },
+        data: { isActive },
+      });
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/', 'layout');
+    },
+  );
+
+  it('rejects a stale global status without saving', async () => {
+    mocks.tx.nso.findMany.mockResolvedValueOnce([]);
+    mocks.tx.nso.updateMany.mockResolvedValueOnce({ count: 0 });
+    const result = await saveParticipatingNsos(8, {
+      originalIds: [oldId],
+      existingIds: [oldId],
+      newNsos: [],
+      statusChanges: [{ id: oldId, previousIsActive: true, isActive: false }],
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/status changed elsewhere/),
+    });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('rejects status changes for removed, newly added, duplicate or unchanged NSOs', async () => {
+    const change = { id: oldId, previousIsActive: true, isActive: false };
+    for (const [existingIds, statusChanges] of [
+      [[], [change]],
+      [[oldId, newId], [{ ...change, id: newId }]],
+      [[oldId], [change, change]],
+      [[oldId], [{ ...change, isActive: true }]],
+    ] as const) {
+      const result = await saveParticipatingNsos(8, {
+        originalIds: [oldId],
+        existingIds: [...existingIds],
+        newNsos: [],
+        statusChanges: [...statusChanges],
+      });
+      expect(result.ok).toBe(false);
+    }
+    expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
   it('rejects stale memberships instead of overwriting concurrent changes', async () => {

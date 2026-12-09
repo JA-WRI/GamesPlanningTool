@@ -1,6 +1,7 @@
 // AI contribution: 30%
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
+import { getSession } from '@/server/auth/session';
 
 export default async function NsoLayout({
   children,
@@ -19,6 +20,14 @@ export default async function NsoLayout({
     dbGameId < 1 ||
     dbGameId > 2_147_483_647 ||
     !isUuid
+  ) {
+    notFound();
+  }
+
+  const session = await getSession();
+  if (
+    session.user.role === 'nso' &&
+    session.user.nsoId?.toLowerCase() !== nsoId.toLowerCase()
   ) {
     notFound();
   }
