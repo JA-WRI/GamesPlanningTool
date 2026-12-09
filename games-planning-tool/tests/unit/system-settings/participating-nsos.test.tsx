@@ -267,6 +267,50 @@ describe('Participating NSOs', () => {
     expect(screen.getByRole('button', { name: 'Save Changes' })).toBeEnabled();
   });
 
+  it('preserves a previewed draft across navigation and returns in view mode', async () => {
+    const navigate = vi.fn((event: React.MouseEvent) => event.preventDefault());
+    render(
+      <UnsavedChangesGuard>
+        <DraftNavigationGuard />
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- stands in for Next's Link */}
+        <a href="/another-step" onClick={navigate}>
+          Another step
+        </a>
+        <ParticipatingNsos
+          gameId={8}
+          gameName="Test Games"
+          initialNsos={nsos}
+          initialAvailableNsos={available}
+          initialDraft={null}
+          draftKey="admin:participating-nsos:8"
+        />
+      </UnsavedChangesGuard>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Change status of Alpine Canada/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Another step' }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+    const savedDraft = vi.mocked(saveDraftDocument).mock
+      .calls[0][1] as ParticipatingNsosDraft;
+    cleanup();
+    renderNsos(nsos, savedDraft);
+    expect(screen.getByText('Draft restored')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Discard Draft' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Preview' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByText('Alpine Canada').closest('tr')!).getByText(
+        'Inactive',
+      ),
+    ).toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
   it('keeps status changes in the draft when saving fails', async () => {
     vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
       ok: false,

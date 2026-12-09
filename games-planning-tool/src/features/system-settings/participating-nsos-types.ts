@@ -6,7 +6,10 @@ export type ParticipatingNso = {
   isActive: boolean;
 };
 
-export type NsoDraftRow = ParticipatingNso & { isNew?: boolean };
+export type NsoDraftRow = ParticipatingNso &
+  ({ isNew?: false } | { isNew: true });
+
+export type NsoViewMode = 'view' | 'edit' | 'preview';
 
 export type ParticipatingNsosDraft = {
   savedNsos: NsoDraftRow[];

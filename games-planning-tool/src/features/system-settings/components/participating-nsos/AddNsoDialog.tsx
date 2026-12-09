@@ -11,6 +11,7 @@ import {
 } from '@mui/material';
 import SearchBar from '@/components/commons/SearchBar';
 import type { NewNso, ParticipatingNso } from '../../participating-nsos-types';
+import { filterNsos, sameNsoIdentity } from './participatingNsoHelpers';
 
 export default function AddNsoDialog({
   open,
@@ -33,13 +34,9 @@ export default function AddNsoDialog({
   const [sport, setSport] = useState('');
   const [error, setError] = useState('');
   const selectedIds = new Set(draft.map((nso) => nso.id));
-  const query = search.trim().toLowerCase();
-  const options = available.filter(
-    (nso) =>
-      nso.isActive &&
-      !selectedIds.has(nso.id) &&
-      (nso.name.toLowerCase().includes(query) ||
-        nso.sport.toLowerCase().includes(query)),
+  const options = filterNsos(
+    available.filter((nso) => nso.isActive && !selectedIds.has(nso.id)),
+    search,
   );
 
   function close() {
@@ -60,10 +57,8 @@ export default function AddNsoDialog({
       return;
     }
     if (
-      [...available, ...draft].some(
-        (nso) =>
-          nso.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
-          nso.sport.trim().toLowerCase() === trimmedSport.toLowerCase(),
+      [...available, ...draft].some((nso) =>
+        sameNsoIdentity(nso, { name: trimmedName, sport: trimmedSport }),
       )
     ) {
       setError('An NSO with this name and sport already exists.');
