@@ -64,7 +64,10 @@ describe('Team Size saves in PostgreSQL', () => {
   const inProgress = { stepKey: 'teamSize', status: 'IN_PROGRESS', note: null };
 
   it('advances a not-started task once across repeated saves', async () => {
-    await setStepStatus(gameNsoId, 'teamSize', { status: 'NOT_STARTED' });
+    await setStepStatus(gameNsoId, 'teamSize', {
+      status: 'NOT_STARTED',
+      note: 'Waiting for the first estimate.',
+    });
     await expect(save('First estimate')).resolves.toEqual({ ok: true });
     await expect(readTasks()).resolves.toEqual([inProgress]);
     await expect(save('Revised estimate')).resolves.toEqual({ ok: true });
