@@ -173,6 +173,50 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
       }
     });
 
+    it('does not duplicate a membership when two saves use the same baseline', async () => {
+      requireLocalDatabaseUrl();
+      const { prisma } =
+        await vi.importActual<typeof import('@/lib/prisma')>('@/lib/prisma');
+      const { saveNsoMemberships } =
+        await import('@/server/queries/participating-nsos');
+      const id = randomUUID();
+      let gameId: number | undefined;
+      try {
+        const game = await prisma.game.create({
+          data: { name: `Concurrent NSO ${id}`, city: 'Test', country: 'Test' },
+        });
+        gameId = game.id;
+        await prisma.nso.create({
+          data: { id, name: `Concurrent NSO ${id}`, sport: 'Test' },
+        });
+        const changes = {
+          originalIds: [],
+          existingIds: [id],
+          newNsos: [],
+        };
+        const results = await Promise.allSettled([
+          saveNsoMemberships(gameId, changes),
+          saveNsoMemberships(gameId, changes),
+        ]);
+        expect(
+          results.filter((result) => result.status === 'fulfilled'),
+        ).toHaveLength(1);
+        expect(
+          results.filter((result) => result.status === 'rejected'),
+        ).toHaveLength(1);
+        expect(
+          await prisma.gameNso.count({ where: { gameId, nsoId: id } }),
+        ).toBe(1);
+      } finally {
+        if (gameId !== undefined) {
+          await prisma.gameNso.deleteMany({ where: { gameId, nsoId: id } });
+          await prisma.nso.deleteMany({ where: { id } });
+          await prisma.game.deleteMany({ where: { id: gameId } });
+        }
+        await prisma.$disconnect();
+      }
+    });
+
     it('saves additions and removals without affecting another Game', async () => {
       requireLocalDatabaseUrl();
       const { prisma } =

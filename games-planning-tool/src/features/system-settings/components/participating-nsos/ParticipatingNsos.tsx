@@ -21,6 +21,7 @@ export default function ParticipatingNsos({
   initialNsos,
   initialAvailableNsos,
   initialDraft,
+  initialDraftIssue,
   draftKey,
 }: {
   gameId: number;
@@ -28,6 +29,7 @@ export default function ParticipatingNsos({
   initialNsos: ParticipatingNso[];
   initialAvailableNsos: ParticipatingNso[];
   initialDraft: ParticipatingNsosDraft | null;
+  initialDraftIssue?: 'malformed' | 'unsupported' | null;
   draftKey: string;
 }) {
   const [search, setSearch] = useState('');
@@ -36,6 +38,7 @@ export default function ParticipatingNsos({
     initialNsos,
     initialAvailableNsos,
     initialDraft,
+    initialDraftIssue,
     draftKey,
   });
   const canEdit = nsos.viewMode === 'edit';
@@ -52,6 +55,7 @@ export default function ParticipatingNsos({
           onSave={nsos.save}
           isDirty={nsos.isDirty && !nsos.conflict}
           isBusy={nsos.isBusy || nsos.requiresReload}
+          isEditDisabled={nsos.draftIssue !== null}
           hasDraft={nsos.hasDraft}
           statusMessage={nsos.statusMessage}
         />
@@ -70,6 +74,15 @@ export default function ParticipatingNsos({
         {nsos.error && (
           <p role="alert" className="text-error text-sm">
             {nsos.error}
+          </p>
+        )}
+        {nsos.draftIssue && (
+          <p role="alert" className="text-error text-sm">
+            {nsos.draftIssue === 'unsupported'
+              ? 'This draft uses an unsupported version.'
+              : 'This draft is malformed and cannot be restored.'}{' '}
+            It has been preserved. To edit this section, choose Discard Draft;
+            this permanently removes the draft.
           </p>
         )}
         {nsos.conflict && (

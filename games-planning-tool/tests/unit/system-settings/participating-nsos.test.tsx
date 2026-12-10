@@ -70,6 +70,57 @@ afterEach(() => {
 });
 
 describe('Participating NSOs', () => {
+  it.each(['malformed', 'unsupported'] as const)(
+    'preserves a %s draft until explicitly discarded',
+    async (issue) => {
+      render(
+        <ParticipatingNsos
+          gameId={8}
+          gameName="Test Games"
+          initialNsos={nsos}
+          initialAvailableNsos={available}
+          initialDraft={null}
+          initialDraftIssue={issue}
+          draftKey="admin:participating-nsos:8"
+        />,
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent('preserved');
+      expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
+      expect(saveDraftDocument).not.toHaveBeenCalled();
+      expect(deleteDraftDocument).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled(),
+      );
+      expect(deleteDraftDocument).toHaveBeenCalledWith(
+        'admin:participating-nsos:8',
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    },
+  );
+
+  it('keeps an unusable draft protected when discard fails', async () => {
+    vi.mocked(deleteDraftDocument).mockRejectedValueOnce(
+      new Error('unavailable'),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <ParticipatingNsos
+        gameId={8}
+        gameName="Test Games"
+        initialNsos={nsos}
+        initialAvailableNsos={available}
+        initialDraft={null}
+        initialDraftIssue="unsupported"
+        draftKey="admin:participating-nsos:8"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
+    expect(await screen.findByText(/Could not discard/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
+    expect(screen.getByText(/unsupported version/)).toBeInTheDocument();
+  });
+
   it('shows names, sports and each NSO status', () => {
     renderNsos();
     expect(
@@ -315,7 +366,9 @@ describe('Participating NSOs', () => {
     vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
       ok: false,
       error: 'NSO status changed elsewhere.',
+      code: 'transaction_conflict',
       blockedNsoId: undefined,
+      conflict: undefined,
     });
     renderNsos();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
@@ -429,6 +482,7 @@ describe('Participating NSOs', () => {
     vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
       ok: false,
       error: 'Participating NSOs changed elsewhere.',
+      code: 'membership_conflict',
       conflict: 'membership',
       blockedNsoId: undefined,
     });
@@ -542,7 +596,9 @@ describe('Participating NSOs', () => {
     vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
       ok: false,
       error: 'Could not save.',
+      code: 'transaction_conflict',
       blockedNsoId: undefined,
+      conflict: undefined,
     });
     renderNsos();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
@@ -598,7 +654,9 @@ describe('Participating NSOs', () => {
     vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
       ok: false,
       error: 'Planning data exists.',
+      code: 'removal_blocked',
       blockedNsoId: '1',
+      conflict: undefined,
     });
     renderNsos();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));

@@ -30,12 +30,14 @@ export function useParticipatingNsos({
   initialNsos,
   initialAvailableNsos,
   initialDraft,
+  initialDraftIssue,
   draftKey,
 }: {
   gameId: number;
   initialNsos: ParticipatingNso[];
   initialAvailableNsos: ParticipatingNso[];
   initialDraft: ParticipatingNsosDraft | null;
+  initialDraftIssue?: 'malformed' | 'unsupported' | null;
   draftKey: string;
 }) {
   const router = useRouter();
@@ -57,6 +59,7 @@ export function useParticipatingNsos({
     hasDraftConflict(initialDraft, initialNsos),
   );
   const [requiresReload, setRequiresReload] = useState(false);
+  const [draftIssue, setDraftIssue] = useState(initialDraftIssue ?? null);
   const draftValue = useMemo(
     () => ({ savedNsos: draftBaseline, draftNsos: draftRows }),
     [draftBaseline, draftRows],
@@ -93,6 +96,7 @@ export function useParticipatingNsos({
       setViewMode('view');
       setIsAddOpen(false);
       setBlockedNso(null);
+      setDraftIssue(null);
       if (conflict) {
         setRequiresReload(true);
         setConflict(false);
@@ -232,8 +236,9 @@ export function useParticipatingNsos({
     isBusy,
     conflict,
     requiresReload,
+    draftIssue,
     isDirty: !sameNsos(draftRows, draftBaseline),
-    hasDraft: draft.hasPersistedDraft,
+    hasDraft: draftIssue !== null || draft.hasPersistedDraft,
     statusMessage,
     addNso,
     createNso,

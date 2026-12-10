@@ -9,6 +9,7 @@ export default function NsoToolbar({
   onSave,
   isDirty,
   isBusy,
+  isEditDisabled,
   hasDraft,
   statusMessage,
 }: {
@@ -18,6 +19,7 @@ export default function NsoToolbar({
   onSave: () => void;
   isDirty: boolean;
   isBusy: boolean;
+  isEditDisabled: boolean;
   hasDraft: boolean;
   statusMessage?: string;
 }) {
@@ -76,7 +78,7 @@ export default function NsoToolbar({
             <button
               type="button"
               onClick={() => onChangeMode('edit')}
-              disabled={isBusy}
+              disabled={isBusy || isEditDisabled}
               className={`${buttonClass} bg-gray-200 text-gray-700 hover:bg-gray-300 disabled:opacity-70`}
             >
               Edit

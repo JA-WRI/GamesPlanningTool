@@ -6,6 +6,7 @@ import type {
   ParticipatingNsosDraft,
   ParticipatingNso,
 } from '../../participating-nsos-types';
+import { nsoIdentityKey } from '../../participating-nsos-validation';
 
 export function copyNsos(nsos: NsoDraftRow[]): NsoDraftRow[] {
   return nsos.map((nso) => ({ ...nso }));
@@ -28,10 +29,7 @@ export function sameNsos(left: NsoDraftRow[], right: NsoDraftRow[]): boolean {
 }
 
 export function sameNsoIdentity(left: NewNso, right: NewNso): boolean {
-  return (
-    left.name.trim().toLowerCase() === right.name.trim().toLowerCase() &&
-    left.sport.trim().toLowerCase() === right.sport.trim().toLowerCase()
-  );
+  return nsoIdentityKey(left) === nsoIdentityKey(right);
 }
 
 export function filterNsos<T extends Pick<ParticipatingNso, 'name' | 'sport'>>(

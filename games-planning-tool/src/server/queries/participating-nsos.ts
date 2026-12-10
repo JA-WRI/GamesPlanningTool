@@ -3,22 +3,19 @@ import 'server-only';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { draftKeys } from '@/lib/draft-keys';
-import type { NsoMembershipChanges } from '@/features/system-settings/participating-nsos-types';
+import { nsoIdentityKey } from '@/features/system-settings/participating-nsos-validation';
+import type {
+  NsoMembershipChanges,
+  NsoStatusChange,
+  NewNso,
+} from '@/features/system-settings/participating-nsos-types';
+import { NsoMembershipError } from '@/server/participating-nsos-validation';
+import { getActiveNsos, getParticipatingNsos } from './nsos';
 
 type NsoDataClient = Pick<
   Prisma.TransactionClient,
   'gameNso' | 'traveler' | 'gameMember' | 'contact' | 'pgtcDiscipline' | 'draft'
 >;
-
-export class NsoMembershipError extends Error {
-  constructor(
-    message: string,
-    public readonly blockedNsoId?: string,
-    public readonly conflict?: 'membership' | 'status',
-  ) {
-    super(message);
-  }
-}
 
 function relevantDraftKey(scopeKey: string, gameId: number, nsoId: string) {
   const [role, userId, scopeNsoId, ...parts] = scopeKey.split(':');
@@ -99,7 +96,10 @@ export async function hasNsoPlanningData(
     },
   });
   if (!membership)
-    throw new NsoMembershipError('This NSO is no longer part of the Game.');
+    throw new NsoMembershipError(
+      'not_found',
+      'This NSO is no longer part of the Game.',
+    );
   // Default progress is protected too: its provenance is unknown and the
   // membership's cascade would otherwise delete it.
   if (
@@ -132,128 +132,145 @@ export async function hasNsoPlanningData(
   );
 }
 
+async function getMembershipDelta(
+  tx: Prisma.TransactionClient,
+  gameId: number,
+  changes: NsoMembershipChanges,
+) {
+  const game = await tx.game.findUnique({
+    where: { id: gameId },
+    select: { id: true },
+  });
+  if (!game) throw new NsoMembershipError('not_found', 'Game not found.');
+
+  const memberships = await tx.gameNso.findMany({
+    where: { gameId },
+    select: { nsoId: true },
+  });
+  const currentIds = new Set(memberships.map(({ nsoId }) => nsoId));
+  if (
+    currentIds.size !== changes.originalIds.length ||
+    changes.originalIds.some((id) => !currentIds.has(id))
+  ) {
+    throw new NsoMembershipError(
+      'membership_conflict',
+      'Participating NSOs changed elsewhere. Reload the page before saving.',
+    );
+  }
+  const desiredIds = new Set(changes.existingIds);
+  return {
+    removed: [...currentIds].filter((id) => !desiredIds.has(id)),
+    added: changes.existingIds.filter((id) => !currentIds.has(id)),
+  };
+}
+
+async function validateMembershipOperations(
+  tx: Prisma.TransactionClient,
+  gameId: number,
+  removed: string[],
+  added: string[],
+  newNsos: NewNso[],
+) {
+  for (const id of removed) {
+    if (await hasNsoPlanningData(tx, gameId, id)) {
+      throw new NsoMembershipError(
+        'removal_blocked',
+        'This NSO has planning data for this Game and cannot be removed.',
+        id,
+      );
+    }
+  }
+  const activeAdded = await tx.nso.findMany({
+    where: { id: { in: added }, isActive: true },
+    select: { id: true },
+  });
+  if (activeAdded.length !== added.length) {
+    throw new NsoMembershipError(
+      'status_conflict',
+      'An NSO is inactive or no longer exists. Reload the page and try again.',
+    );
+  }
+  if (newNsos.length) {
+    const existing = await tx.nso.findMany({
+      select: { name: true, sport: true },
+    });
+    const existingKeys = new Set(existing.map(nsoIdentityKey));
+    for (const nso of newNsos) {
+      if (existingKeys.has(nsoIdentityKey(nso))) {
+        throw new NsoMembershipError(
+          'duplicate_nso',
+          `An NSO named "${nso.name}" with this sport already exists.`,
+        );
+      }
+    }
+  }
+}
+
+async function saveStatusChanges(
+  tx: Prisma.TransactionClient,
+  changes: NsoStatusChange[],
+) {
+  for (const change of changes) {
+    const updated = await tx.nso.updateMany({
+      where: { id: change.id, isActive: change.previousIsActive },
+      data: { isActive: change.isActive },
+    });
+    if (updated.count !== 1) {
+      throw new NsoMembershipError(
+        'status_conflict',
+        'An NSO status changed elsewhere. Reload the page before saving.',
+      );
+    }
+  }
+}
+
+async function saveMembershipChanges(
+  tx: Prisma.TransactionClient,
+  gameId: number,
+  removed: string[],
+  added: string[],
+  newNsos: NewNso[],
+) {
+  if (removed.length) {
+    await tx.gameNso.deleteMany({
+      where: { gameId, nsoId: { in: removed } },
+    });
+  }
+  const addedIds = [...added];
+  for (const nso of newNsos) {
+    const created = await tx.nso.create({
+      data: { name: nso.name, sport: nso.sport },
+      select: { id: true },
+    });
+    addedIds.push(created.id);
+  }
+  if (addedIds.length) {
+    await tx.gameNso.createMany({
+      data: addedIds.map((nsoId) => ({ gameId, nsoId })),
+    });
+  }
+}
+
 export async function saveNsoMemberships(
   gameId: number,
   changes: NsoMembershipChanges,
 ) {
   return prisma.$transaction(
     async (tx) => {
-      const game = await tx.game.findUnique({
-        where: { id: gameId },
-        select: { id: true },
-      });
-      if (!game) throw new NsoMembershipError('Game not found.');
-
-      const memberships = await tx.gameNso.findMany({
-        where: { gameId },
-        select: { nsoId: true },
-      });
-      const currentIds = new Set(memberships.map(({ nsoId }) => nsoId));
-      if (
-        currentIds.size !== changes.originalIds.length ||
-        changes.originalIds.some((id) => !currentIds.has(id))
-      ) {
-        throw new NsoMembershipError(
-          'Participating NSOs changed elsewhere. Reload the page before saving.',
-          undefined,
-          'membership',
-        );
-      }
-
-      const desiredIds = new Set(changes.existingIds);
-      const removed = [...currentIds].filter((id) => !desiredIds.has(id));
-      const added = changes.existingIds.filter((id) => !currentIds.has(id));
-      for (const id of removed) {
-        if (await hasNsoPlanningData(tx, gameId, id)) {
-          throw new NsoMembershipError(
-            'This NSO has planning data for this Game and cannot be removed.',
-            id,
-          );
-        }
-      }
-
-      const activeAdded = await tx.nso.findMany({
-        where: { id: { in: added }, isActive: true },
-        select: { id: true },
-      });
-      if (activeAdded.length !== added.length) {
-        throw new NsoMembershipError(
-          'An NSO is inactive or no longer exists. Reload the page and try again.',
-          undefined,
-          'status',
-        );
-      }
-
-      if (changes.newNsos.length) {
-        const existing = await tx.nso.findMany({
-          select: { name: true, sport: true },
-        });
-        const existingKeys = new Set(
-          existing.map((nso) =>
-            JSON.stringify([
-              nso.name.trim().toLowerCase(),
-              nso.sport.trim().toLowerCase(),
-            ]),
-          ),
-        );
-        for (const nso of changes.newNsos) {
-          const key = JSON.stringify([
-            nso.name.toLowerCase(),
-            nso.sport.toLowerCase(),
-          ]);
-          if (!existingKeys.has(key)) continue;
-          throw new NsoMembershipError(
-            `An NSO named "${nso.name}" with this sport already exists.`,
-          );
-        }
-      }
-
-      for (const change of changes.statusChanges ?? []) {
-        const updated = await tx.nso.updateMany({
-          where: { id: change.id, isActive: change.previousIsActive },
-          data: { isActive: change.isActive },
-        });
-        if (updated.count !== 1) {
-          throw new NsoMembershipError(
-            'An NSO status changed elsewhere. Reload the page before saving.',
-            undefined,
-            'status',
-          );
-        }
-      }
-
-      if (removed.length) {
-        await tx.gameNso.deleteMany({
-          where: { gameId, nsoId: { in: removed } },
-        });
-      }
-      for (const nso of changes.newNsos) {
-        const created = await tx.nso.create({
-          data: { name: nso.name, sport: nso.sport },
-          select: { id: true },
-        });
-        added.push(created.id);
-      }
-      if (added.length) {
-        await tx.gameNso.createMany({
-          data: added.map((nsoId) => ({ gameId, nsoId })),
-        });
-      }
-      const saved = await tx.gameNso.findMany({
-        where: { gameId },
-        select: {
-          nso: {
-            select: { id: true, name: true, sport: true, isActive: true },
-          },
-        },
-        orderBy: { nso: { name: 'asc' } },
-      });
-      const available = await tx.nso.findMany({
-        where: { isActive: true },
-        select: { id: true, name: true, sport: true, isActive: true },
-        orderBy: { name: 'asc' },
-      });
-      return { nsos: saved.map(({ nso }) => nso), available };
+      const { added, removed } = await getMembershipDelta(tx, gameId, changes);
+      await validateMembershipOperations(
+        tx,
+        gameId,
+        removed,
+        added,
+        changes.newNsos,
+      );
+      await saveStatusChanges(tx, changes.statusChanges ?? []);
+      await saveMembershipChanges(tx, gameId, removed, added, changes.newNsos);
+      return {
+        nsos: await getParticipatingNsos(gameId, tx),
+        available: await getActiveNsos(tx),
+      };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );

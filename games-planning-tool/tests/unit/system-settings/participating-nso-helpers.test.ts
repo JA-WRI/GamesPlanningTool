@@ -10,19 +10,19 @@ import {
 import { parseParticipatingNsosDraft } from '@/features/system-settings/participating-nsos-types';
 
 const alpine = {
-  id: '1',
+  id: '11111111-1111-4111-8111-111111111111',
   name: 'Alpine Canada',
   sport: 'Alpine Skiing',
   isActive: true,
 };
 const biathlon = {
-  id: '2',
+  id: '22222222-2222-4222-8222-222222222222',
   name: 'Biathlon Canada',
   sport: 'Biathlon',
   isActive: false,
 };
 const curling = {
-  id: '3',
+  id: '33333333-3333-4333-8333-333333333333',
   name: 'Curling Canada',
   sport: 'Curling',
   isActive: true,
@@ -36,7 +36,7 @@ describe('participating NSO helpers', () => {
         { ...alpine, isActive: false, isNew: false },
         curling,
         {
-          id: 'new',
+          id: '44444444-4444-4444-8444-444444444444',
           name: 'New NSO',
           sport: 'Sport',
           isActive: true,
@@ -48,10 +48,12 @@ describe('participating NSO helpers', () => {
     expect(
       getMembershipChanges(restored!.savedNsos, restored!.draftNsos),
     ).toEqual({
-      originalIds: ['1', '2'],
-      existingIds: ['1', '3'],
+      originalIds: [alpine.id, biathlon.id],
+      existingIds: [alpine.id, curling.id],
       newNsos: [{ name: 'New NSO', sport: 'Sport' }],
-      statusChanges: [{ id: '1', previousIsActive: true, isActive: false }],
+      statusChanges: [
+        { id: alpine.id, previousIsActive: true, isActive: false },
+      ],
     });
   });
 

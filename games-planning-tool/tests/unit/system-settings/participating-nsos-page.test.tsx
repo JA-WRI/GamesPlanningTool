@@ -1,5 +1,5 @@
 // AI contribution: 100% AI-generated
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { getParticipatingNsos, getActiveNsos, getGameById } = vi.hoisted(() => ({
   getParticipatingNsos: vi.fn(),
@@ -7,7 +7,7 @@ const { getParticipatingNsos, getActiveNsos, getGameById } = vi.hoisted(() => ({
   getGameById: vi.fn(),
 }));
 vi.mock('@/lib/draft-actions', () => ({
-  getDraftDocument: vi.fn().mockResolvedValue(null),
+  getDraftDocumentState: vi.fn(),
 }));
 vi.mock('@/server/queries/nsos', () => ({
   getParticipatingNsos,
@@ -25,7 +25,12 @@ vi.mock('next/navigation', () => ({
 }));
 
 import ParticipatingNsosPage from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/page';
-import { getDraftDocument } from '@/lib/draft-actions';
+import { getDraftDocumentState } from '@/lib/draft-actions';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(getDraftDocumentState).mockResolvedValue({ status: 'missing' });
+});
 
 describe('Participating NSOs page', () => {
   it('loads the NSOs for the Game in the route', async () => {
@@ -44,7 +49,7 @@ describe('Participating NSOs page', () => {
     expect(page.props.initialNsos).toEqual(nsos);
     expect(page.props.initialAvailableNsos).toEqual(nsos);
     expect(page.props.gameName).toBe('Test Games');
-    expect(getDraftDocument).toHaveBeenCalledWith(
+    expect(getDraftDocumentState).toHaveBeenCalledWith(
       'admin:participating-nsos:8',
       1,
     );
@@ -53,7 +58,7 @@ describe('Participating NSOs page', () => {
 
   it('passes the user-scoped Game draft to the component', async () => {
     const row = {
-      id: '1',
+      id: '11111111-1111-4111-8111-111111111111',
       name: 'Ski Canada',
       sport: 'Skiing',
       isActive: true,
@@ -65,18 +70,55 @@ describe('Participating NSOs page', () => {
     getParticipatingNsos.mockResolvedValueOnce([row]);
     getActiveNsos.mockResolvedValueOnce([row]);
     getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
-    vi.mocked(getDraftDocument).mockResolvedValueOnce(draft);
+    vi.mocked(getDraftDocumentState).mockResolvedValueOnce({
+      status: 'found',
+      payload: draft,
+    });
     const page = await ParticipatingNsosPage({
       params: Promise.resolve({ gameId: '8' }),
     });
     expect(page.props.initialDraft).toEqual(draft);
   });
 
-  it('rejects invalid Game IDs before querying the database', async () => {
-    getParticipatingNsos.mockClear();
-    await expect(
-      ParticipatingNsosPage({ params: Promise.resolve({ gameId: 'invalid' }) }),
-    ).rejects.toThrow('NEXT_NOT_FOUND');
-    expect(getParticipatingNsos).not.toHaveBeenCalled();
+  it.each([
+    [{ status: 'unsupported' } as const, 'unsupported'],
+    [
+      { status: 'found', payload: { draftNsos: 'invalid' } } as const,
+      'malformed',
+    ],
+    [
+      {
+        status: 'found',
+        payload: {
+          savedNsos: [],
+          draftNsos: [
+            { id: 'invalid', name: 'Ski', sport: 'Ski', isActive: true },
+          ],
+        },
+      } as const,
+      'malformed',
+    ],
+    [{ status: 'found', payload: null } as const, 'malformed'],
+  ])('passes an unusable draft to explicit recovery', async (draft, issue) => {
+    getParticipatingNsos.mockResolvedValueOnce([]);
+    getActiveNsos.mockResolvedValueOnce([]);
+    getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
+    vi.mocked(getDraftDocumentState).mockResolvedValueOnce(draft);
+    const page = await ParticipatingNsosPage({
+      params: Promise.resolve({ gameId: '8' }),
+    });
+    expect(page.props.initialDraft).toBeNull();
+    expect(page.props.initialDraftIssue).toBe(issue);
   });
+
+  it.each(['invalid', '-1', '0', '2147483648'])(
+    'rejects invalid Game ID %s before querying the database',
+    async (gameId) => {
+      getParticipatingNsos.mockClear();
+      await expect(
+        ParticipatingNsosPage({ params: Promise.resolve({ gameId }) }),
+      ).rejects.toThrow('NEXT_NOT_FOUND');
+      expect(getParticipatingNsos).not.toHaveBeenCalled();
+    },
+  );
 });
