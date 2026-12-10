@@ -1084,7 +1084,7 @@ async function seedProperties(gameId: number) {
 
 // sample accreditation periods for 3 people of one NSO, inside the Games dates
 async function seedAccreditationPeriods(gameId: number, nsoId: string) {
-  const [people, hotels] = await Promise.all([
+  const [[first, second, third], [hotelA, hotelB]] = await Promise.all([
     prisma.gameMember.findMany({
       where: { gameId, member: { nsoId } },
       orderBy: { member: { lastName: 'asc' } },
@@ -1097,26 +1097,23 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
     }),
   ]);
   // needs 3 people and 2 hotels, skip if the seed data changes
-  if (people.length < 3 || hotels.length < 2) {
+  if (!first || !second || !third || !hotelA || !hotelB) {
     console.warn('Skipping accreditation periods: not enough people or hotels');
     return;
   }
-  const [first, second, third] = people;
-  // the hotels as linked to this Game
-  const [hotelA, hotelB] = hotels.map((hotel) => hotel.id);
 
   await prisma.accreditationPeriod.createMany({
     data: [
       // changes hotel halfway, the periods are back to back
       {
         gameMemberId: first.id,
-        gamePropertyId: hotelA,
+        gamePropertyId: hotelA.id,
         startDate: d('2028-07-14'),
         endDate: d('2028-07-20'),
       },
       {
         gameMemberId: first.id,
-        gamePropertyId: hotelB,
+        gamePropertyId: hotelB.id,
         startDate: d('2028-07-21'),
         endDate: d('2028-07-30'),
         status: AccreditationStatus.TENTATIVE,
@@ -1124,21 +1121,21 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
       // stays the whole Games in one hotel
       {
         gameMemberId: second.id,
-        gamePropertyId: hotelA,
+        gamePropertyId: hotelA.id,
         startDate: d('2028-07-14'),
         endDate: d('2028-07-30'),
       },
       // two periods with a gap, days in between are not accredited
       {
         gameMemberId: third.id,
-        gamePropertyId: hotelB,
+        gamePropertyId: hotelB.id,
         startDate: d('2028-07-16'),
         endDate: d('2028-07-22'),
         status: AccreditationStatus.DEVIATION,
       },
       {
         gameMemberId: third.id,
-        gamePropertyId: hotelA,
+        gamePropertyId: hotelA.id,
         startDate: d('2028-07-26'),
         endDate: d('2028-07-30'),
       },
