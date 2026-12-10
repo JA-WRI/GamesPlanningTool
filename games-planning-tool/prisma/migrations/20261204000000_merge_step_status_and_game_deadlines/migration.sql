@@ -1,4 +1,3 @@
--- AI contribution: 50% or more AI-generated
 BEGIN;
 
 -- Freeze both inputs until the status and deadline backfills are complete.
