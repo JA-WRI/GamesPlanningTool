@@ -99,16 +99,16 @@ export default async function Page({ params }: DashboardPageProps) {
     NOT_STARTED: 0,
   };
 
-  for (const task of steps) {
-    counts[task.status] += 1;
+  for (const step of steps) {
+    counts[step.status] += 1;
   }
 
   const actions = steps
-    .filter((task) => task.status === TaskStatus.ACTION_REQUIRED)
-    .map((task) => ({
-      id: task.key,
-      title: task.title,
-      description: task.note ?? '',
+    .filter((step) => step.status === TaskStatus.ACTION_REQUIRED)
+    .map((step) => ({
+      id: step.key,
+      title: step.title,
+      description: step.note ?? '',
     }));
 
   const today = getTodayInUtc();
