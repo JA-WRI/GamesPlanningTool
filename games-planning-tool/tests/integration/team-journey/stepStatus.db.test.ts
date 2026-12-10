@@ -77,6 +77,17 @@ describe('Team Size saves in PostgreSQL', () => {
     ).resolves.toMatchObject({ notes: 'Revised estimate' });
   });
 
+  it('clears the previous review note when a step is resubmitted without one', async () => {
+    await setStepStatus(gameNsoId, 'teamSize', {
+      status: 'ACTION_REQUIRED',
+      note: 'Fix roster',
+    });
+    await setStepStatus(gameNsoId, 'teamSize', { status: 'SUBMITTED' });
+    await expect(readTasks()).resolves.toEqual([
+      { stepKey: 'teamSize', status: 'SUBMITTED', note: null },
+    ]);
+  });
+
   it('commits both concurrent first saves with a single in-progress task', async () => {
     await expect(
       Promise.all([save('Estimate A'), save('Estimate B')]),
