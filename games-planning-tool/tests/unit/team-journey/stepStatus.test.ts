@@ -22,8 +22,8 @@ describe('setStepStatus', () => {
       await setStepStatus(key.gameNsoId, key.stepKey, change);
       expect(upsert).toHaveBeenLastCalledWith({
         where: { gameNsoId_stepKey: key },
-        create: { ...key, ...change },
-        update: change,
+        create: { ...key, note: null, ...change },
+        update: { note: null, ...change },
       });
     }
   });

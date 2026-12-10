@@ -21,12 +21,12 @@ export function setStepStatus(
       INSERT INTO tasks (game_nso_id, step_key, status, updated_at)
       VALUES (${gameNsoId}::uuid, ${stepKey}::"PlanningStepKey", 'IN_PROGRESS', CURRENT_TIMESTAMP)
       ON CONFLICT (game_nso_id, step_key) DO UPDATE
-      SET status = EXCLUDED.status, updated_at = EXCLUDED.updated_at
+      SET status = EXCLUDED.status, note = NULL, updated_at = EXCLUDED.updated_at
       WHERE tasks.status = 'NOT_STARTED'
     `;
   }
 
-  const { status, note } = change;
+  const { status, note = null } = change;
   return db.task.upsert({
     where: { gameNsoId_stepKey: { gameNsoId, stepKey } },
     create: { gameNsoId, stepKey, status, note },
