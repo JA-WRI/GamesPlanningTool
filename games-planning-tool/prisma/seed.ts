@@ -905,15 +905,74 @@ async function seedResources() {
   await updateResourceLinks(allRecords);
 }
 
-async function seedCalculator(gameId: number, nsoIds: string[]) {
-  // Create the four traveler categories
-  const categoryNames = [
-    'Travelling Accredited Alternate Athletes @ partial NSO cost (Ap)',
-    'Travelling Non-accredited Alternate Athletes @ full NSO cost',
-    'Support staff @ partial NSO cost (e.g., partial Ao)',
-    'Support staff @ full NSO cost (incl. non-accredited)',
-  ];
+const travelerCategoryNames = [
+  'Travelling Accredited Alternate Athletes @ partial NSO cost (Ap)',
+  'Travelling Non-accredited Alternate Athletes @ full NSO cost',
+  'Support staff @ partial NSO cost (e.g., partial Ao)',
+  'Support staff @ full NSO cost (incl. non-accredited)',
+];
 
+// Default values from the Estimated Costs table
+const estimatedCosts = [
+  {
+    name: 'Travel Economy Fare',
+    costInCents: 240000,
+    unitOfMeasure: 'CAD',
+    notes: 'To be Confirmed',
+  },
+  {
+    name: 'Athlete Insurance',
+    costInCents: 5000,
+    unitOfMeasure: 'CAD',
+  },
+  {
+    name: 'Support Staff Insurance',
+    costInCents: 2800,
+    unitOfMeasure: 'CAD',
+  },
+  {
+    name: 'Cellphone (local plan)',
+    costInCents: 10800,
+    unitOfMeasure: 'CAD/day',
+  },
+  {
+    name: 'Meals',
+    costInCents: 11800,
+    unitOfMeasure: 'CAD/meal',
+    notes: '(outside of Village, breakfast incl at most accommodation)',
+  },
+  {
+    name: 'Village Meal Voucher',
+    costInCents: 5700,
+    unitOfMeasure: 'CAD',
+  },
+  {
+    name: 'Knife & Fork for Ap',
+    costInCents: 227900,
+    unitOfMeasure: 'CAD',
+  },
+  {
+    name: 'Clothing Package',
+    costInCents: 320000,
+    unitOfMeasure: 'CAD',
+  },
+];
+
+// Temporary conversion rates until API integration
+const conversionRates = [
+  {
+    fromCurrency: 'USD',
+    toCurrency: 'CAD',
+    rate: '1.38',
+  },
+  {
+    fromCurrency: 'EUR',
+    toCurrency: 'CAD',
+    rate: '1.48',
+  },
+];
+
+async function seedCalculator(gameId: number, nsoIds: string[]) {
   const gameNsos = await prisma.gameNso.findMany({
     where: {
       gameId,
@@ -924,7 +983,7 @@ async function seedCalculator(gameId: number, nsoIds: string[]) {
 
   const categories: { id: number; name: string }[] = [];
 
-  for (const name of categoryNames) {
+  for (const name of travelerCategoryNames) {
     const category = await prisma.travelerCategory.create({
       data: { name },
     });
@@ -949,53 +1008,6 @@ async function seedCalculator(gameId: number, nsoIds: string[]) {
     ),
   });
 
-  // Default values from the Estimated Costs table
-
-  const estimatedCosts = [
-    {
-      name: 'Travel Economy Fare',
-      costInCents: 240000,
-      unitOfMeasure: 'CAD',
-      notes: 'To be Confirmed',
-    },
-    {
-      name: 'Athlete Insurance',
-      costInCents: 5000,
-      unitOfMeasure: 'CAD',
-    },
-    {
-      name: 'Support Staff Insurance',
-      costInCents: 2800,
-      unitOfMeasure: 'CAD',
-    },
-    {
-      name: 'Cellphone (local plan)',
-      costInCents: 10800,
-      unitOfMeasure: 'CAD/day',
-    },
-    {
-      name: 'Meals',
-      costInCents: 11800,
-      unitOfMeasure: 'CAD/meal',
-      notes: '(outside of Village, breakfast incl at most accommodation)',
-    },
-    {
-      name: 'Village Meal Voucher',
-      costInCents: 5700,
-      unitOfMeasure: 'CAD',
-    },
-    {
-      name: 'Knife & Fork for Ap',
-      costInCents: 227900,
-      unitOfMeasure: 'CAD',
-    },
-    {
-      name: 'Clothing Package',
-      costInCents: 320000,
-      unitOfMeasure: 'CAD',
-    },
-  ];
-
   await prisma.estimatedCostItem.createMany({
     data: gameNsos.flatMap((gameNso) =>
       estimatedCosts.map((cost) => ({
@@ -1005,21 +1017,7 @@ async function seedCalculator(gameId: number, nsoIds: string[]) {
     ),
   });
 
-  // Temporary conversion rates until API integration
-  await prisma.conversionRate.createMany({
-    data: [
-      {
-        fromCurrency: 'USD',
-        toCurrency: 'CAD',
-        rate: '1.38',
-      },
-      {
-        fromCurrency: 'EUR',
-        toCurrency: 'CAD',
-        rate: '1.48',
-      },
-    ],
-  });
+  await prisma.conversionRate.createMany({ data: conversionRates });
 }
 
 // Property catalog seed data (generic placeholder hotels)
