@@ -1032,11 +1032,16 @@ const occupancyTypeSeeds = [
 ];
 
 type PropertySeed = { name: string; prices: Record<string, number> };
-type ClusterSeed = { name: string; properties: PropertySeed[] };
+type ClusterSeed = {
+  name: string;
+  occupancyCodes: string[];
+  properties: PropertySeed[];
+};
 
 const propertyClusterSeeds: ClusterSeed[] = [
   {
     name: 'Milano',
+    occupancyCodes: ['single', 'double', 'triple'],
     properties: [
       {
         name: 'UNA Mediterraneo',
@@ -1061,7 +1066,15 @@ async function seedProperties(gameId: number) {
   let displayOrder = 0;
   for (const cluster of propertyClusterSeeds) {
     const createdCluster = await prisma.propertyCluster.create({
-      data: { name: cluster.name },
+      data: {
+        game: { connect: { id: gameId } },
+        name: cluster.name,
+        occupancyTypes: {
+          create: cluster.occupancyCodes.map((code) => ({
+            occupancyTypeId: typeIdByCode.get(code)!,
+          })),
+        },
+      },
     });
 
     for (const p of cluster.properties) {
