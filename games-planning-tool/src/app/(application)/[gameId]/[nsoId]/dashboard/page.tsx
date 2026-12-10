@@ -37,9 +37,7 @@ function getTodayInUtc() {
   return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 }
 
-export default async function Page({ params }: DashboardPageProps) {
-  const { gameId, nsoId } = await params;
-
+async function loadDashboardPairing(gameId: string, nsoId: string) {
   const dbGameId = Number(gameId);
   const isUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(nsoId);
 
@@ -49,40 +47,46 @@ export default async function Page({ params }: DashboardPageProps) {
     dbGameId <= 2_147_483_647 &&
     isUuid;
 
-  const pairing = isDatabaseRoute
-    ? await prisma.gameNso.findUnique({
-        where: {
-          gameId_nsoId: {
-            gameId: dbGameId,
-            nsoId,
-          },
-        },
+  if (!isDatabaseRoute) return null;
+
+  const pairing = await prisma.gameNso.findUnique({
+    where: {
+      gameId_nsoId: {
+        gameId: dbGameId,
+        nsoId,
+      },
+    },
+    select: {
+      announcements: {
+        select: { id: true, title: true, body: true, publishedAt: true },
+        orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
+      },
+      game: {
         select: {
-          announcements: {
-            select: { id: true, title: true, body: true, publishedAt: true },
-            orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
-          },
-          game: {
-            select: {
-              season: true,
-              stepDeadlines: { select: { stepKey: true, deadline: true } },
-            },
-          },
-          tasks: { select: { stepKey: true, status: true, note: true } },
-          nso: { select: { name: true } },
+          season: true,
+          stepDeadlines: { select: { stepKey: true, deadline: true } },
         },
-      })
-    : null;
+      },
+      tasks: { select: { stepKey: true, status: true, note: true } },
+      nso: { select: { name: true } },
+    },
+  });
 
-  if (isDatabaseRoute && !pairing) notFound();
+  if (!pairing) notFound();
+  return pairing;
+}
 
+function getOrderedSteps(
+  pairing: Awaited<ReturnType<typeof loadDashboardPairing>>,
+) {
+  if (!pairing) return [];
   const gameDeadlines = new Map(
-    pairing?.game.stepDeadlines.map(({ stepKey, deadline }) => [
+    pairing.game.stepDeadlines.map(({ stepKey, deadline }) => [
       stepKey,
       deadline,
     ]),
   );
-  const steps = (pairing ? planningSteps(pairing.tasks) : [])
+  return planningSteps(pairing.tasks)
     .map((step) => ({ ...step, deadline: gameDeadlines.get(step.key) }))
     .sort((a, b) => {
       // Both cards show the earliest deadline first, with undated steps last.
@@ -90,7 +94,9 @@ export default async function Page({ params }: DashboardPageProps) {
       const second = b.deadline?.getTime() ?? Infinity;
       return first === second ? a.title.localeCompare(b.title) : first - second;
     });
+}
 
+function getPlanningCardData(steps: ReturnType<typeof getOrderedSteps>) {
   const counts: Record<TaskStatus, number> = {
     COMPLETE: 0,
     SUBMITTED: 0,
@@ -134,26 +140,22 @@ export default async function Page({ params }: DashboardPageProps) {
     ];
   });
 
-  const announcements = (pairing?.announcements ?? []).map((announcement) => ({
-    ...announcement,
-    publishedAt: announcement.publishedAt.toISOString().slice(0, 10),
-  }));
+  return { counts, actions, deadlines };
+}
 
-  const [resourceRows, nsoNames] = await Promise.all([
-    prisma.resource.findMany({
-      select: {
-        id: true,
-        name: true,
-        categories: true,
-        parentFolderId: true,
-        fileOrWebpageURL: true,
-        isWebpage: true,
-      },
-    }),
-    getNsoCategories(),
-  ]);
+async function loadDashboardResources(): Promise<Resource[]> {
+  const resourceRows = await prisma.resource.findMany({
+    select: {
+      id: true,
+      name: true,
+      categories: true,
+      parentFolderId: true,
+      fileOrWebpageURL: true,
+      isWebpage: true,
+    },
+  });
 
-  const resources: Resource[] = resourceRows.map((row): Resource => {
+  return resourceRows.map((row): Resource => {
     const base = {
       id: row.id,
       name: row.name,
@@ -182,6 +184,22 @@ export default async function Page({ params }: DashboardPageProps) {
       fileUrl: row.fileOrWebpageURL,
     };
   });
+}
+
+export default async function Page({ params }: DashboardPageProps) {
+  const { gameId, nsoId } = await params;
+  const pairing = await loadDashboardPairing(gameId, nsoId);
+  const { counts, actions, deadlines } = getPlanningCardData(
+    getOrderedSteps(pairing),
+  );
+  const announcements = (pairing?.announcements ?? []).map((announcement) => ({
+    ...announcement,
+    publishedAt: announcement.publishedAt.toISOString().slice(0, 10),
+  }));
+  const [resources, nsoNames] = await Promise.all([
+    loadDashboardResources(),
+    getNsoCategories(),
+  ]);
 
   return (
     <div className="w-full bg-white px-2 py-6 text-foreground sm:px-4">
