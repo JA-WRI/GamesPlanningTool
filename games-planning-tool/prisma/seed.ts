@@ -7,7 +7,6 @@ import {
   Role,
   MemberType,
   UserStatus,
-  TaskStatus,
   AccreditationStatus,
   Season,
 } from '../src/generated/prisma/enums';
@@ -906,15 +905,74 @@ async function seedResources() {
   await updateResourceLinks(allRecords);
 }
 
-async function seedCalculator(gameId: number, nsoIds: string[]) {
-  // Create the four traveler categories
-  const categoryNames = [
-    'Travelling Accredited Alternate Athletes @ partial NSO cost (Ap)',
-    'Travelling Non-accredited Alternate Athletes @ full NSO cost',
-    'Support staff @ partial NSO cost (e.g., partial Ao)',
-    'Support staff @ full NSO cost (incl. non-accredited)',
-  ];
+const travelerCategoryNames = [
+  'Travelling Accredited Alternate Athletes @ partial NSO cost (Ap)',
+  'Travelling Non-accredited Alternate Athletes @ full NSO cost',
+  'Support staff @ partial NSO cost (e.g., partial Ao)',
+  'Support staff @ full NSO cost (incl. non-accredited)',
+];
 
+// Default values from the Estimated Costs table
+const estimatedCosts = [
+  {
+    name: 'Travel Economy Fare',
+    costInCents: 240000,
+    unitOfMeasure: 'CAD',
+    notes: 'To be Confirmed',
+  },
+  {
+    name: 'Athlete Insurance',
+    costInCents: 5000,
+    unitOfMeasure: 'CAD',
+  },
+  {
+    name: 'Support Staff Insurance',
+    costInCents: 2800,
+    unitOfMeasure: 'CAD',
+  },
+  {
+    name: 'Cellphone (local plan)',
+    costInCents: 10800,
+    unitOfMeasure: 'CAD/day',
+  },
+  {
+    name: 'Meals',
+    costInCents: 11800,
+    unitOfMeasure: 'CAD/meal',
+    notes: '(outside of Village, breakfast incl at most accommodation)',
+  },
+  {
+    name: 'Village Meal Voucher',
+    costInCents: 5700,
+    unitOfMeasure: 'CAD',
+  },
+  {
+    name: 'Knife & Fork for Ap',
+    costInCents: 227900,
+    unitOfMeasure: 'CAD',
+  },
+  {
+    name: 'Clothing Package',
+    costInCents: 320000,
+    unitOfMeasure: 'CAD',
+  },
+];
+
+// Temporary conversion rates until API integration
+const conversionRates = [
+  {
+    fromCurrency: 'USD',
+    toCurrency: 'CAD',
+    rate: '1.38',
+  },
+  {
+    fromCurrency: 'EUR',
+    toCurrency: 'CAD',
+    rate: '1.48',
+  },
+];
+
+async function seedCalculator(gameId: number, nsoIds: string[]) {
   const gameNsos = await prisma.gameNso.findMany({
     where: {
       gameId,
@@ -925,7 +983,7 @@ async function seedCalculator(gameId: number, nsoIds: string[]) {
 
   const categories: { id: number; name: string }[] = [];
 
-  for (const name of categoryNames) {
+  for (const name of travelerCategoryNames) {
     const category = await prisma.travelerCategory.create({
       data: { name },
     });
@@ -950,53 +1008,6 @@ async function seedCalculator(gameId: number, nsoIds: string[]) {
     ),
   });
 
-  // Default values from the Estimated Costs table
-
-  const estimatedCosts = [
-    {
-      name: 'Travel Economy Fare',
-      costInCents: 240000,
-      unitOfMeasure: 'CAD',
-      notes: 'To be Confirmed',
-    },
-    {
-      name: 'Athlete Insurance',
-      costInCents: 5000,
-      unitOfMeasure: 'CAD',
-    },
-    {
-      name: 'Support Staff Insurance',
-      costInCents: 2800,
-      unitOfMeasure: 'CAD',
-    },
-    {
-      name: 'Cellphone (local plan)',
-      costInCents: 10800,
-      unitOfMeasure: 'CAD/day',
-    },
-    {
-      name: 'Meals',
-      costInCents: 11800,
-      unitOfMeasure: 'CAD/meal',
-      notes: '(outside of Village, breakfast incl at most accommodation)',
-    },
-    {
-      name: 'Village Meal Voucher',
-      costInCents: 5700,
-      unitOfMeasure: 'CAD',
-    },
-    {
-      name: 'Knife & Fork for Ap',
-      costInCents: 227900,
-      unitOfMeasure: 'CAD',
-    },
-    {
-      name: 'Clothing Package',
-      costInCents: 320000,
-      unitOfMeasure: 'CAD',
-    },
-  ];
-
   await prisma.estimatedCostItem.createMany({
     data: gameNsos.flatMap((gameNso) =>
       estimatedCosts.map((cost) => ({
@@ -1006,21 +1017,7 @@ async function seedCalculator(gameId: number, nsoIds: string[]) {
     ),
   });
 
-  // Temporary conversion rates until API integration
-  await prisma.conversionRate.createMany({
-    data: [
-      {
-        fromCurrency: 'USD',
-        toCurrency: 'CAD',
-        rate: '1.38',
-      },
-      {
-        fromCurrency: 'EUR',
-        toCurrency: 'CAD',
-        rate: '1.48',
-      },
-    ],
-  });
+  await prisma.conversionRate.createMany({ data: conversionRates });
 }
 
 // Property catalog seed data (generic placeholder hotels)
@@ -1087,7 +1084,7 @@ async function seedProperties(gameId: number) {
 
 // sample accreditation periods for 3 people of one NSO, inside the Games dates
 async function seedAccreditationPeriods(gameId: number, nsoId: string) {
-  const [people, hotels] = await Promise.all([
+  const [[first, second, third], [hotelA, hotelB]] = await Promise.all([
     prisma.gameMember.findMany({
       where: { gameId, member: { nsoId } },
       orderBy: { member: { lastName: 'asc' } },
@@ -1100,26 +1097,23 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
     }),
   ]);
   // needs 3 people and 2 hotels, skip if the seed data changes
-  if (people.length < 3 || hotels.length < 2) {
+  if (!first || !second || !third || !hotelA || !hotelB) {
     console.warn('Skipping accreditation periods: not enough people or hotels');
     return;
   }
-  const [first, second, third] = people;
-  // the hotels as linked to this Game
-  const [hotelA, hotelB] = hotels.map((hotel) => hotel.id);
 
   await prisma.accreditationPeriod.createMany({
     data: [
       // changes hotel halfway, the periods are back to back
       {
         gameMemberId: first.id,
-        gamePropertyId: hotelA,
+        gamePropertyId: hotelA.id,
         startDate: d('2028-07-14'),
         endDate: d('2028-07-20'),
       },
       {
         gameMemberId: first.id,
-        gamePropertyId: hotelB,
+        gamePropertyId: hotelB.id,
         startDate: d('2028-07-21'),
         endDate: d('2028-07-30'),
         status: AccreditationStatus.TENTATIVE,
@@ -1127,21 +1121,21 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
       // stays the whole Games in one hotel
       {
         gameMemberId: second.id,
-        gamePropertyId: hotelA,
+        gamePropertyId: hotelA.id,
         startDate: d('2028-07-14'),
         endDate: d('2028-07-30'),
       },
       // two periods with a gap, days in between are not accredited
       {
         gameMemberId: third.id,
-        gamePropertyId: hotelB,
+        gamePropertyId: hotelB.id,
         startDate: d('2028-07-16'),
         endDate: d('2028-07-22'),
         status: AccreditationStatus.DEVIATION,
       },
       {
         gameMemberId: third.id,
-        gamePropertyId: hotelA,
+        gamePropertyId: hotelA.id,
         startDate: d('2028-07-26'),
         endDate: d('2028-07-30'),
       },
@@ -1153,7 +1147,6 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
 async function main() {
   // Wipe in dependency order (children first)
   await prisma.accreditationPeriod.deleteMany();
-  await prisma.progressTracking.deleteMany();
   await prisma.resource.deleteMany();
   // Calculator data
   await prisma.traveler.deleteMany();
@@ -1173,7 +1166,6 @@ async function main() {
   // Existing data
   await prisma.gameMember.deleteMany();
   await prisma.announcement.deleteMany();
-  await prisma.task.deleteMany();
   await prisma.gameNso.deleteMany();
   await prisma.member.deleteMany();
   await prisma.user.deleteMany();
@@ -1181,6 +1173,19 @@ async function main() {
   await prisma.gameAccreditationType.deleteMany();
   await prisma.accreditationType.deleteMany();
   await prisma.game.deleteMany();
+
+  // NSOs (all active)
+  const nsos = {
+    aquatics: await prisma.nso.create({
+      data: { name: 'Swimming Canada', sport: 'Swimming', isActive: true },
+    }),
+    badminton: await prisma.nso.create({
+      data: { name: 'Badminton Canada', sport: 'Badminton', isActive: true },
+    }),
+    athletics: await prisma.nso.create({
+      data: { name: 'Athletics Canada', sport: 'Athletics', isActive: true },
+    }),
+  };
 
   // Games
   const game = await prisma.game.create({
@@ -1194,25 +1199,54 @@ async function main() {
       planningPeriodStart: d('2027-06-01'),
       planningPeriodEnd: d('2028-05-01'),
       isActive: true,
+      stepDeadlines: {
+        create: [
+          { stepKey: 'contactInfo', deadline: d('2027-07-01') },
+          { stepKey: 'teamSize', deadline: d('2027-09-15') },
+          { stepKey: 'accreditation', deadline: d('2028-01-15') },
+          { stepKey: 'estimatedCosts', deadline: d('2028-03-01') },
+          { stepKey: 'reviewAndCompletion', deadline: d('2028-05-01') },
+        ],
+      },
+      gameNsos: {
+        create: [
+          {
+            nsoId: nsos.aquatics.id,
+            tasks: {
+              create: [
+                { stepKey: 'contactInfo', status: 'COMPLETE' },
+                { stepKey: 'teamSize', status: 'SUBMITTED' },
+                { stepKey: 'accreditation', status: 'IN_PROGRESS' },
+                { stepKey: 'estimatedCosts', status: 'ACTION_REQUIRED' },
+              ],
+            },
+          },
+          {
+            nsoId: nsos.athletics.id,
+            tasks: {
+              create: [
+                { stepKey: 'contactInfo', status: 'SUBMITTED' },
+                { stepKey: 'teamSize', status: 'ACTION_REQUIRED' },
+                { stepKey: 'estimatedCosts', status: 'IN_PROGRESS' },
+              ],
+            },
+          },
+        ],
+      },
     },
   });
 
-  // NSOs (all active)
-  const nsos = {
-    aquatics: await prisma.nso.create({
-      data: { name: 'Swimming Canada', sport: 'Swimming', isActive: true },
-    }),
-    athletics: await prisma.nso.create({
-      data: { name: 'Athletics Canada', sport: 'Athletics', isActive: true },
-    }),
-  };
-
-  // Game <-> NSO links (every NSO takes part in the game)
-  await prisma.gameNso.createMany({
-    data: Object.values(nsos).map((nso) => ({
-      gameId: game.id,
-      nsoId: nso.id,
-    })),
+  // An archived game covers a participating NSO with no task rows.
+  await prisma.game.create({
+    data: {
+      name: 'Summer Games 2024',
+      isActive: false,
+      country: 'France',
+      city: 'Paris',
+      startDate: d('2024-07-26'),
+      endDate: d('2024-08-11'),
+      gameNsos: { create: { nsoId: nsos.badminton.id } },
+    },
   });
 
   // Calculator seed data
@@ -1373,39 +1407,6 @@ async function main() {
 
   // Resources (helper function)
   await seedResources();
-
-  // Give each NSO a distinct planning profile and cover all five statuses.
-  // Final review stays unstarted while earlier steps still need work.
-  const progressByNso = {
-    [nsos.aquatics.id]: {
-      contactInfo: TaskStatus.COMPLETE,
-      teamSize: TaskStatus.SUBMITTED,
-      accreditation: TaskStatus.IN_PROGRESS,
-      estimatedCosts: TaskStatus.ACTION_REQUIRED,
-      reviewAndCompletion: TaskStatus.NOT_STARTED,
-    },
-    [nsos.athletics.id]: {
-      contactInfo: TaskStatus.SUBMITTED,
-      teamSize: TaskStatus.ACTION_REQUIRED,
-      accreditation: TaskStatus.NOT_STARTED,
-      estimatedCosts: TaskStatus.IN_PROGRESS,
-      reviewAndCompletion: TaskStatus.NOT_STARTED,
-    },
-  };
-
-  // Create one progress record per game/NSO pairing.
-  const gameNsos = await prisma.gameNso.findMany({
-    where: {
-      gameId: game.id,
-    },
-  });
-
-  await prisma.progressTracking.createMany({
-    data: gameNsos.map((gameNso) => ({
-      gameNsoId: gameNso.id,
-      ...progressByNso[gameNso.nsoId],
-    })),
-  });
 
   console.log('Seed complete.');
 }

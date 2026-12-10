@@ -19,7 +19,10 @@ export default async function Home({
   const records = validGameId
     ? await prisma.gameNso.findMany({
         where: { gameId: numericGameId },
-        include: { nso: true, progressTracking: true },
+        select: {
+          nso: { select: { name: true } },
+          tasks: { select: { stepKey: true, status: true } },
+        },
       })
     : [];
 

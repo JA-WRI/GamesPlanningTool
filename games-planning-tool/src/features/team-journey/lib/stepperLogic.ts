@@ -1,15 +1,15 @@
 // AI contribution: 50% or more AI-generated
 import type { TaskStatus } from '@/generated/prisma/enums';
+import { STEPS } from '@/lib/dashboard-data';
 
-export type JourneyStepKey = 'teamSize' | 'accreditation';
+export type JourneyStepKey = (typeof JOURNEY_STEPS)[number]['key'];
 export type StepState = 'complete' | 'current' | 'upcoming';
 export type JourneyStepStatuses = Partial<Record<JourneyStepKey, TaskStatus>>;
 
 // the steps shown in the team journey stepper, in order
-export const JOURNEY_STEPS: { key: JourneyStepKey; label: string }[] = [
-  { key: 'teamSize', label: 'Team Size' },
-  { key: 'accreditation', label: 'Accreditation' },
-];
+export const JOURNEY_STEPS = STEPS.filter(
+  (step) => step.key === 'teamSize' || step.key === 'accreditation',
+);
 
 // reads ?step= from the url, anything invalid goes back to step 1
 export function parseStep(value: string | null | undefined): number {

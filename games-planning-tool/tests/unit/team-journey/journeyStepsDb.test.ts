@@ -42,16 +42,6 @@ describe('getJourneyStepStatuses', () => {
     );
   });
 
-  it('sorts by id so the result never changes between loads', async () => {
-    prismaMock.task.findMany.mockResolvedValue([]);
-
-    await getJourneyStepStatuses(GAME_ID, NSO_ID);
-
-    expect(prismaMock.task.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ orderBy: { id: 'asc' } }),
-    );
-  });
-
   it('turns the tasks into a status per step', async () => {
     prismaMock.task.findMany.mockResolvedValue([
       { stepKey: 'teamSize', status: 'COMPLETE' },

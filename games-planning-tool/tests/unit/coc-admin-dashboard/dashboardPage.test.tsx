@@ -21,7 +21,10 @@ describe('COC dashboard database loading', () => {
       await DashboardPage({ params: Promise.resolve({ gameId }) });
       expect(findMany).toHaveBeenCalledExactlyOnceWith({
         where: { gameId: 2 },
-        include: { nso: true, progressTracking: true },
+        select: {
+          nso: { select: { name: true } },
+          tasks: { select: { stepKey: true, status: true } },
+        },
       });
     },
   );
@@ -29,17 +32,15 @@ describe('COC dashboard database loading', () => {
   it('passes every returned NSO and its saved statuses to the dashboard', async () => {
     findMany.mockResolvedValue([
       {
-        id: 'pair-a',
         nso: { name: 'NSO A' },
-        progressTracking: {
-          contactInfo: TaskStatus.COMPLETE,
-          teamSize: TaskStatus.IN_PROGRESS,
-          accreditation: TaskStatus.SUBMITTED,
-          estimatedCosts: TaskStatus.ACTION_REQUIRED,
-          reviewAndCompletion: TaskStatus.NOT_STARTED,
-        },
+        tasks: [
+          { stepKey: 'contactInfo', status: TaskStatus.COMPLETE },
+          { stepKey: 'teamSize', status: TaskStatus.IN_PROGRESS },
+          { stepKey: 'accreditation', status: TaskStatus.SUBMITTED },
+          { stepKey: 'estimatedCosts', status: TaskStatus.ACTION_REQUIRED },
+        ],
       },
-      { id: 'pair-b', nso: { name: 'NSO B' }, progressTracking: null },
+      { nso: { name: 'NSO B' }, tasks: [] },
     ]);
     const page = await DashboardPage({
       params: Promise.resolve({ gameId: 'game_id_1' }),
@@ -56,20 +57,17 @@ describe('COC dashboard database loading', () => {
     findMany
       .mockResolvedValueOnce([
         {
-          id: 'pair-game-1',
           nso: sameNso,
-          progressTracking: {
-            contactInfo: TaskStatus.COMPLETE,
-            teamSize: TaskStatus.COMPLETE,
-            accreditation: TaskStatus.COMPLETE,
-            estimatedCosts: TaskStatus.COMPLETE,
-            reviewAndCompletion: TaskStatus.COMPLETE,
-          },
+          tasks: [
+            { stepKey: 'contactInfo', status: TaskStatus.COMPLETE },
+            { stepKey: 'teamSize', status: TaskStatus.COMPLETE },
+            { stepKey: 'accreditation', status: TaskStatus.COMPLETE },
+            { stepKey: 'estimatedCosts', status: TaskStatus.COMPLETE },
+            { stepKey: 'reviewAndCompletion', status: TaskStatus.COMPLETE },
+          ],
         },
       ])
-      .mockResolvedValueOnce([
-        { id: 'pair-game-3', nso: sameNso, progressTracking: null },
-      ]);
+      .mockResolvedValueOnce([{ nso: sameNso, tasks: [] }]);
     const firstGame = await DashboardPage({
       params: Promise.resolve({ gameId: 'game_id_1' }),
     });
@@ -85,19 +83,13 @@ describe('COC dashboard database loading', () => {
   });
 
   it('reads changed database results when the same game page is loaded again', async () => {
-    const pairing = { id: 'pair-a', nso: { name: 'NSO A' } };
+    const pairing = { nso: { name: 'NSO A' } };
     findMany
-      .mockResolvedValueOnce([{ ...pairing, progressTracking: null }])
+      .mockResolvedValueOnce([{ ...pairing, tasks: [] }])
       .mockResolvedValueOnce([
         {
           ...pairing,
-          progressTracking: {
-            contactInfo: TaskStatus.COMPLETE,
-            teamSize: TaskStatus.NOT_STARTED,
-            accreditation: TaskStatus.NOT_STARTED,
-            estimatedCosts: TaskStatus.NOT_STARTED,
-            reviewAndCompletion: TaskStatus.NOT_STARTED,
-          },
+          tasks: [{ stepKey: 'contactInfo', status: TaskStatus.COMPLETE }],
         },
       ]);
 
@@ -121,7 +113,10 @@ describe('COC dashboard database loading', () => {
       await DashboardPage({ params: Promise.resolve({ gameId }) });
       expect(findMany).toHaveBeenCalledExactlyOnceWith({
         where: { gameId: 2147483647 },
-        include: { nso: true, progressTracking: true },
+        select: {
+          nso: { select: { name: true } },
+          tasks: { select: { stepKey: true, status: true } },
+        },
       });
     },
   );
