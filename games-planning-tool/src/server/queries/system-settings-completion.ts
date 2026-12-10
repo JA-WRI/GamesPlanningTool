@@ -1,7 +1,12 @@
 // 50% or more AI generated code
 import 'server-only';
 import { cache } from 'react';
+import {
+  formatGameDate,
+  validateGameDetails,
+} from '@/features/system-settings/gameDetails';
 import { prisma } from '@/lib/prisma';
+import { getGameById } from './games';
 import type {
   SectionCompletion,
   SettingsSectionRoute,
@@ -58,9 +63,19 @@ async function isExampleSetupComplete(gameId: number): Promise<boolean> {
   return hasRequiredText && hasValidGamesDates && hasValidPlanningPeriod;
 }
 
-// TODO(#117): Game Details
 async function isGameDetailsComplete(gameId: number): Promise<boolean> {
-  return false;
+  const game = await getGameById(String(gameId));
+  if (!game) return false;
+
+  return validateGameDetails({
+    name: game.name,
+    country: game.country,
+    city: game.city,
+    startDate: formatGameDate(game.startDate),
+    endDate: formatGameDate(game.endDate),
+    planningPeriodStart: formatGameDate(game.planningPeriodStart),
+    planningPeriodEnd: formatGameDate(game.planningPeriodEnd),
+  }).ok;
 }
 
 async function isParticipatingNsosComplete(gameId: number): Promise<boolean> {

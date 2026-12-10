@@ -1,11 +1,33 @@
-//No substantial AI generated Code
-import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
+// 50% or more AI generated code
+import { notFound } from 'next/navigation';
+import GameDetailsForm from '@/features/system-settings/components/GameDetailsForm';
+import { formatGameDate } from '@/features/system-settings/gameDetails';
+import { isAdmin } from '@/server/auth/permissions';
+import { getGameById } from '@/server/queries/games';
 
-// TODO(#117): replace the placeholder content with the real section.
-export default function GameDetailsPage() {
+export default async function GameDetailsPage({
+  params,
+}: {
+  params: Promise<{ gameId: string }>;
+}) {
+  if (!(await isAdmin())) notFound();
+  const { gameId } = await params;
+  const game = await getGameById(gameId);
+  if (!game) notFound();
+
   return (
-    <SettingsSectionCard title="Game Details">
-      <p className="text-muted text-sm">This is where the content goes</p>
-    </SettingsSectionCard>
+    <GameDetailsForm
+      key={game.id}
+      gameId={game.id}
+      initialValues={{
+        name: game.name,
+        country: game.country,
+        city: game.city,
+        startDate: formatGameDate(game.startDate),
+        endDate: formatGameDate(game.endDate),
+        planningPeriodStart: formatGameDate(game.planningPeriodStart),
+        planningPeriodEnd: formatGameDate(game.planningPeriodEnd),
+      }}
+    />
   );
 }
