@@ -3,6 +3,8 @@ import { INITIAL_TEAM_SIZE } from '@/features/team-size/lib/constants';
 import type { TeamSize } from '@/features/team-size/lib/teamSizeLogic';
 import type { DisciplineBreakdown } from '@/features/team-size/lib/teamSizeGridLogic';
 import type { TeamJourneyMembers } from '@/server/queries/teamjourneyDb';
+import { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
+import { ColumnDefinition } from '@/components/commons/Grid';
 
 // example Team Size data from the mockup, used by the tests
 export const MOCK_TEAM_SIZE: TeamSize = {
@@ -32,3 +34,43 @@ export const MOCK_MEMBERS:  TeamJourneyMembers = {
   staff: [],
   athletes: [],
 };
+
+export const MOCK_ROWS: TeamJourneyRow[] = [
+  {
+    id: '1',
+    memberType: 'staff' as const,
+    firstName: 'Alex',
+    lastName: 'Martin',
+    gender: 'F',
+    gamesRole: 'Coach',
+    roleDisciplineDetails: 'Head Coach',
+    rank: '1',
+    fundedBy: 'COC',
+    outfittingBag: 'Bag A',
+    gamesArrival: '2026-07-15',
+    gamesDeparture: '2026-07-30',
+    requestRoomNotes: '',
+    clothing: 'Medium',
+  },
+  {
+    id: '2',
+    memberType: 'athlete' as const,
+    firstName: 'Jordan',
+    lastName: 'Smith',
+    gender: 'M',
+    eventsDiscipline: '400m',
+    details: '',
+    medal: 'MP',
+    fundedBy: 'NSO',
+    outfittingBag: '',
+    gamesArrival: '',
+    gamesDeparture: '',
+    requestRoomNotes: '',
+    clothing: '',
+  },
+];
+
+export const MOCK_COLUMNS : ColumnDefinition<TeamJourneyRow>[] = [
+  { field: 'firstName', label: 'First Name' },
+  { field: 'lastName', label: 'Last Name' },
+];
