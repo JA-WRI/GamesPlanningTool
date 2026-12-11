@@ -2,7 +2,7 @@
 import { ColumnDefinition } from '@/components/commons/Grid';
 import { TeamJourneyRow } from './types';
 
-export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
+export const sharedColumns: ColumnDefinition<TeamJourneyRow>[] = [
   { field: 'firstName', label: 'First Name' },
   { field: 'lastName', label: 'Last Name' },
   {
@@ -17,6 +17,24 @@ export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
       { label: 'TBD', value: 'TBD' },
     ],
   },
+  {
+    field: 'fundedBy',
+    label: 'Funded by',
+    type: 'select',
+    options: [
+      { label: 'COC', value: 'COC' },
+      { label: 'NSO', value: 'NSO' },
+    ],
+  },
+  { field: 'outfittingBag', label: 'Outfitting Bag' },
+  { field: 'gamesArrival', label: 'Game Arrival', type: 'date' },
+  { field: 'gamesDeparture', label: 'Game Departure', type: 'date' },
+  { field: 'requestRoomNotes', label: 'Request Room Notes' },
+  { field: 'clothing', label: 'Clothing' },
+];
+
+export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
+  ...sharedColumns.slice(0, 3),
   {
     field: 'gamesRole',
     label: 'Games Role',
@@ -54,37 +72,11 @@ export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
   },
   { field: 'roleDisciplineDetails', label: 'Role/Discipline Details' },
   { field: 'rank', label: 'Rank', type: 'number', min: 1, max: 25, step: 1 },
-  {
-    field: 'fundedBy',
-    label: 'Funded by',
-    type: 'select',
-    options: [
-      { label: 'COC', value: 'COC' },
-      { label: 'NSO', value: 'NSO' },
-    ],
-  },
-  { field: 'outfittingBag', label: 'Outfitting Bag' },
-  { field: 'gamesArrival', label: 'Game Arrival', type: 'date' },
-  { field: 'gamesDeparture', label: 'Game Departure', type: 'date' },
-  { field: 'requestRoomNotes', label: 'Request Room Notes' },
-  { field: 'clothing', label: 'Clothing' },
+  ...sharedColumns.slice(3),
 ];
 
 export const athleteColumns: ColumnDefinition<TeamJourneyRow>[] = [
-  { field: 'firstName', label: 'First Name' },
-  { field: 'lastName', label: 'Last Name' },
-  {
-    field: 'gender',
-    label: 'Gender',
-    type: 'select',
-    options: [
-      { label: 'F', value: 'F' },
-      { label: 'M', value: 'M' },
-      { label: 'X', value: 'X' },
-      { label: 'Prefer not to disclose', value: 'Prefer not to disclose' },
-      { label: 'TBD', value: 'TBD' },
-    ],
-  },
+  ...sharedColumns.slice(0, 3),
   { field: 'eventsDiscipline', label: 'Events/Discipline' },
   { field: 'details', label: 'Details' },
   {
@@ -98,18 +90,5 @@ export const athleteColumns: ColumnDefinition<TeamJourneyRow>[] = [
       { label: 'NONE', value: 'NONE' },
     ],
   },
-  {
-    field: 'fundedBy',
-    label: 'Funded by',
-    type: 'select',
-    options: [
-      { label: 'COC', value: 'COC' },
-      { label: 'NSO', value: 'NSO' },
-    ],
-  },
-  { field: 'outfittingBag', label: 'Outfitting Bag' },
-  { field: 'gamesArrival', label: 'Games Arrival', type: 'date' },
-  { field: 'gamesDeparture', label: 'Games Departure', type: 'date' },
-  { field: 'requestRoomNotes', label: 'Request Room Notes' },
-  { field: 'clothing', label: 'Clothing' },
+  ...sharedColumns.slice(3),
 ];
