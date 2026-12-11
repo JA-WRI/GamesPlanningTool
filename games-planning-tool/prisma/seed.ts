@@ -8,6 +8,7 @@ import {
   MemberType,
   UserStatus,
   TaskStatus,
+  AccreditationStatus,
   Season,
 } from '../src/generated/prisma/enums';
 
@@ -1084,9 +1085,74 @@ async function seedProperties(gameId: number) {
   }
 }
 
+// sample accreditation periods for 3 people of one NSO, inside the Games dates
+async function seedAccreditationPeriods(gameId: number, nsoId: string) {
+  const [people, hotels] = await Promise.all([
+    prisma.gameMember.findMany({
+      where: { gameId, member: { nsoId } },
+      orderBy: { member: { lastName: 'asc' } },
+      take: 3,
+    }),
+    prisma.gameProperty.findMany({
+      where: { gameId },
+      orderBy: { displayOrder: 'asc' },
+      take: 2,
+    }),
+  ]);
+  // needs 3 people and 2 hotels, skip if the seed data changes
+  if (people.length < 3 || hotels.length < 2) {
+    console.warn('Skipping accreditation periods: not enough people or hotels');
+    return;
+  }
+  const [first, second, third] = people;
+  // the hotels as linked to this Game
+  const [hotelA, hotelB] = hotels.map((hotel) => hotel.id);
+
+  await prisma.accreditationPeriod.createMany({
+    data: [
+      // changes hotel halfway, the periods are back to back
+      {
+        gameMemberId: first.id,
+        gamePropertyId: hotelA,
+        startDate: d('2028-07-14'),
+        endDate: d('2028-07-20'),
+      },
+      {
+        gameMemberId: first.id,
+        gamePropertyId: hotelB,
+        startDate: d('2028-07-21'),
+        endDate: d('2028-07-30'),
+        status: AccreditationStatus.TENTATIVE,
+      },
+      // stays the whole Games in one hotel
+      {
+        gameMemberId: second.id,
+        gamePropertyId: hotelA,
+        startDate: d('2028-07-14'),
+        endDate: d('2028-07-30'),
+      },
+      // two periods with a gap, days in between are not accredited
+      {
+        gameMemberId: third.id,
+        gamePropertyId: hotelB,
+        startDate: d('2028-07-16'),
+        endDate: d('2028-07-22'),
+        status: AccreditationStatus.DEVIATION,
+      },
+      {
+        gameMemberId: third.id,
+        gamePropertyId: hotelA,
+        startDate: d('2028-07-26'),
+        endDate: d('2028-07-30'),
+      },
+    ],
+  });
+}
+
 // Exceeds 50 lines: seeds every record type in dependency order.
 async function main() {
   // Wipe in dependency order (children first)
+  await prisma.accreditationPeriod.deleteMany();
   await prisma.progressTracking.deleteMany();
   await prisma.resource.deleteMany();
   // Calculator data
@@ -1112,6 +1178,8 @@ async function main() {
   await prisma.member.deleteMany();
   await prisma.user.deleteMany();
   await prisma.nso.deleteMany();
+  await prisma.gameAccreditationType.deleteMany();
+  await prisma.accreditationType.deleteMany();
   await prisma.game.deleteMany();
 
   // Games
@@ -1297,6 +1365,12 @@ async function main() {
   // Properties (hotels + prices) linked to the game
   await seedProperties(game.id);
 
+  // Accreditation periods (needs the roster and the hotels above)
+  await seedAccreditationPeriods(game.id, nsos.athletics.id);
+
+  // Accreditation types enabled for the game
+  await seedAccreditationTypes(game.id);
+
   // Resources (helper function)
   await seedResources();
 
@@ -1334,6 +1408,41 @@ async function main() {
   });
 
   console.log('Seed complete.');
+}
+
+//creating accreditation types and allowing a few of them
+async function seedAccreditationTypes(gameId: number) {
+  const accreditationTypes = [
+    'Ao',
+    'Aa',
+    'FIS',
+    'VGP',
+    'FIS/VGP',
+    'NON-ACR',
+    'COC MT',
+    'NOC-G',
+  ];
+
+  const enabledTypes = ['Ao', 'Aa', 'FIS', 'VGP', 'FIS/VGP', 'COC MT', 'NOC-G'];
+
+  await prisma.accreditationType.createMany({
+    data: accreditationTypes.map((name) => ({ name })),
+    skipDuplicates: true,
+  });
+
+  const types = await prisma.accreditationType.findMany({
+    where: {
+      name: { in: enabledTypes },
+    },
+  });
+
+  await prisma.gameAccreditationType.createMany({
+    data: types.map((type) => ({
+      gameId,
+      accreditationTypeId: type.id,
+    })),
+    skipDuplicates: true,
+  });
 }
 
 main()

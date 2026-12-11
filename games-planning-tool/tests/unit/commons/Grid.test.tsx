@@ -217,4 +217,59 @@ describe('Grid Component', () => {
     // 4 * 5 = 20
     expect(screen.getByText('20')).toBeInTheDocument();
   });
+
+  it('applies the specified fixed height to every row and its cells', () => {
+    const multipleRows = [
+      ...rows,
+      { id: '2', name: 'Orange', quantity: 3, price: 2.0 },
+    ];
+
+    const { container } = render(
+      <Grid
+        columns={columns}
+        rows={multipleRows}
+        isEditing={false}
+        onRowsChange={mockOnRowsChange}
+        rowHeight={60}
+      />,
+    );
+
+    const tableRows = container.querySelectorAll('tbody tr');
+
+    expect(tableRows).toHaveLength(2);
+
+    tableRows.forEach((row) => {
+      expect(row).toHaveStyle({ height: '60px' });
+
+      row.querySelectorAll('td').forEach((cell) => {
+        expect(cell).toHaveStyle({
+          height: '60px',
+          maxHeight: '60px',
+          overflow: 'hidden',
+        });
+      });
+    });
+  });
+
+  it('renders custom content passed through its slots', () => {
+    render(
+      <Grid
+        columns={columns}
+        rows={rows}
+        isEditing={false}
+        onRowsChange={mockOnRowsChange}
+        toolbarActions={<button>Custom Action</button>}
+        timelineHeader={<span>Timeline</span>}
+        renderRowTimeline={(row) => <span>{`Timeline for ${row.name}`}</span>}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Custom Action' }),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Timeline')).toBeInTheDocument();
+
+    expect(screen.getByText('Timeline for Apple')).toBeInTheDocument();
+  });
 });

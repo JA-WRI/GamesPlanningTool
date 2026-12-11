@@ -1,5 +1,7 @@
 // AI contribution: Above 50% Al-generated
-// This file contains AI generated code used to define the table body of the grid template from MUI Library, and to support column types, formulas, header, subtexts, and a delete confirmation popup
+// This file contains AI generated code used to define the table body of the grid template from MUI Library,
+// and to support column types, formulas, header, subtexts, and a delete confirmation popup.
+// This file has 500+ lines and the Grid function has 50+ lines (which is above the limit of good coding practices).
 'use client';
 
 import { useState } from 'react';
@@ -24,8 +26,10 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import PlusIcon from '@mui/icons-material/Add';
 import GridTextBox from '@/components/commons/GridTextBox';
 import { useGridValidation } from '@/hooks/useGridValidation';
+import type { ReactNode } from 'react';
 
-export type ColumnType = 'text' | 'email' | 'tel' | 'number' | 'select';
+export type ColumnType =
+  'text' | 'email' | 'tel' | 'number' | 'select' | 'date';
 export type CalculationOperator = '+' | '-' | '*';
 
 export interface SelectOption {
@@ -79,8 +83,13 @@ interface GridProps<T extends Record<string, unknown>> {
   onValidationChange?: (hasError: boolean) => void;
   allowDelete?: boolean;
   allowAddRow?: boolean;
-  minWidth?: number | string; // customizavle minWidth
+  minWidth?: number | string; // customizable minWidth
   fitWidth?: boolean; // option to fit table width
+  // For extension points for accreditation timeline -- Optional
+  timelineHeader?: ReactNode;
+  renderRowTimeline?: (row: T) => ReactNode;
+  toolbarActions?: ReactNode;
+  rowHeight?: number;
 }
 
 export default function Grid<T extends Record<string, unknown>>({
@@ -96,6 +105,10 @@ export default function Grid<T extends Record<string, unknown>>({
   allowAddRow = true,
   minWidth = 1000,
   fitWidth = false,
+  timelineHeader,
+  renderRowTimeline,
+  toolbarActions,
+  rowHeight,
 }: GridProps<T>) {
   const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(
     null,
@@ -150,8 +163,16 @@ export default function Grid<T extends Record<string, unknown>>({
   // editing vs preview
   const showInputs = isEditing && !isPreview;
 
+  const hasTimelineColumn =
+    timelineHeader !== undefined || renderRowTimeline !== undefined;
+
   return (
     <div className="w-full space-y-4">
+      {toolbarActions && (
+        <div className="flex items-center justify-end gap-2">
+          {toolbarActions}
+        </div>
+      )}
       <TableContainer
         component={Paper}
         elevation={0}
@@ -193,6 +214,18 @@ export default function Grid<T extends Record<string, unknown>>({
                   </div>
                 </TableCell>
               ))}
+              {hasTimelineColumn && (
+                <TableCell
+                  sx={{
+                    borderBottom: '1px solid #E5E7EB',
+                    py: 1.5,
+                    px: 1.5,
+                    minWidth: 300,
+                  }}
+                >
+                  {timelineHeader}
+                </TableCell>
+              )}
               {showInputs && allowDelete && (
                 <TableCell
                   align="center"
@@ -215,6 +248,13 @@ export default function Grid<T extends Record<string, unknown>>({
               <TableRow
                 key={(row as { id?: string }).id || rowIndex}
                 sx={{
+                  height: rowHeight,
+                  '& > td': {
+                    height: rowHeight,
+                    maxHeight: rowHeight,
+                    boxSizing: 'border-box',
+                    overflow: 'hidden',
+                  },
                   '&:last-child td, &:last-child th': { border: 0 },
                   '&:hover': {
                     backgroundColor: isEditing
@@ -375,6 +415,20 @@ export default function Grid<T extends Record<string, unknown>>({
                     </TableCell>
                   );
                 })}
+                {hasTimelineColumn && (
+                  <TableCell
+                    sx={{
+                      height: rowHeight,
+                      maxHeight: rowHeight,
+                      py: 0,
+                      px: 1.5,
+                      overflow: 'hidden',
+                      minWidth: 300,
+                    }}
+                  >
+                    {renderRowTimeline?.(row)}
+                  </TableCell>
+                )}
                 {showInputs && allowDelete && (
                   <TableCell align="center" sx={{ py: 1.5 }}>
                     {!isPreview ? (

@@ -1,0 +1,92 @@
+// AI contribution: less than 50% AI-generated
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import TeamJourneySection from '@/features/team-journey/components/TeamJourneyTable/TeamJourneySection';
+import TeamJourneySections from '@/features/team-journey/components/TeamJourneyTable/TeamJourneySections';
+import {
+  staffColumns,
+  athleteColumns,
+} from '@/features/team-journey/components/TeamJourneyTable/teamJourneyColumns';
+import { MOCK_ROWS } from './fixtures';
+
+vi.mock(
+  '@/features/team-journey/components/TeamJourneyTable/TeamJourneySection',
+  () => ({
+    default: vi.fn(({ title, rows, isEditing }) => (
+      <div data-testid={`section-${title.toLowerCase()}`}>
+        <span>{title}</span>
+        <span>{rows.length} members</span>
+        <span>{String(isEditing)}</span>
+      </div>
+    )),
+  }),
+);
+
+describe('TeamJourneySections', () => {
+  const staffRows = [MOCK_ROWS[0]];
+  const athleteRows = [MOCK_ROWS[1]];
+
+  const onStaffRowsChange = vi.fn();
+  const onAthleteRowsChange = vi.fn();
+
+  it('renders the Staff and Athletes sections', () => {
+    render(
+      <TeamJourneySections
+        staffRows={staffRows}
+        athleteRows={athleteRows}
+        isEditing={false}
+        onStaffRowsChange={onStaffRowsChange}
+        onAthleteRowsChange={onAthleteRowsChange}
+      />,
+    );
+
+    expect(screen.getByTestId('section-staff')).toBeInTheDocument();
+    expect(screen.getByTestId('section-athletes')).toBeInTheDocument();
+  });
+
+  it('passes the correct rows and columns to each section', () => {
+    render(
+      <TeamJourneySections
+        staffRows={staffRows}
+        athleteRows={athleteRows}
+        isEditing={true}
+        onStaffRowsChange={onStaffRowsChange}
+        onAthleteRowsChange={onAthleteRowsChange}
+      />,
+    );
+
+    const calls = vi.mocked(TeamJourneySection).mock.calls;
+
+    expect(calls).toHaveLength(2);
+
+    expect(calls[0][0]).toMatchObject({
+      title: 'Staff',
+      rows: staffRows,
+      columns: staffColumns,
+      isEditing: true,
+      onRowsChange: onStaffRowsChange,
+    });
+
+    expect(calls[1][0]).toMatchObject({
+      title: 'Athletes',
+      rows: athleteRows,
+      columns: athleteColumns,
+      isEditing: true,
+      onRowsChange: onAthleteRowsChange,
+    });
+  });
+
+  it('passes the editing state to both sections', () => {
+    render(
+      <TeamJourneySections
+        staffRows={staffRows}
+        athleteRows={athleteRows}
+        isEditing={false}
+        onStaffRowsChange={onStaffRowsChange}
+        onAthleteRowsChange={onAthleteRowsChange}
+      />,
+    );
+
+    expect(screen.getAllByText('false')).toHaveLength(2);
+  });
+});
