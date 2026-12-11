@@ -116,8 +116,6 @@ describe('mapTeamJourneyMembers', () => {
   });
 
   it('returns an empty array when there are no members', () => {
-    expect(
-      mapTeamJourneyMembers({ staff: [], athletes: [] }),
-    ).toEqual([]);
+    expect(mapTeamJourneyMembers({ staff: [], athletes: [] })).toEqual([]);
   });
 });

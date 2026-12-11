@@ -93,9 +93,9 @@ describe('getTeamJourneyMembers', () => {
   });
 
   it('rejects an invalid Game ID', async () => {
-    await expect(
-      getTeamJourneyMembers('invalid', 'nso-1'),
-    ).rejects.toThrow('Invalid game ID.');
+    await expect(getTeamJourneyMembers('invalid', 'nso-1')).rejects.toThrow(
+      'Invalid game ID.',
+    );
 
     expect(mocks.findMany).not.toHaveBeenCalled();
   });

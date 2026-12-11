@@ -11,10 +11,15 @@ export function useTeamJourneyGrid(
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const updateSection = (updated: TeamJourneyRow[], type: TeamJourneyRow['memberType']) => {
+  const updateSection = (
+    updated: TeamJourneyRow[],
+    type: TeamJourneyRow['memberType'],
+  ) => {
     const updatedById = new Map(updated.map((row) => [row.id, row]));
     grid.setRows((current) =>
-      current.map((row) => row.memberType === type ? updatedById.get(row.id) ?? row : row),
+      current.map((row) =>
+        row.memberType === type ? (updatedById.get(row.id) ?? row) : row,
+      ),
     );
   };
 
@@ -36,7 +41,8 @@ export function useTeamJourneyGrid(
     saveError,
     handleSave,
     updateStaffRows: (rows: TeamJourneyRow[]) => updateSection(rows, 'staff'),
-    updateAthleteRows: (rows: TeamJourneyRow[]) => updateSection(rows, 'athlete'),
+    updateAthleteRows: (rows: TeamJourneyRow[]) =>
+      updateSection(rows, 'athlete'),
   };
 }
 

@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGrid } from '@/hooks/useGrid';
 import { useTeamJourneyGrid } from '@/features/team-journey/components/TeamJourneyTable/useTeamJourneyGrid';
-import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types'
+import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
 
 vi.mock('@/hooks/useGrid', () => ({
   useGrid: vi.fn(),
@@ -91,9 +91,7 @@ describe('useTeamJourneyGrid', () => {
       result.current.updateStaffRows([updatedStaff]);
     });
 
-    expect(mockGrid.setRows).toHaveBeenCalledWith(
-      expect.any(Function),
-    );
+    expect(mockGrid.setRows).toHaveBeenCalledWith(expect.any(Function));
 
     const updateRows = mockGrid.setRows.mock.calls[0][0] as (
       rows: TeamJourneyRow[],

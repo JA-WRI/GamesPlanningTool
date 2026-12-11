@@ -2,10 +2,7 @@
 import 'server-only';
 import { prisma } from '@/lib/prisma';
 
-export async function getTeamJourneyMembers(
-  gameId: string,
-  nsoId: string,
-) {
+export async function getTeamJourneyMembers(gameId: string, nsoId: string) {
   const parsedGameId = Number(gameId);
 
   if (!Number.isInteger(parsedGameId)) {
@@ -30,12 +27,8 @@ export async function getTeamJourneyMembers(
   });
 
   return {
-    staff: members.filter(
-      (row) => row.member.type === 'Staff',
-    ),
-    athletes: members.filter(
-      (row) => row.member.type === 'Athlete',
-    ),
+    staff: members.filter((row) => row.member.type === 'Staff'),
+    athletes: members.filter((row) => row.member.type === 'Athlete'),
   };
 }
 

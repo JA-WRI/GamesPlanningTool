@@ -30,7 +30,7 @@ export const MOCK_DISCIPLINES: DisciplineBreakdown = {
     'Likely to qualify a Mixed Aerial Team, bringing the total team to 32 (with SX).',
 };
 
-export const MOCK_MEMBERS:  TeamJourneyMembers = {
+export const MOCK_MEMBERS: TeamJourneyMembers = {
   staff: [],
   athletes: [],
 };
@@ -70,7 +70,7 @@ export const MOCK_ROWS: TeamJourneyRow[] = [
   },
 ];
 
-export const MOCK_COLUMNS : ColumnDefinition<TeamJourneyRow>[] = [
+export const MOCK_COLUMNS: ColumnDefinition<TeamJourneyRow>[] = [
   { field: 'firstName', label: 'First Name' },
   { field: 'lastName', label: 'Last Name' },
 ];

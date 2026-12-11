@@ -20,9 +20,7 @@ function toDate(value: string): Date | null {
   return date;
 }
 
-function toNullableString(
-  value: string | number | undefined,
-): string | null {
+function toNullableString(value: string | number | undefined): string | null {
   if (value == null || value === '') return null;
 
   return String(value).trim() || null;
