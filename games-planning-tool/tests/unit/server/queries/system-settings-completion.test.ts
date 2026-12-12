@@ -188,10 +188,10 @@ describe('accreditation types completion check', () => {
     expect(result['accreditation-types']).toBe(true);
     expect(count).toHaveBeenCalledWith({
       where: { gameId: 22 },
-   });
+    });
   });
 });
-   
+
 describe('Game Details completion check', () => {
   it.each([
     ['complete', {}, true],
