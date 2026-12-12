@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { GameSummary } from '@/lib/types';
-
+vi.mock('server-only', () => ({}));
 vi.mock('@/features/system-settings/components/GameCard', () => ({
   default: ({
     game,
@@ -18,7 +18,7 @@ vi.mock('@/features/system-settings/components/GameCard', () => ({
   ),
 }));
 
-vi.mock('@/features/system-settings/components/NewGameModal', () => ({
+vi.mock('@/features/system-settings/components/AddNewGamePopup', () => ({
   default: ({ open, onClose }: { open: boolean; onClose: () => void }) =>
     open ? (
       <div data-testid="new-game-popup">
