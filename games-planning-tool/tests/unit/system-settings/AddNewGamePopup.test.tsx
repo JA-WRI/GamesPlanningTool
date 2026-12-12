@@ -8,7 +8,7 @@ vi.mock('@/features/system-settings/actions/createGame', () => ({
 }));
 
 import { createGame } from '@/features/system-settings/actions/createGame';
-import NewGameModal from '@/features/system-settings/components/NewGameModal';
+import NewGameModal from '@/features/system-settings/components/AddNewGamePopup';
 
 const createGameMock = vi.mocked(createGame);
 
