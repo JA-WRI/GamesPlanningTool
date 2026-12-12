@@ -1,5 +1,5 @@
 // @vitest-environment node
-//More than 50% AI generated: Test cases were made with AI to test the games query mapping and Prisma arguments
+// 50% or more AI generated code
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 // The real package throws outside Next's server environment.
@@ -10,11 +10,16 @@ vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }));
 
 // No database connection in unit tests.
 vi.mock('@/lib/prisma', () => ({
-  prisma: { game: { findMany: vi.fn(), findUnique: vi.fn() } },
+  prisma: { game: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() } },
 }));
 
 import { prisma } from '@/lib/prisma';
-import { getGameById, getGamesWithNsos } from '@/server/queries/games';
+import {
+  getGameById,
+  getGamesWithNsos,
+  updateGame,
+  updateGameActive,
+} from '@/server/queries/games';
 
 const findMany = vi.mocked(prisma.game.findMany);
 
@@ -121,13 +126,24 @@ describe('getGameById', () => {
   });
 
   it('looks the Game up by its numeric id, without filtering out archived Games', async () => {
-    const game = { id: 8, name: 'Paris 2024' };
+    const game = {
+      id: 8,
+      name: 'Paris 2024',
+      country: 'France',
+      city: 'Paris',
+      startDate: new Date('2024-07-26'),
+      endDate: new Date('2024-08-11'),
+      planningPeriodStart: null,
+      planningPeriodEnd: null,
+      isActive: false,
+    };
     findUnique.mockResolvedValue(game as never);
 
     expect(await getGameById('8')).toEqual(game);
-    expect(findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 8 } }),
-    );
+    expect(findUnique).toHaveBeenCalledWith({
+      where: { id: 8 },
+      select: Object.fromEntries(Object.keys(game).map((key) => [key, true])),
+    });
   });
 
   it('returns null when no Game has the id', async () => {
@@ -135,3 +151,27 @@ describe('getGameById', () => {
     expect(await getGameById('99999')).toBeNull();
   });
 });
+
+it('updates Game Details without sending an active status to Prisma', async () => {
+  const data = { name: 'Paris 2024', startDate: new Date('2024-07-26') };
+  await updateGame(8, data);
+
+  expect(prisma.game.update).toHaveBeenLastCalledWith({
+    where: { id: 8 },
+    data,
+    select: { id: true },
+  });
+});
+
+it.each([false, true])(
+  'writes only isActive for a status change to %s',
+  async (isActive) => {
+    await updateGameActive(8, isActive);
+
+    expect(prisma.game.update).toHaveBeenLastCalledWith({
+      where: { id: 8 },
+      data: { isActive },
+      select: { id: true },
+    });
+  },
+);

@@ -1,0 +1,165 @@
+// 50% or more AI generated code
+import { beforeEach, expect, it, vi } from 'vitest';
+
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/server/queries/games', () => ({ updateGame: vi.fn() }));
+vi.mock('@/server/auth/session', () => ({ getSession: vi.fn() }));
+
+import { revalidatePath } from 'next/cache';
+import { GAME_DATE_RANGE_ERROR } from '@/features/system-settings/gameDetails';
+import { updateGameDetails } from '@/features/system-settings/actions/updateGameDetails';
+import { getSession } from '@/server/auth/session';
+import { updateGame } from '@/server/queries/games';
+import type { Role } from '@/lib/types';
+
+const input = {
+  name: '  LA 2028  ',
+  country: 'United States',
+  city: 'Los Angeles',
+  startDate: '2028-07-14',
+  endDate: '2028-07-30',
+  planningPeriodStart: '2027-01-11',
+  planningPeriodEnd: '2028-06-16',
+};
+
+function sessionAs(role: Role) {
+  vi.mocked(getSession).mockResolvedValue({
+    user: { id: '1', name: 'Test User', role },
+  });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  sessionAs('admin');
+  vi.mocked(updateGame).mockResolvedValue({ id: 7 });
+});
+
+it.each([true, false])(
+  'ignores legacy active status %s while saving validated details',
+  async (isActive) => {
+    const result = await updateGameDetails(7, { ...input, isActive });
+
+    expect(result).toEqual({
+      ok: true,
+      values: { ...input, name: 'LA 2028' },
+    });
+    expect(updateGame).toHaveBeenCalledExactlyOnceWith(7, {
+      name: 'LA 2028',
+      country: 'United States',
+      city: 'Los Angeles',
+      startDate: new Date('2028-07-14'),
+      endDate: new Date('2028-07-30'),
+      planningPeriodStart: new Date('2027-01-11'),
+      planningPeriodEnd: new Date('2028-06-16'),
+    });
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/', 'layout');
+  },
+);
+
+it('accepts same-day date ranges', async () => {
+  const result = await updateGameDetails(7, {
+    ...input,
+    endDate: input.startDate,
+    planningPeriodEnd: input.planningPeriodStart,
+  });
+
+  expect(result.ok).toBe(true);
+});
+
+it.each([
+  ['name', '   ', 'Game Name is required.'],
+  ['country', undefined, 'Country is required.'],
+  ['city', '', 'City is required.'],
+  ['startDate', '', 'Games Start Date is required.'],
+  ['startDate', 'invalid', 'Enter a valid date in YYYY-MM-DD format.'],
+  ['startDate', '2028-02-30', 'Enter a valid date in YYYY-MM-DD format.'],
+  [
+    'endDate',
+    '2028-07-13',
+    'Games End Date must be on or after Games Start Date.',
+  ],
+  [
+    'planningPeriodEnd',
+    '2027-01-10',
+    'Planning Period End Date must be on or after Planning Period Start Date.',
+  ],
+  ['name', 123, 'Game Name is required.'],
+  ['country', ['Canada'], 'Country is required.'],
+  ['city', true, 'City is required.'],
+  ['startDate', new Date('2028-07-14'), 'Games Start Date is required.'],
+  ['startDate', '2028-7-14', 'Enter a valid date in YYYY-MM-DD format.'],
+  ['startDate', '0028-07-14', GAME_DATE_RANGE_ERROR],
+  ['startDate', '2026-02-31', 'Enter a valid date in YYYY-MM-DD format.'],
+  [
+    'planningPeriodStart',
+    '2026-02-29',
+    'Enter a valid date in YYYY-MM-DD format.',
+  ],
+  ['planningPeriodStart', '1999-12-31', GAME_DATE_RANGE_ERROR],
+  ['planningPeriodEnd', '2101-01-01', GAME_DATE_RANGE_ERROR],
+  ['endDate', '2101-01-01', GAME_DATE_RANGE_ERROR],
+])('rejects invalid %s with a field error', async (field, value, message) => {
+  const result = await updateGameDetails(7, { ...input, [field]: value });
+
+  expect(result).toMatchObject({ ok: false, errors: { [field]: message } });
+  expect(updateGame).not.toHaveBeenCalled();
+  expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+it.each([null, undefined, 'LA 2028', 42, false, Object.assign([], input), {}])(
+  'rejects malformed payload %# before writing',
+  async (payload) => {
+    const result = await updateGameDetails(7, payload);
+
+    expect(result).toMatchObject({
+      ok: false,
+      errors: { name: 'Game Name is required.' },
+    });
+    expect(updateGame).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  },
+);
+
+it.each(['2000-01-01', '2028-02-29', '2100-12-31'])(
+  'persists supported date %s in both ranges',
+  async (date) => {
+    const result = await updateGameDetails(7, {
+      ...input,
+      startDate: date,
+      endDate: date,
+      planningPeriodStart: date,
+      planningPeriodEnd: date,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(updateGame).toHaveBeenCalledExactlyOnceWith(
+      7,
+      expect.objectContaining({
+        startDate: new Date(date),
+        endDate: new Date(date),
+        planningPeriodStart: new Date(date),
+        planningPeriodEnd: new Date(date),
+      }),
+    );
+  },
+);
+
+it.each(['coc', 'nso'] as const)(
+  'rejects %s sessions before writing',
+  async (role) => {
+    sessionAs(role);
+    await expect(updateGameDetails(7, input)).rejects.toThrow(
+      'Only admins can manage games.',
+    );
+    expect(updateGame).not.toHaveBeenCalled();
+  },
+);
+
+it('handles a game that was deleted before saving', async () => {
+  vi.mocked(updateGame).mockRejectedValue({ code: 'P2025' });
+  await expect(updateGameDetails(7, input)).resolves.toEqual({
+    ok: false,
+    error: 'This game no longer exists.',
+  });
+  expect(revalidatePath).not.toHaveBeenCalled();
+});
