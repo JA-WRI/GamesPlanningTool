@@ -5,6 +5,11 @@ import { useState } from 'react';
 import { createGame } from '@/features/system-settings/actions/createGame';
 import FormModal, { inputClass } from '@/components/commons/PopForm';
 
+// Focuses an input when it appears after a user action.
+const focusOnMount = (el: HTMLInputElement | null) => {
+  el?.focus();
+};
+
 export default function NewGameModal({
   open,
   onClose,
@@ -39,7 +44,7 @@ export default function NewGameModal({
             <input
               id="game-name"
               required
-              autoFocus
+              ref={focusOnMount}
               className={inputClass}
               placeholder="Enter Game Name"
               value={name}

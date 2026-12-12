@@ -89,7 +89,7 @@ describe('FormModal', () => {
       await user.click(screen.getByRole('dialog'));
       expect(props.onClose).not.toHaveBeenCalled();
 
-      await user.click(screen.getByRole('dialog').parentElement!);
+      await user.click(screen.getByRole('button', { name: 'Close dialog' }));
       expect(props.onClose).toHaveBeenCalledTimes(1);
     });
   });

@@ -10,6 +10,11 @@ import {
 } from '@/features/admin-properties-pricing/actions/createOccupancyType';
 import { updateOccupancyType } from '@/features/admin-properties-pricing/actions/updateOccupancyType';
 
+// Focuses an input when it appears after a user action.
+const focusOnMount = (el: HTMLInputElement | null) => {
+  el?.focus();
+};
+
 export default function NewClusterModal({
   open,
   onClose,
@@ -90,7 +95,7 @@ export default function NewClusterModal({
   const onAddKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (!isAdding) handleAdd();
+      if (!isAdding) void handleAdd();
     }
   };
 
@@ -129,7 +134,7 @@ export default function NewClusterModal({
   const onEditKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (!isRenaming) saveEdit();
+      if (!isRenaming) void saveEdit();
     } else if (e.key === 'Escape') {
       e.stopPropagation();
       setEditingId(null);
@@ -155,7 +160,7 @@ export default function NewClusterModal({
             <input
               id="cluster-name"
               required
-              autoFocus
+              ref={focusOnMount}
               className={inputClass}
               placeholder="Cluster Name"
               value={name}
@@ -172,7 +177,7 @@ export default function NewClusterModal({
                   return (
                     <span key={t.id} className="flex items-center gap-1">
                       <input
-                        autoFocus
+                        ref={focusOnMount}
                         aria-label="Occupancy type name"
                         className={`${inputClass} !w-32 !py-1.5`}
                         value={editLabel}
@@ -246,7 +251,7 @@ export default function NewClusterModal({
             {showAdd && (
               <div className="mt-3 flex items-center gap-2">
                 <input
-                  autoFocus
+                  ref={focusOnMount}
                   aria-label="Occupancy type name"
                   className={inputClass}
                   placeholder="Name (e.g. Quintuple)"

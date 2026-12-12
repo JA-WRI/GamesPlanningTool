@@ -31,6 +31,7 @@ const countryInput = () => screen.getByPlaceholderText('Country');
 const cityInput = () => screen.getByPlaceholderText('City');
 const createButton = () => screen.getByRole('button', { name: /^create$/i });
 const cancelButton = () => screen.getByRole('button', { name: /cancel/i });
+const backdrop = () => screen.getByRole('button', { name: 'Close dialog' });
 
 async function fillForm(
   user: ReturnType<typeof userEvent.setup>,
@@ -104,7 +105,7 @@ describe('NewGameModal', () => {
     it('closes when the backdrop is clicked', async () => {
       const { user, onClose } = setup();
 
-      await user.click(screen.getByRole('dialog').parentElement!);
+      await user.click(backdrop());
 
       expect(onClose).toHaveBeenCalledTimes(1);
     });
@@ -253,7 +254,7 @@ describe('NewGameModal', () => {
       await screen.findByRole('button', { name: /creating/i });
 
       await user.keyboard('{Escape}');
-      await user.click(screen.getByRole('dialog').parentElement!);
+      await user.click(backdrop());
       expect(onClose).not.toHaveBeenCalled();
 
       pending.resolve({ ok: true });
