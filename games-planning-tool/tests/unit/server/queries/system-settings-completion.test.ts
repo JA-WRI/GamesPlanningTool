@@ -161,6 +161,9 @@ describe('accreditation types completion check', () => {
     expect(count).toHaveBeenCalledWith({
       where: { gameId: 22 },
     });
+  });
+});
+
 describe('Game Details completion check', () => {
   it.each([
     ['complete', {}, true],
