@@ -69,6 +69,7 @@ describe('UnsavedChangesGuard', () => {
     const navigate = vi.fn((event: React.MouseEvent) => event.preventDefault());
     render(
       <UnsavedChangesGuard>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- plain link used to simulate navigation in unit tests */}
         <a href="/admin/system-settings/8/properties" onClick={navigate}>
           Properties
         </a>

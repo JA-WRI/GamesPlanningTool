@@ -2,8 +2,10 @@
 import '@testing-library/jest-dom/vitest';
 import {
   cleanup,
+  act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
@@ -14,6 +16,7 @@ import {
   saveParticipatingNsos,
 } from '@/features/system-settings/actions/participatingNsos';
 import ParticipatingNsos from '@/features/system-settings/components/participating-nsos/ParticipatingNsos';
+import { useParticipatingNsos } from '@/features/system-settings/components/participating-nsos/useParticipatingNsos';
 import UnsavedChangesGuard from '@/components/system-settings/UnsavedChangesGuard';
 import DraftNavigationGuard from '@/components/commons/DraftNavigationGuard';
 import { deleteDraftDocument, saveDraftDocument } from '@/lib/draft-actions';
@@ -70,6 +73,161 @@ afterEach(() => {
 });
 
 describe('Participating NSOs', () => {
+  it('avoids duplicate additions and keeps a restored blocked row if it was already re-added', async () => {
+    let finishSave!: (
+      result: Awaited<ReturnType<typeof saveParticipatingNsos>>,
+    ) => void;
+    vi.mocked(saveParticipatingNsos).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishSave = resolve;
+      }),
+    );
+    const { result } = renderHook(() =>
+      useParticipatingNsos({
+        gameId: 8,
+        initialNsos: nsos,
+        initialAvailableNsos: available,
+        initialDraft: null,
+        draftKey: 'admin:participating-nsos:8',
+      }),
+    );
+    act(() => result.current.addNso(nsos[0]));
+    expect(result.current.draftRows).toHaveLength(2);
+    await act(async () => {
+      await result.current.removeNso(nsos[0]);
+    });
+    act(() => result.current.addNso(available[1]));
+    let saving!: Promise<void>;
+    await act(async () => {
+      saving = result.current.save();
+      await waitFor(() => expect(saveParticipatingNsos).toHaveBeenCalled());
+    });
+    act(() => result.current.addNso(nsos[0]));
+    await act(async () => {
+      finishSave({
+        ok: false,
+        error: 'Planning data exists.',
+        code: 'removal_blocked',
+        blockedNsoId: nsos[0].id,
+        conflict: undefined,
+      });
+      await saving;
+    });
+    expect(
+      result.current.draftRows.filter((row) => row.id === nsos[0].id),
+    ).toHaveLength(1);
+    expect(result.current.draftRows).toContainEqual(available[1]);
+    expect(result.current.blockedNso).toEqual(nsos[0]);
+  });
+
+  it('removes a newly added draft participant without checking persisted planning data', async () => {
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(screen.getByRole('button', { name: /Curling Canada/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Curling Canada' }),
+    );
+    expect(screen.queryByText('Curling Canada')).not.toBeInTheDocument();
+    expect(checkNsoRemoval).not.toHaveBeenCalled();
+  });
+
+  it('validates new NSO identities and resets the creation form when going back', async () => {
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create new NSO' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'NSO name' }), {
+      target: { value: '  ' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
+      target: { value: 'Skiing' },
+    });
+    fireEvent.submit(document.querySelector('#create-nso-form')!);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter an NSO name and sport.',
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'NSO name' }), {
+      target: { value: '  alpine CANADA ' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
+      target: { value: ' alpine skiing ' },
+    });
+    fireEvent.submit(document.querySelector('#create-nso-form')!);
+    expect(screen.getByRole('alert')).toHaveTextContent('already exists');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create new NSO' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('shows an edit-mode empty table with its actions column', () => {
+    renderNsos([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(
+      screen.getByText('No NSOs participate in this Game yet.').closest('td'),
+    ).toHaveAttribute('colspan', '4');
+  });
+
+  it('keeps the participant when the removal check fails or rejects', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(checkNsoRemoval)
+      .mockResolvedValueOnce({
+        ok: false,
+        error: 'Membership missing.',
+        code: 'not_found',
+      })
+      .mockRejectedValueOnce(new Error('network error'));
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Alpine Canada' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Membership missing.',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove Alpine Canada' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not check whether this NSO can be removed.',
+    );
+    expect(screen.getByText('Alpine Canada')).toBeInTheDocument();
+  });
+
+  it('retains the saved result and warns when draft cleanup fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(deleteDraftDocument).mockRejectedValueOnce(
+      new Error('cleanup failed'),
+    );
+    vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
+      ok: true,
+      nsos: [{ ...nsos[0], isActive: false }, nsos[1]],
+      available,
+    });
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /Change status of Alpine Canada/ }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Changes were saved, but the draft could not be removed.',
+    );
+    expect(
+      within(screen.getByText('Alpine Canada').closest('tr')!).getByText(
+        'Inactive',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it.each(['malformed', 'unsupported'] as const)(
     'preserves a %s draft until explicitly discarded',
     async (issue) => {

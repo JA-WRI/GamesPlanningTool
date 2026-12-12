@@ -44,6 +44,7 @@ import {
   saveParticipatingNsos,
 } from '@/features/system-settings/actions/participatingNsos';
 import { Prisma } from '@/generated/prisma/client';
+import { saveNsoMemberships } from '@/server/queries/participating-nsos';
 
 const oldId = '11111111-1111-4111-8111-111111111111';
 const newId = '22222222-2222-4222-8222-222222222222';
@@ -79,6 +80,34 @@ beforeEach(() => {
 
 describe('participating NSO actions', () => {
   describe('authorization and request validation', () => {
+    it('rejects malformed or oversized new NSO and status lists', async () => {
+      const base = { originalIds: [oldId], existingIds: [oldId], newNsos: [] };
+      for (const changes of [
+        {
+          ...base,
+          newNsos: Array.from({ length: 1001 }, () => ({
+            name: 'X',
+            sport: 'Y',
+          })),
+        },
+        { ...base, newNsos: [{ name: 'X', sport: 3 }] },
+        {
+          ...base,
+          statusChanges: Array.from({ length: 1001 }, () => ({
+            id: oldId,
+            previousIsActive: true,
+            isActive: false,
+          })),
+        },
+      ]) {
+        expect(await saveParticipatingNsos(8, changes as never)).toMatchObject({
+          ok: false,
+          code: 'invalid_input',
+        });
+      }
+      expect(mocks.transaction).not.toHaveBeenCalled();
+    });
+
     it('authorizes before validation and database access for both actions', async () => {
       mocks.assertAdmin.mockRejectedValue(new Error('Unauthorized'));
       await expect(
@@ -143,6 +172,20 @@ describe('participating NSO actions', () => {
   });
 
   describe('membership and status changes', () => {
+    it('accepts a legacy membership request with no status changes', async () => {
+      mocks.tx.gameNso.findMany
+        .mockResolvedValueOnce([{ nsoId: oldId }])
+        .mockResolvedValueOnce([]);
+      mocks.tx.nso.findMany.mockResolvedValue([]);
+      await saveNsoMemberships(8, {
+        originalIds: [oldId],
+        existingIds: [oldId],
+        newNsos: [],
+      });
+      expect(mocks.tx.nso.updateMany).not.toHaveBeenCalled();
+      expect(mocks.transaction).toHaveBeenCalledOnce();
+    });
+
     it('adds an existing active NSO and creates a new NSO only during save', async () => {
       mocks.tx.gameNso.findMany
         .mockResolvedValueOnce([{ nsoId: oldId }])
@@ -311,6 +354,36 @@ describe('participating NSO actions', () => {
   });
 
   describe('removal protection', () => {
+    it('reports a vanished membership and propagates unexpected database errors', async () => {
+      mocks.tx.gameNso.findUnique.mockResolvedValueOnce(null);
+      expect(await checkNsoRemoval(8, oldId)).toMatchObject({
+        ok: false,
+        code: 'not_found',
+      });
+      mocks.tx.gameNso.findUnique.mockRejectedValueOnce(
+        new Error('database unavailable'),
+      );
+      await expect(checkNsoRemoval(8, oldId)).rejects.toThrow(
+        'database unavailable',
+      );
+    });
+
+    it('rejects saving when the selected Game no longer exists', async () => {
+      mocks.tx.game.findUnique.mockResolvedValueOnce(null);
+      expect(
+        await saveParticipatingNsos(8, {
+          originalIds: [oldId],
+          existingIds: [oldId],
+          newNsos: [],
+        }),
+      ).toMatchObject({
+        ok: false,
+        code: 'not_found',
+        error: 'Game not found.',
+      });
+      expect(mocks.tx.gameNso.deleteMany).not.toHaveBeenCalled();
+    });
+
     it.each([
       [
         'traveler',
@@ -524,6 +597,7 @@ describe('participating NSO actions', () => {
           clientVersion: 'test',
           meta: { target },
         });
+
       const changes = {
         originalIds: [oldId],
         existingIds: [oldId, newId],
@@ -540,6 +614,26 @@ describe('participating NSO actions', () => {
       });
       expect(mocks.revalidatePath).not.toHaveBeenCalled();
     });
+
+    it.each(['game_nsos_game_id_nso_id_key', ['gameId', 'nsoId']])(
+      'recognizes membership uniqueness target %s',
+      async (target) => {
+        mocks.transaction.mockRejectedValueOnce(
+          new Prisma.PrismaClientKnownRequestError('unique constraint', {
+            code: 'P2002',
+            clientVersion: 'test',
+            meta: { target },
+          }),
+        );
+        expect(
+          await saveParticipatingNsos(8, {
+            originalIds: [oldId],
+            existingIds: [oldId, newId],
+            newNsos: [],
+          }),
+        ).toMatchObject({ ok: false, conflict: 'membership' });
+      },
+    );
 
     it('propagates a failure after writes so the transaction rolls back without revalidation', async () => {
       mocks.tx.nso.findMany.mockResolvedValueOnce([]);

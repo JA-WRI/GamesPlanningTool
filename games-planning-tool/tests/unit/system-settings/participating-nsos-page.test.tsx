@@ -33,6 +33,15 @@ beforeEach(() => {
 });
 
 describe('Participating NSOs page', () => {
+  it('returns not found when the requested Game is missing', async () => {
+    getGameById.mockResolvedValueOnce(null);
+    getParticipatingNsos.mockResolvedValueOnce([]);
+    getActiveNsos.mockResolvedValueOnce([]);
+    await expect(
+      ParticipatingNsosPage({ params: Promise.resolve({ gameId: '8' }) }),
+    ).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
   it('loads the NSOs for the Game in the route', async () => {
     const nsos = [
       { id: '1', name: 'Ski Canada', sport: 'Skiing', isActive: true },

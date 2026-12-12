@@ -41,6 +41,22 @@ beforeEach(() => {
 });
 
 describe('NSO route access', () => {
+  it.each([
+    ['invalid', own],
+    ['0', own],
+    ['2147483648', own],
+    ['1', 'invalid'],
+  ])(
+    'rejects invalid route parameters before accessing the session',
+    async (gameId, nsoId) => {
+      await expect(
+        NsoLayout({ children, params: Promise.resolve({ gameId, nsoId }) }),
+      ).rejects.toThrow('not found');
+      expect(mocks.getSession).not.toHaveBeenCalled();
+      expect(mocks.findUnique).not.toHaveBeenCalled();
+    },
+  );
+
   it('only allows an NSO user into games associated with their NSO', async () => {
     await expect(
       GameLayout({ children, params: Promise.resolve({ gameId: '1' }) }),

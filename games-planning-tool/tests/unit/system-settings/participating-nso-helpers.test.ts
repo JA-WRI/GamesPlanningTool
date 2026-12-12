@@ -29,6 +29,13 @@ const curling = {
 };
 
 describe('participating NSO helpers', () => {
+  it('distinguishes a missing draft from a malformed persisted draft', () => {
+    expect(parseParticipatingNsosDraft(null)).toBeNull();
+    expect(() => parseParticipatingNsosDraft({ savedNsos: [] })).toThrow(
+      'The participating NSOs draft is invalid.',
+    );
+  });
+
   it('calculates membership, creation and status changes from persisted draft shapes', () => {
     const restored = parseParticipatingNsosDraft({
       savedNsos: [alpine, biathlon],
