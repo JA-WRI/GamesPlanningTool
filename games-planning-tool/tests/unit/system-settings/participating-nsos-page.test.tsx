@@ -1,0 +1,133 @@
+// AI contribution: 100% AI-generated
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { getParticipatingNsos, getActiveNsos, getGameById } = vi.hoisted(() => ({
+  getParticipatingNsos: vi.fn(),
+  getActiveNsos: vi.fn(),
+  getGameById: vi.fn(),
+}));
+vi.mock('@/lib/draft-actions', () => ({
+  getDraftDocumentState: vi.fn(),
+}));
+vi.mock('@/server/queries/nsos', () => ({
+  getParticipatingNsos,
+  getActiveNsos,
+}));
+vi.mock('@/server/queries/games', () => ({ getGameById }));
+vi.mock('@/features/system-settings/actions/participatingNsos', () => ({
+  checkNsoRemoval: vi.fn(),
+  saveParticipatingNsos: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
+
+import ParticipatingNsosPage from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/page';
+import { getDraftDocumentState } from '@/lib/draft-actions';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(getDraftDocumentState).mockResolvedValue({ status: 'missing' });
+});
+
+describe('Participating NSOs page', () => {
+  it('returns not found when the requested Game is missing', async () => {
+    getGameById.mockResolvedValueOnce(null);
+    getParticipatingNsos.mockResolvedValueOnce([]);
+    getActiveNsos.mockResolvedValueOnce([]);
+    await expect(
+      ParticipatingNsosPage({ params: Promise.resolve({ gameId: '8' }) }),
+    ).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+
+  it('loads the NSOs for the Game in the route', async () => {
+    const nsos = [
+      { id: '1', name: 'Ski Canada', sport: 'Skiing', isActive: true },
+    ];
+    getParticipatingNsos.mockResolvedValueOnce(nsos);
+    getActiveNsos.mockResolvedValueOnce(nsos);
+    getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
+
+    const page = await ParticipatingNsosPage({
+      params: Promise.resolve({ gameId: '8' }),
+    });
+
+    expect(getParticipatingNsos).toHaveBeenCalledWith(8);
+    expect(page.props.initialNsos).toEqual(nsos);
+    expect(page.props.initialAvailableNsos).toEqual(nsos);
+    expect(page.props.gameName).toBe('Test Games');
+    expect(getDraftDocumentState).toHaveBeenCalledWith(
+      'admin:participating-nsos:8',
+      1,
+    );
+    expect(page.props.initialDraft).toBeNull();
+  });
+
+  it('passes the user-scoped Game draft to the component', async () => {
+    const row = {
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Ski Canada',
+      sport: 'Skiing',
+      isActive: true,
+    };
+    const draft = {
+      savedNsos: [row],
+      draftNsos: [{ ...row, isActive: false }],
+    };
+    getParticipatingNsos.mockResolvedValueOnce([row]);
+    getActiveNsos.mockResolvedValueOnce([row]);
+    getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
+    vi.mocked(getDraftDocumentState).mockResolvedValueOnce({
+      status: 'found',
+      payload: draft,
+    });
+    const page = await ParticipatingNsosPage({
+      params: Promise.resolve({ gameId: '8' }),
+    });
+    expect(page.props.initialDraft).toEqual(draft);
+  });
+
+  it.each([
+    [{ status: 'unsupported' } as const, 'unsupported'],
+    [
+      { status: 'found', payload: { draftNsos: 'invalid' } } as const,
+      'malformed',
+    ],
+    [
+      {
+        status: 'found',
+        payload: {
+          savedNsos: [],
+          draftNsos: [
+            { id: 'invalid', name: 'Ski', sport: 'Ski', isActive: true },
+          ],
+        },
+      } as const,
+      'malformed',
+    ],
+    [{ status: 'found', payload: null } as const, 'malformed'],
+  ])('passes an unusable draft to explicit recovery', async (draft, issue) => {
+    getParticipatingNsos.mockResolvedValueOnce([]);
+    getActiveNsos.mockResolvedValueOnce([]);
+    getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
+    vi.mocked(getDraftDocumentState).mockResolvedValueOnce(draft);
+    const page = await ParticipatingNsosPage({
+      params: Promise.resolve({ gameId: '8' }),
+    });
+    expect(page.props.initialDraft).toBeNull();
+    expect(page.props.initialDraftIssue).toBe(issue);
+  });
+
+  it.each(['invalid', '-1', '0', '2147483648'])(
+    'rejects invalid Game ID %s before querying the database',
+    async (gameId) => {
+      getParticipatingNsos.mockClear();
+      await expect(
+        ParticipatingNsosPage({ params: Promise.resolve({ gameId }) }),
+      ).rejects.toThrow('NEXT_NOT_FOUND');
+      expect(getParticipatingNsos).not.toHaveBeenCalled();
+    },
+  );
+});

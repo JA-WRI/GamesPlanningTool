@@ -78,9 +78,9 @@ async function isGameDetailsComplete(gameId: number): Promise<boolean> {
   }).ok;
 }
 
-// TODO(#118): Participating NSOs
 async function isParticipatingNsosComplete(gameId: number): Promise<boolean> {
-  return false;
+  const count = await prisma.gameNso.count({ where: { gameId } });
+  return count > 0;
 }
 
 // TODO(#119): Properties & Prices
@@ -93,9 +93,13 @@ async function isPlanningDeadlinesComplete(gameId: number): Promise<boolean> {
   return false;
 }
 
-// TODO(#121): Accreditation Types
+//Accreditation Types
 async function isAccreditationTypesComplete(gameId: number): Promise<boolean> {
-  return false;
+  const count = await prisma.gameAccreditationType.count({
+    where: { gameId },
+  });
+
+  return count > 0;
 }
 
 // TODO(#122): Estimated Costs (calculator rates)

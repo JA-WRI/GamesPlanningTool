@@ -1,0 +1,136 @@
+// AI contribution: under 50% AI-generated
+'use client';
+
+import { useState } from 'react';
+import SearchBar from '@/components/commons/SearchBar';
+import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
+import type {
+  ParticipatingNso,
+  ParticipatingNsosDraft,
+} from '../../participating-nsos-types';
+import AddNsoDialog from './AddNsoDialog';
+import NsoTable from './NsoTable';
+import NsoToolbar from './NsoToolbar';
+import { filterNsos } from './participatingNsoHelpers';
+import RemovalWarningDialog from './RemovalWarningDialog';
+import { useParticipatingNsos } from './useParticipatingNsos';
+
+export default function ParticipatingNsos({
+  gameId,
+  gameName,
+  initialNsos,
+  initialAvailableNsos,
+  initialDraft,
+  initialDraftIssue,
+  draftKey,
+}: {
+  gameId: number;
+  gameName: string;
+  initialNsos: ParticipatingNso[];
+  initialAvailableNsos: ParticipatingNso[];
+  initialDraft: ParticipatingNsosDraft | null;
+  initialDraftIssue?: 'malformed' | 'unsupported' | null;
+  draftKey: string;
+}) {
+  const [search, setSearch] = useState('');
+  const nsos = useParticipatingNsos({
+    gameId,
+    initialNsos,
+    initialAvailableNsos,
+    initialDraft,
+    initialDraftIssue,
+    draftKey,
+  });
+  const canEdit = nsos.viewMode === 'edit';
+
+  return (
+    <SettingsSectionCard
+      title="Participating NSOs"
+      showFooter={false}
+      headerActions={
+        <NsoToolbar
+          viewMode={nsos.viewMode}
+          onChangeMode={nsos.setViewMode}
+          onDiscard={nsos.discardDraft}
+          onSave={nsos.save}
+          isDirty={nsos.isDirty && !nsos.conflict}
+          isBusy={nsos.isBusy || nsos.requiresReload}
+          isEditDisabled={nsos.draftIssue !== null}
+          hasDraft={nsos.hasDraft}
+          statusMessage={nsos.statusMessage}
+        />
+      }
+    >
+      <div className="space-y-4">
+        <label className="block max-w-lg">
+          <span className="sr-only">Search NSOs by name or sport</span>
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            placeholder="Search by name or sport..."
+            clearable
+          />
+        </label>
+        {nsos.error && (
+          <p role="alert" className="text-error text-sm">
+            {nsos.error}
+          </p>
+        )}
+        {nsos.draftIssue && (
+          <p role="alert" className="text-error text-sm">
+            {nsos.draftIssue === 'unsupported'
+              ? 'This draft uses an unsupported version.'
+              : 'This draft is malformed and cannot be restored.'}{' '}
+            It has been preserved. To edit this section, choose Discard Draft;
+            this permanently removes the draft.
+          </p>
+        )}
+        {nsos.conflict && (
+          <p role="alert" className="text-error text-sm">
+            Participating NSOs or statuses changed since this draft was started.
+            Your draft is preserved. To use the latest data, choose Discard
+            Draft and then reload this page; this discards all pending changes.
+          </p>
+        )}
+        {canEdit && (
+          <p className="text-sm text-gray-600">
+            NSO status changes apply across all Games. Save new memberships
+            before changing their status.
+          </p>
+        )}
+        <NsoTable
+          nsos={filterNsos(nsos.draftRows, search)}
+          hasParticipants={nsos.draftRows.length > 0}
+          canEdit={canEdit}
+          isBusy={nsos.isBusy}
+          baselineIds={new Set(nsos.draftBaseline.map((nso) => nso.id))}
+          onChangeStatus={nsos.changeStatus}
+          onRemove={nsos.removeNso}
+        />
+        {canEdit && (
+          <button
+            type="button"
+            disabled={nsos.isBusy}
+            onClick={() => nsos.setIsAddOpen(true)}
+            className="rounded-md bg-burgundy px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            + Add NSO
+          </button>
+        )}
+      </div>
+      <AddNsoDialog
+        open={nsos.isAddOpen}
+        available={nsos.activeCatalog}
+        draft={nsos.draftRows}
+        onClose={() => nsos.setIsAddOpen(false)}
+        onSelect={nsos.addNso}
+        onCreate={nsos.createNso}
+      />
+      <RemovalWarningDialog
+        nso={nsos.blockedNso}
+        gameName={gameName}
+        onClose={nsos.closeBlockedDialog}
+      />
+    </SettingsSectionCard>
+  );
+}

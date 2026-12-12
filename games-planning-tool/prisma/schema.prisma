@@ -51,15 +51,16 @@ model Game {
   endDate             DateTime? @map("end_date") @db.Date
   planningPeriodStart DateTime? @map("planning_period_start")
   planningPeriodEnd   DateTime? @map("planning_period_end")
-  isActive            Boolean  @default(true) @map("is_active")
-  createdAt           DateTime @default(now()) @map("created_at")
+  isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at")
 
-  gameNsos        GameNso[]
-  gameMembers     GameMember[]
-  travelers       Traveler[]
-  contacts        Contact[]
-  pgtcDisciplines PgtcDiscipline[]
-  gameProperties GameProperty[]
+  gameNsos               GameNso[]
+  gameMembers            GameMember[]
+  travelers              Traveler[]
+  contacts               Contact[]
+  pgtcDisciplines        PgtcDiscipline[]
+  gameProperties         GameProperty[]
+  gameAccreditationTypes GameAccreditationType[]
 
   @@map("games")
 }
@@ -156,12 +157,40 @@ model GameMember {
   medal      String?
   medalNotes String? @map("medal_notes")
 
-  game   Game   @relation(fields: [gameId], references: [id])
-  member Member @relation(fields: [memberId], references: [id])
+  game                 Game                  @relation(fields: [gameId], references: [id])
+  member               Member                @relation(fields: [memberId], references: [id])
+  accreditationPeriods AccreditationPeriod[]
 
   @@unique([gameId, memberId])
   @@index([memberId])
   @@map("game_members")
+}
+
+enum AccreditationStatus {
+  CONFIRMED
+  TENTATIVE
+  DEVIATION
+}
+
+// The days one person is accredited and the hotel they stay at.
+// A person can have several periods, a new one starts when they change hotel.
+model AccreditationPeriod {
+  id             String              @id @default(uuid()) @db.Uuid
+  gameMemberId   String              @map("game_member_id") @db.Uuid
+  // the hotel linked to this Game, not just any hotel
+  gamePropertyId String              @map("game_property_id") @db.Uuid
+  startDate      DateTime            @map("start_date") @db.Date
+  endDate        DateTime            @map("end_date") @db.Date
+  status         AccreditationStatus @default(CONFIRMED)
+
+  // the migration also adds a db check: end_date >= start_date
+  // periods are removed with the person, a hotel can't leave the Game while a period uses it
+  gameMember   GameMember   @relation(fields: [gameMemberId], references: [id], onDelete: Cascade)
+  gameProperty GameProperty @relation(fields: [gamePropertyId], references: [id])
+
+  @@index([gameMemberId])
+  @@index([gamePropertyId])
+  @@map("accreditation_periods")
 }
 
 // Team size of one NSO for one game
@@ -383,6 +412,8 @@ model GameProperty {
   game     Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
   property Property @relation(fields: [propertyId], references: [id])
 
+  accreditationPeriods AccreditationPeriod[]
+
   @@unique([gameId, propertyId])
   @@index([propertyId])
   @@map("game_properties")
@@ -467,4 +498,24 @@ model ConversionRate {
 
   @@unique([fromCurrency, toCurrency])
   @@map("conversion_rates")
+}
+
+model AccreditationType {
+  id                     Int                     @id @default(autoincrement())
+  name                   String                  @unique
+  gameAccreditationTypes GameAccreditationType[]
+
+  @@map("accreditation_types")
+}
+
+model GameAccreditationType {
+  gameId              Int @map("game_id")
+  accreditationTypeId Int @map("accreditation_type_id")
+
+  game              Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  accreditationType AccreditationType @relation(fields: [accreditationTypeId], references: [id])
+
+  @@id([gameId, accreditationTypeId])
+  @@index([accreditationTypeId])
+  @@map("game_accreditation_types")
 }
