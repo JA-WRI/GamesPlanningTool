@@ -1,3 +1,4 @@
+//50% or more AI generated
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -88,7 +89,6 @@ describe('FormModal', () => {
       await user.click(screen.getByRole('dialog'));
       expect(props.onClose).not.toHaveBeenCalled();
 
-      // the backdrop is the dialog's parent
       await user.click(screen.getByRole('dialog').parentElement!);
       expect(props.onClose).toHaveBeenCalledTimes(1);
     });

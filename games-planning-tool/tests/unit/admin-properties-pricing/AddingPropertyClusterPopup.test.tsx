@@ -1,3 +1,4 @@
+//50% or more AI generated
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -28,7 +29,6 @@ const mockCreateCluster = vi.mocked(createCluster);
 const mockCreateType = vi.mocked(createOccupancyType);
 const mockUpdateType = vi.mocked(updateOccupancyType);
 
-// every label the tests rely on, in one place
 const ui = {
   dialog: 'Cluster Detail',
   clusterName: 'Cluster name',
@@ -271,7 +271,6 @@ describe('NewClusterModal', () => {
     await user.click(screen.getByRole('button', { name: ui.cancel }));
     expect(onClose).toHaveBeenCalled();
 
-    // the parent keeps the component mounted, so close and reopen it
     rerender(
       <NewClusterModal
         open={false}
