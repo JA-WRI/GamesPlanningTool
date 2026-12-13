@@ -1,13 +1,11 @@
 // AI contribution: 100% AI-generated
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getParticipatingNsos, getNsoCatalog, getGameById } = vi.hoisted(
-  () => ({
-    getParticipatingNsos: vi.fn(),
-    getNsoCatalog: vi.fn(),
-    getGameById: vi.fn(),
-  }),
-);
+const { getParticipatingNsos, getNsoCatalog, getGameById } = vi.hoisted(() => ({
+  getParticipatingNsos: vi.fn(),
+  getNsoCatalog: vi.fn(),
+  getGameById: vi.fn(),
+}));
 vi.mock('@/lib/draft-actions', () => ({
   getDraftDocumentState: vi.fn(),
 }));
@@ -29,9 +27,7 @@ vi.mock('next/navigation', () => ({
 
 import ParticipatingNsosPage from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/page';
 import { getDraftDocumentState } from '@/lib/draft-actions';
-import type {
-  ParticipatingNso,
-} from '@/features/system-settings/participating-nsos-types';
+import type { ParticipatingNso } from '@/features/system-settings/participating-nsos-types';
 
 beforeEach(() => {
   vi.clearAllMocks();

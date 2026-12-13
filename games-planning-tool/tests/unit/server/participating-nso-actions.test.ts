@@ -355,9 +355,7 @@ describe('participating NSO actions', () => {
       const result = await saveParticipatingNsos(8, {
         originalIds: [oldId],
         existingIds: [oldId],
-        newNsos: [
-          { name: 'Curling Canada', sport: 'Curling', seasons: [] },
-        ],
+        newNsos: [{ name: 'Curling Canada', sport: 'Curling', seasons: [] }],
       });
       expect(result).toMatchObject({
         ok: false,
@@ -377,51 +375,48 @@ describe('participating NSO actions', () => {
       });
     });
 
-    it(
-      'commits membership changes before refreshing the full catalog and never retries a refresh failure',
-      async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        let transactionCommitted = false;
-        mocks.transaction.mockImplementationOnce(async (callback) => {
-          const result = await callback(mocks.tx);
-          transactionCommitted = true;
-          return result;
-        });
-        mocks.tx.gameNso.findMany
-          .mockResolvedValueOnce([{ nsoId: oldId }])
-          .mockResolvedValueOnce([
-            {
-              nso: {
-                id: oldId,
-                name: 'Ski Canada',
-                sport: 'Skiing',
-                isActive: true,
-                seasons: [],
-              },
+    it('commits membership changes before refreshing the full catalog and never retries a refresh failure', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      let transactionCommitted = false;
+      mocks.transaction.mockImplementationOnce(async (callback) => {
+        const result = await callback(mocks.tx);
+        transactionCommitted = true;
+        return result;
+      });
+      mocks.tx.gameNso.findMany
+        .mockResolvedValueOnce([{ nsoId: oldId }])
+        .mockResolvedValueOnce([
+          {
+            nso: {
+              id: oldId,
+              name: 'Ski Canada',
+              sport: 'Skiing',
+              isActive: true,
+              seasons: [],
             },
-          ]);
-        mocks.tx.nso.findMany.mockImplementation(async (query) => {
-          if (query.where?.id) return [];
-          if (query.where?.OR) return [];
-          if (transactionCommitted) throw new Error('catalog unavailable');
-          return [];
-        });
+          },
+        ]);
+      mocks.tx.nso.findMany.mockImplementation(async (query) => {
+        if (query.where?.id) return [];
+        if (query.where?.OR) return [];
+        if (transactionCommitted) throw new Error('catalog unavailable');
+        return [];
+      });
 
-        const result = await saveParticipatingNsos(8, {
-          originalIds: [oldId],
-          existingIds: [oldId],
-          newNsos: [],
-        });
+      const result = await saveParticipatingNsos(8, {
+        originalIds: [oldId],
+        existingIds: [oldId],
+        newNsos: [],
+      });
 
-        expect(result).toMatchObject({
-          ok: true,
-          catalogRefreshFailed: true,
-        });
-        expect(mocks.transaction).toHaveBeenCalledOnce();
-        expect(mocks.revalidatePath).toHaveBeenCalledOnce();
-        expect(mocks.tx.nso.findMany).toHaveBeenCalledTimes(2);
-      },
-    );
+      expect(result).toMatchObject({
+        ok: true,
+        catalogRefreshFailed: true,
+      });
+      expect(mocks.transaction).toHaveBeenCalledOnce();
+      expect(mocks.revalidatePath).toHaveBeenCalledOnce();
+      expect(mocks.tx.nso.findMany).toHaveBeenCalledTimes(2);
+    });
 
     it('removes only the requested membership when no data exists', async () => {
       mocks.tx.nso.findMany.mockResolvedValueOnce([]);

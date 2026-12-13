@@ -156,9 +156,7 @@ export function useParticipatingNsos({
       nsoCatalog.map((nso) => [nso.id.toLowerCase(), nso]),
     );
     setDraftRows((previous) => {
-      const existingIds = new Set(
-        previous.map((nso) => nso.id.toLowerCase()),
-      );
+      const existingIds = new Set(previous.map((nso) => nso.id.toLowerCase()));
       const eligible = nsos.flatMap((nso) => {
         const id = nso.id.toLowerCase();
         const catalogNso = catalogById.get(id);
@@ -193,12 +191,8 @@ export function useParticipatingNsos({
         return { ok: false, error: result.error };
       }
       setNsoCatalog((previous) => replaceNsoSeasons(previous, result.nso));
-      setCommittedNsos((previous) =>
-        replaceNsoSeasons(previous, result.nso),
-      );
-      setDraftBaseline((previous) =>
-        replaceNsoSeasons(previous, result.nso),
-      );
+      setCommittedNsos((previous) => replaceNsoSeasons(previous, result.nso));
+      setDraftBaseline((previous) => replaceNsoSeasons(previous, result.nso));
       setDraftRows((previous) => replaceNsoSeasons(previous, result.nso));
       return { ok: true };
     } catch (error) {

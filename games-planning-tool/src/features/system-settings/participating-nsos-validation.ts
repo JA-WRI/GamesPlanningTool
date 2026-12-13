@@ -64,10 +64,7 @@ function hasUniqueIds(rows: NsoDraftRow[]): boolean {
   return new Set(rows.map((row) => row.id.toLowerCase())).size === rows.length;
 }
 
-function isValidNewDraftRow(
-  row: NsoDraftRow,
-  savedIds: Set<string>,
-): boolean {
+function isValidNewDraftRow(row: NsoDraftRow, savedIds: Set<string>): boolean {
   return (
     !row.isNew ||
     (!savedIds.has(row.id.toLowerCase()) &&

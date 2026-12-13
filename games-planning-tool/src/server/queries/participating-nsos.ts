@@ -23,8 +23,7 @@ const VALID_SCOPE_ROLES = new Set(['admin', 'coc', 'nso']);
 
 function isValidScopeUser(role: string, userId: string): boolean {
   return (
-    SCOPE_UUID.test(userId) ||
-    (role === 'admin' && userId === 'dev-admin')
+    SCOPE_UUID.test(userId) || (role === 'admin' && userId === 'dev-admin')
   );
 }
 
@@ -92,11 +91,7 @@ function hasRegisteredContactOrJourneyDraft(
   gameId: number,
   nsoId: string,
 ): boolean {
-  const normalizedKey = normalizeContactOrTeamJourneyKey(
-    parts,
-    gameId,
-    nsoId,
-  );
+  const normalizedKey = normalizeContactOrTeamJourneyKey(parts, gameId, nsoId);
   if (normalizedKey === null) return false;
 
   const game = String(gameId);

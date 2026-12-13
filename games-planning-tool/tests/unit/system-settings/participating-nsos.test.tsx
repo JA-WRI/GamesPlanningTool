@@ -846,7 +846,7 @@ describe('Participating NSOs', () => {
 
   it('displays season tags and updates global tags independently of the membership draft', async () => {
     const updatedNso: ParticipatingNso = {
-      ...catalog[3],
+      ...catalog[2],
       seasons: ['Summer'],
     };
     vi.mocked(saveNsoSeasonTags).mockResolvedValueOnce({
@@ -886,15 +886,13 @@ describe('Participating NSOs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Season Tags' }));
 
     await waitFor(() =>
-      expect(saveNsoSeasonTags).toHaveBeenCalledWith(
-        '4',
-        [],
-        ['Summer'],
-      ),
+      expect(saveNsoSeasonTags).toHaveBeenCalledWith('4', [], ['Summer']),
     );
-    const updatedInactiveRow = screen
-      .getByRole('button', { name: 'Edit season tags for Inactive Canada' })
-      .closest('div.grid');
+    const updatedInactiveRow = (
+      await screen.findByRole('button', {
+        name: 'Edit season tags for Inactive Canada',
+      })
+    ).closest('div.grid');
     expect(within(updatedInactiveRow!).getByText('Summer')).toBeInTheDocument();
     expect(saveParticipatingNsos).not.toHaveBeenCalled();
   });
@@ -925,7 +923,7 @@ describe('Participating NSOs', () => {
 
   it('season-selects the full eligible catalog, deduplicates both-season NSOs, and cancels without staging', async () => {
     const inactiveSummer: ParticipatingNso = {
-      ...catalog[3],
+      ...catalog[2],
       seasons: ['Summer'],
     };
     const unclassified = {
@@ -936,8 +934,9 @@ describe('Participating NSOs', () => {
       seasons: [],
     };
     renderNsos(nsos, null, [
-      ...catalog.slice(0, 3),
+      ...catalog.slice(0, 2),
       inactiveSummer,
+      catalog[3],
       catalog[4],
       unclassified,
     ]);
@@ -1026,10 +1025,7 @@ describe('Participating NSOs', () => {
     const search = within(dialog).getByRole('textbox', {
       name: 'Search available NSOs by name or sport',
     });
-    fireEvent.change(
-      search,
-      { target: { value: 'curl' } },
-    );
+    fireEvent.change(search, { target: { value: 'curl' } });
     fireEvent.click(
       within(dialog).getByRole('checkbox', {
         name: 'Select Curling Canada, Curling',
@@ -1055,12 +1051,17 @@ describe('Participating NSOs', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Add 1 to draft' }),
     ).toBeEnabled();
-    fireEvent.change(search, { target: { value: 'curl' } });
     fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: 'Select Rowing Canada, Rowing',
+      }),
+    );
+    fireEvent.change(search, { target: { value: 'curl' } });
+    expect(
       within(dialog).getByRole('checkbox', {
         name: 'Select Curling Canada, Curling',
       }),
-    );
+    ).toBeChecked();
     expect(
       within(dialog).getByRole('button', { name: 'Add 2 to draft' }),
     ).toBeEnabled();
@@ -1157,7 +1158,7 @@ describe('Participating NSOs', () => {
       8,
       expect.objectContaining({
         existingIds: ['1', '2', '3'],
-      newNsos: [{ name: 'New Canada', sport: 'New Sport', seasons: [] }],
+        newNsos: [{ name: 'New Canada', sport: 'New Sport', seasons: [] }],
       }),
     );
   });
@@ -1197,6 +1198,10 @@ describe('Participating NSOs', () => {
         }),
         1,
       ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 

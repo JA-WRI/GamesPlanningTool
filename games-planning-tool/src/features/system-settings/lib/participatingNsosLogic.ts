@@ -17,9 +17,7 @@ export function sameNsos(
   firstRows: NsoDraftRow[],
   secondRows: NsoDraftRow[],
 ): boolean {
-  const secondRowsById = new Map(
-    secondRows.map((row) => [row.id, row]),
-  );
+  const secondRowsById = new Map(secondRows.map((row) => [row.id, row]));
   return (
     firstRows.length === secondRows.length &&
     firstRows.every((row) => {

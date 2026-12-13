@@ -119,16 +119,18 @@ export default function ParticipatingNsos({
           </button>
         )}
       </div>
-      <AddNsoDialog
-        open={nsos.isAddOpen}
-        catalog={nsos.nsoCatalog}
-        selectable={nsos.selectableNsos}
-        draft={nsos.draftRows}
-        onClose={() => nsos.setIsAddOpen(false)}
-        onSelect={nsos.addNsos}
-        onCreate={nsos.createNso}
-        onUpdateSeasons={nsos.updateSeasonTags}
-      />
+      {nsos.isAddOpen && (
+        <AddNsoDialog
+          open
+          catalog={nsos.nsoCatalog}
+          selectable={nsos.selectableNsos}
+          draft={nsos.draftRows}
+          onClose={() => nsos.setIsAddOpen(false)}
+          onSelect={nsos.addNsos}
+          onCreate={nsos.createNso}
+          onUpdateSeasons={nsos.updateSeasonTags}
+        />
+      )}
       <RemovalWarningDialog
         nso={nsos.blockedNso}
         gameName={gameName}

@@ -1,11 +1,7 @@
 // AI Contribution: under 50% AI-Generated
 import type { Season } from '../../participating-nsos-types';
 
-export default function NsoSeasonTags({
-  seasons,
-}: {
-  seasons?: Season[];
-}) {
+export default function NsoSeasonTags({ seasons }: { seasons?: Season[] }) {
   if (!seasons?.length) {
     return <span className="text-muted text-xs">Unclassified</span>;
   }

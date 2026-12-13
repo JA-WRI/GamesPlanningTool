@@ -12,28 +12,16 @@ const nsoId = '55555555-5555-4555-8555-555555555555';
 const otherNsoId = '66666666-6666-4666-8666-666666666666';
 const gameId = 8;
 
-const scopedKey = (
-  role: string,
-  user: string,
-  scopeNso: string,
-  key: string,
-) => `${role}:${user}:${scopeNso}:${key}`;
+const scopedKey = (role: string, user: string, scopeNso: string, key: string) =>
+  `${role}:${user}:${scopeNso}:${key}`;
 
 describe('NSO-scoped draft dependency matching', () => {
   it('recognizes every supported NSO planning draft type', () => {
     const keys = [
       draftKeys.nsoContacts(String(gameId), nsoId),
       draftKeys.pgtcDisciplines(String(gameId), nsoId),
-      draftKeys.calculatorTravelers(
-        1,
-        String(gameId),
-        nsoId,
-      ),
-      draftKeys.calculatorEstimatedCosts(
-        1,
-        String(gameId),
-        nsoId,
-      ),
+      draftKeys.calculatorTravelers(1, String(gameId), nsoId),
+      draftKeys.calculatorEstimatedCosts(1, String(gameId), nsoId),
       draftKeys.teamJourneyEstimate(String(gameId), nsoId),
       draftKeys.teamJourneyDisciplines(String(gameId), nsoId),
       draftKeys.teamJourneyPerformance(String(gameId), nsoId),
@@ -74,11 +62,7 @@ describe('NSO-scoped draft dependency matching', () => {
     const key = `contacts:nso:008:${nsoId.toUpperCase()}`;
     const paddedCalculatorId = '01';
     expect(
-      isRelevantDraftKey(
-        scopedKey('admin', userId, 'all', key),
-        gameId,
-        nsoId,
-      ),
+      isRelevantDraftKey(scopedKey('admin', userId, 'all', key), gameId, nsoId),
     ).toBe(true);
     expect(
       isRelevantDraftKey(

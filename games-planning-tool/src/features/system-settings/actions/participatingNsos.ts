@@ -9,10 +9,7 @@ import {
   hasNsoPlanningData,
   saveNsoMemberships,
 } from '@/server/queries/participating-nsos';
-import {
-  NsoSeasonUpdateError,
-  updateNsoSeasons,
-} from '@/server/queries/nsos';
+import { NsoSeasonUpdateError, updateNsoSeasons } from '@/server/queries/nsos';
 import {
   NsoMembershipError,
   validateMembershipChanges,

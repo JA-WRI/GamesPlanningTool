@@ -64,14 +64,11 @@ describe('NSO membership request validation limits', () => {
         originalIds: [uuidFor(1)],
         existingIds: [uuidFor(1)],
         newNsos: [],
-        statusChanges: Array.from(
-          { length: MAX_STATUS_CHANGES + 1 },
-          () => ({
-            id: uuidFor(1),
-            previousIsActive: true,
-            isActive: false,
-          }),
-        ),
+        statusChanges: Array.from({ length: MAX_STATUS_CHANGES + 1 }, () => ({
+          id: uuidFor(1),
+          previousIsActive: true,
+          isActive: false,
+        })),
       }),
     ).toThrow('Too many NSO status changes.');
   });
@@ -102,9 +99,7 @@ describe('NSO membership request validation limits', () => {
           ...validBase,
           newNsos: [{ name, sport }],
         }),
-      ).toThrow(
-        'NSO name (max 255) and sport (max 255) are required.',
-      );
+      ).toThrow('NSO name (max 255) and sport (max 255) are required.');
     }
   });
 
@@ -131,12 +126,7 @@ describe('NSO membership request validation limits', () => {
       }).newNsos[0].seasons,
     ).toEqual([]);
 
-    for (const seasons of [
-      ['Fall'],
-      ['Summer', 'Summer'],
-      'Summer',
-      null,
-    ]) {
+    for (const seasons of [['Fall'], ['Summer', 'Summer'], 'Summer', null]) {
       expect(() =>
         validateMembershipChanges(8, {
           ...base,

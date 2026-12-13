@@ -1,7 +1,7 @@
 // AI contribution: over 50% AI-generated
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Button,
   Checkbox,
@@ -60,25 +60,8 @@ export default function AddNsoDialog({
   const [error, setError] = useState('');
   const [seasonError, setSeasonError] = useState('');
   const draftIds = new Set(draft.map((nso) => nso.id.toLowerCase()));
-  const selectableIds = new Set(
-    selectable.map((nso) => nso.id.toLowerCase()),
-  );
+  const selectableIds = new Set(selectable.map((nso) => nso.id.toLowerCase()));
   const options = filterNsos(catalog, search);
-
-  useEffect(() => {
-    if (open) return;
-    setSearch('');
-    setSelectedIds([]);
-    setCreating(false);
-    setEditingNso(null);
-    setName('');
-    setSport('');
-    setNewSeasons([]);
-    setEditingSeasons([]);
-    setIsSavingSeasons(false);
-    setError('');
-    setSeasonError('');
-  }, [open]);
 
   function close() {
     setSearch('');
@@ -158,7 +141,8 @@ export default function AddNsoDialog({
     const selected = selectedIds.flatMap((id) => {
       const normalizedId = id.toLowerCase();
       const nso = selectableById.get(normalizedId);
-      if (!nso || draftIds.has(normalizedId) || ids.has(normalizedId)) return [];
+      if (!nso || draftIds.has(normalizedId) || ids.has(normalizedId))
+        return [];
       ids.add(normalizedId);
       return [nso];
     });
@@ -230,8 +214,8 @@ export default function AddNsoDialog({
           <div className="space-y-4 pt-2">
             <p className="text-sm">
               Update season classifications for {editingNso.name}. These tags
-              are global and affect all Games; they do not change this Game's
-              membership draft.
+              are global and affect all Games; they do not change this
+              Game&apos;s membership draft.
             </p>
             <div className="flex flex-wrap gap-4">
               {PARTICIPATING_NSO_SEASONS.map((season) => (
