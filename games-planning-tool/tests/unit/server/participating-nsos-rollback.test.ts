@@ -138,7 +138,9 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
           saveNsoMemberships(gameId, {
             originalIds: [id, statusId],
             existingIds: [statusId],
-            newNsos: [{ name: `New rollback test ${id}`, sport: 'Test' }],
+            newNsos: [
+              { name: `New rollback test ${id}`, sport: 'Test', seasons: [] },
+            ],
             statusChanges: [
               { id: statusId, previousIsActive: true, isActive: false },
             ],
@@ -271,10 +273,18 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
         const result = await saveNsoMemberships(gameIds[0], {
           originalIds: [oldId],
           existingIds: [addedId],
-          newNsos: [{ name: `Created ${id}`, sport: 'Test' }],
+          newNsos: [
+            { name: `Created ${id}`, sport: 'Test', seasons: ['Winter'] },
+          ],
         });
         createdId = result.nsos.find((nso) => nso.name === `Created ${id}`)?.id;
         expect(createdId).toBeDefined();
+        await expect(
+          prisma.nso.findUniqueOrThrow({
+            where: { id: createdId! },
+            select: { seasons: true },
+          }),
+        ).resolves.toMatchObject({ seasons: ['Winter'] });
         expect(result.nsos.map((nso) => nso.id).sort()).toEqual(
           [addedId, createdId].sort(),
         );

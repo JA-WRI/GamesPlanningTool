@@ -107,4 +107,42 @@ describe('NSO membership request validation limits', () => {
       );
     }
   });
+
+  it('accepts unclassified and valid seasonal NSOs, but rejects unsupported or duplicate seasons', () => {
+    const base = { originalIds: [], existingIds: [] };
+    expect(
+      validateMembershipChanges(8, {
+        ...base,
+        newNsos: [
+          { name: 'Unclassified', sport: 'Sport', seasons: [] },
+          { name: 'Summer', sport: 'Sport', seasons: ['Summer'] },
+          {
+            name: 'Both',
+            sport: 'Sport',
+            seasons: ['Summer', 'Winter'],
+          },
+        ],
+      }).newNsos.map((nso) => nso.seasons),
+    ).toEqual([[], ['Summer'], ['Summer', 'Winter']]);
+    expect(
+      validateMembershipChanges(8, {
+        ...base,
+        newNsos: [{ name: 'Legacy', sport: 'Sport' }],
+      }).newNsos[0].seasons,
+    ).toEqual([]);
+
+    for (const seasons of [
+      ['Fall'],
+      ['Summer', 'Summer'],
+      'Summer',
+      null,
+    ]) {
+      expect(() =>
+        validateMembershipChanges(8, {
+          ...base,
+          newNsos: [{ name: 'Invalid', sport: 'Sport', seasons }],
+        }),
+      ).toThrow('Invalid NSO season classifications.');
+    }
+  });
 });

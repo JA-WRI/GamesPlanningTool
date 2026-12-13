@@ -127,6 +127,7 @@ export default function ParticipatingNsos({
         onClose={() => nsos.setIsAddOpen(false)}
         onSelect={nsos.addNsos}
         onCreate={nsos.createNso}
+        onUpdateSeasons={nsos.updateSeasonTags}
       />
       <RemovalWarningDialog
         nso={nsos.blockedNso}

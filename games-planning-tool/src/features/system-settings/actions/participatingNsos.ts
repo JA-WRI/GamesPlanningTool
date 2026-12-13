@@ -10,10 +10,18 @@ import {
   saveNsoMemberships,
 } from '@/server/queries/participating-nsos';
 import {
+  NsoSeasonUpdateError,
+  updateNsoSeasons,
+} from '@/server/queries/nsos';
+import {
   NsoMembershipError,
   validateMembershipChanges,
 } from '@/server/validation/nso-membership-validation';
-import { isValidGameId, isValidNsoId } from '../participating-nsos-validation';
+import {
+  isValidGameId,
+  isValidNsoId,
+  isValidSeasons,
+} from '../participating-nsos-validation';
 import type { NsoMembershipChanges } from '../participating-nsos-types';
 
 function isMembershipUniqueConflict(
@@ -113,6 +121,39 @@ export async function saveParticipatingNsos(
         error: 'Participating NSOs changed elsewhere.',
         blockedNsoId: undefined,
         conflict: 'membership' as const,
+      };
+    }
+    throw error;
+  }
+}
+
+export async function saveNsoSeasonTags(
+  nsoId: unknown,
+  previousSeasons: unknown,
+  seasons: unknown,
+) {
+  await assertAdmin();
+  if (
+    !isValidNsoId(nsoId) ||
+    !isValidSeasons(previousSeasons) ||
+    !isValidSeasons(seasons)
+  ) {
+    return {
+      ok: false as const,
+      code: 'invalid_input' as const,
+      error: 'Invalid NSO season tags.',
+    };
+  }
+  try {
+    const nso = await updateNsoSeasons(nsoId, previousSeasons, seasons);
+    revalidatePath('/', 'layout');
+    return { ok: true as const, nso };
+  } catch (error) {
+    if (error instanceof NsoSeasonUpdateError) {
+      return {
+        ok: false as const,
+        code: error.code,
+        error: error.message,
       };
     }
     throw error;

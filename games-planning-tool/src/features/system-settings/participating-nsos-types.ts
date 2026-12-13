@@ -1,12 +1,20 @@
 // No Substantial AI contribution
+import type { Season as PrismaSeason } from '@/generated/prisma/enums';
+
+export type Season = PrismaSeason;
+
 export type ParticipatingNso = {
   id: string;
   name: string;
   sport: string;
   isActive: boolean;
+  seasons: Season[];
 };
 
-export type NsoDraftRow = ParticipatingNso & { isNew?: boolean };
+export type NsoDraftRow = Omit<ParticipatingNso, 'seasons'> & {
+  seasons?: Season[];
+  isNew?: boolean;
+};
 
 export type NsoViewMode = 'view' | 'edit' | 'preview';
 
@@ -18,6 +26,7 @@ export type ParticipatingNsosDraft = {
 export type NewNso = {
   name: string;
   sport: string;
+  seasons: Season[];
 };
 
 export type NsoStatusChange = {

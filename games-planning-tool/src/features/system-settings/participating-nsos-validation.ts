@@ -3,6 +3,7 @@ import type {
   NewNso,
   NsoDraftRow,
   ParticipatingNsosDraft,
+  Season,
 } from './participating-nsos-types';
 import {
   MAX_COMBINED_DRAFT_ROWS,
@@ -10,6 +11,7 @@ import {
   MAX_NEW_NSOS,
   MAX_NSO_NAME_LENGTH,
   MAX_NSO_SPORT_LENGTH,
+  PARTICIPATING_NSO_SEASONS,
 } from './participating-nsos-constants';
 
 const uuid =
@@ -23,7 +25,19 @@ export function isValidNsoId(id: unknown): id is string {
   return typeof id === 'string' && uuid.test(id);
 }
 
-export function nsoIdentityKey(nso: NewNso): string {
+export function isValidSeason(value: unknown): value is Season {
+  return PARTICIPATING_NSO_SEASONS.some((season) => season === value);
+}
+
+export function isValidSeasons(value: unknown): value is Season[] {
+  return (
+    Array.isArray(value) &&
+    value.every(isValidSeason) &&
+    new Set(value).size === value.length
+  );
+}
+
+export function nsoIdentityKey(nso: Pick<NewNso, 'name' | 'sport'>): string {
   return JSON.stringify([
     nso.name.trim().toLowerCase(),
     nso.sport.trim().toLowerCase(),
@@ -41,6 +55,7 @@ function isDraftRow(value: unknown): value is NsoDraftRow {
     typeof value.name === 'string' &&
     typeof value.sport === 'string' &&
     typeof value.isActive === 'boolean' &&
+    (value.seasons === undefined || isValidSeasons(value.seasons)) &&
     (value.isNew === undefined || typeof value.isNew === 'boolean')
   );
 }

@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';
+import type { Season } from '@/generated/prisma/enums';
 
 type NsoReader = Pick<Prisma.TransactionClient, 'gameNso' | 'nso'>;
 const nsoFields = {
@@ -10,6 +11,7 @@ const nsoFields = {
   name: true,
   sport: true,
   isActive: true,
+  seasons: true,
 } as const;
 
 export const getNsoCategories = cache(async (): Promise<string[]> => {
@@ -46,5 +48,46 @@ export async function getNsoCatalog(db: NsoReader = prisma) {
   return db.nso.findMany({
     select: nsoFields,
     orderBy: { name: 'asc' },
+  });
+}
+
+export class NsoSeasonUpdateError extends Error {
+  constructor(
+    public readonly code: 'not_found' | 'conflict',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function updateNsoSeasons(
+  id: string,
+  previousSeasons: Season[],
+  seasons: Season[],
+) {
+  return prisma.$transaction(async (tx) => {
+    const updatedCount = await tx.nso.updateMany({
+      where: { id, seasons: { equals: previousSeasons } },
+      data: { seasons },
+    });
+    if (updatedCount.count !== 1) {
+      const current = await tx.nso.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!current) {
+        throw new NsoSeasonUpdateError('not_found', 'NSO not found.');
+      }
+      throw new NsoSeasonUpdateError(
+        'conflict',
+        'Season tags changed elsewhere. Reload the page before saving.',
+      );
+    }
+    const nso = await tx.nso.findUnique({
+      where: { id },
+      select: nsoFields,
+    });
+    if (!nso) throw new NsoSeasonUpdateError('not_found', 'NSO not found.');
+    return nso;
   });
 }

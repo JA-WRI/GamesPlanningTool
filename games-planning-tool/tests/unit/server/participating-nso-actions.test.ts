@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
     nso: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
+      findUnique: vi.fn(),
       create: vi.fn(),
       updateMany: vi.fn(),
     },
@@ -41,6 +42,7 @@ vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 
 import {
   checkNsoRemoval,
+  saveNsoSeasonTags,
   saveParticipatingNsos,
 } from '@/features/system-settings/actions/participatingNsos';
 import { Prisma } from '@/generated/prisma/client';
@@ -108,7 +110,7 @@ describe('participating NSO actions', () => {
       expect(mocks.transaction).not.toHaveBeenCalled();
     });
 
-    it('authorizes before validation and database access for both actions', async () => {
+    it('authorizes before validation and database access for every action', async () => {
       mocks.assertAdmin.mockRejectedValue(new Error('Unauthorized'));
       await expect(
         saveParticipatingNsos(-1, {
@@ -120,8 +122,38 @@ describe('participating NSO actions', () => {
       await expect(checkNsoRemoval(-1, 'invalid')).rejects.toThrow(
         'Unauthorized',
       );
+      await expect(saveNsoSeasonTags('invalid', [], [])).rejects.toThrow(
+        'Unauthorized',
+      );
       expect(mocks.transaction).not.toHaveBeenCalled();
       expect(mocks.tx.gameNso.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('validates season values and permits an empty classification', async () => {
+      expect(await saveNsoSeasonTags('invalid', [], [])).toMatchObject({
+        ok: false,
+        code: 'invalid_input',
+      });
+      expect(await saveNsoSeasonTags(oldId, [], ['Fall'])).toMatchObject({
+        ok: false,
+        code: 'invalid_input',
+      });
+      expect(
+        await saveNsoSeasonTags(oldId, [], ['Summer', 'Summer']),
+      ).toMatchObject({ ok: false, code: 'invalid_input' });
+
+      mocks.tx.nso.findUnique.mockResolvedValueOnce({
+        id: oldId,
+        name: 'Ski Canada',
+        sport: 'Skiing',
+        isActive: true,
+        seasons: [],
+      });
+      expect(await saveNsoSeasonTags(oldId, [], [])).toMatchObject({
+        ok: true,
+        nso: { seasons: [] },
+      });
+      expect(mocks.transaction).toHaveBeenCalledOnce();
     });
 
     it('rejects duplicate IDs and invalid new names without a transaction', async () => {
@@ -136,7 +168,7 @@ describe('participating NSO actions', () => {
         await saveParticipatingNsos(8, {
           originalIds: [oldId],
           existingIds: [],
-          newNsos: [{ name: ' ', sport: 'Skiing' }],
+          newNsos: [{ name: ' ', sport: 'Skiing', seasons: [] }],
         }),
       ).toMatchObject({ ok: false });
       expect(mocks.transaction).not.toHaveBeenCalled();
@@ -147,8 +179,8 @@ describe('participating NSO actions', () => {
         originalIds: [oldId],
         existingIds: [oldId],
         newNsos: [
-          { name: 'Ski Canada', sport: 'Skiing' },
-          { name: ' ski canada ', sport: 'SKIING' },
+          { name: 'Ski Canada', sport: 'Skiing', seasons: [] },
+          { name: ' ski canada ', sport: 'SKIING', seasons: [] },
         ],
       });
       expect(result).toMatchObject({
@@ -201,17 +233,20 @@ describe('participating NSO actions', () => {
               name: 'Curling',
               sport: 'Curling',
               isActive: true,
+              seasons: ['Winter'],
             },
           },
         ]);
       const result = await saveParticipatingNsos(8, {
         originalIds: [oldId],
         existingIds: [oldId, newId],
-        newNsos: [{ name: ' New Canada ', sport: ' Skiing ' }],
+        newNsos: [
+          { name: ' New Canada ', sport: ' Skiing ', seasons: ['Winter'] },
+        ],
       });
       expect(result.ok).toBe(true);
       expect(mocks.tx.nso.create).toHaveBeenCalledWith({
-        data: { name: 'New Canada', sport: 'Skiing' },
+        data: { name: 'New Canada', sport: 'Skiing', seasons: ['Winter'] },
         select: { id: true },
       });
       expect(mocks.tx.gameNso.createMany).toHaveBeenCalledWith({
@@ -320,7 +355,9 @@ describe('participating NSO actions', () => {
       const result = await saveParticipatingNsos(8, {
         originalIds: [oldId],
         existingIds: [oldId],
-        newNsos: [{ name: 'Curling Canada', sport: 'Curling' }],
+        newNsos: [
+          { name: 'Curling Canada', sport: 'Curling', seasons: [] },
+        ],
       });
       expect(result).toMatchObject({
         ok: false,
@@ -359,6 +396,7 @@ describe('participating NSO actions', () => {
                 name: 'Ski Canada',
                 sport: 'Skiing',
                 isActive: true,
+                seasons: [],
               },
             },
           ]);
@@ -411,6 +449,47 @@ describe('participating NSO actions', () => {
         where: { gameId: 8, nsoId: oldId },
         select: { id: true },
       });
+    });
+  });
+
+  describe('global NSO season tags', () => {
+    it('updates classification only when the previous tags still match', async () => {
+      const updatedNso = {
+        id: oldId,
+        name: 'Ski Canada',
+        sport: 'Skiing',
+        isActive: true,
+        seasons: ['Summer', 'Winter'],
+      };
+      mocks.tx.nso.findUnique.mockResolvedValueOnce(updatedNso);
+
+      const result = await saveNsoSeasonTags(oldId, [], ['Summer', 'Winter']);
+
+      expect(result).toEqual({ ok: true, nso: updatedNso });
+      expect(mocks.tx.nso.updateMany).toHaveBeenCalledWith({
+        where: { id: oldId, seasons: { equals: [] } },
+        data: { seasons: ['Summer', 'Winter'] },
+      });
+      expect(mocks.tx.gameNso.createMany).not.toHaveBeenCalled();
+      expect(mocks.tx.gameNso.deleteMany).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/', 'layout');
+    });
+
+    it('reports missing NSOs and conflicting classifications', async () => {
+      mocks.tx.nso.updateMany.mockResolvedValueOnce({ count: 0 });
+      mocks.tx.nso.findUnique.mockResolvedValueOnce({ id: oldId });
+      expect(await saveNsoSeasonTags(oldId, [], ['Winter'])).toMatchObject({
+        ok: false,
+        code: 'conflict',
+      });
+
+      mocks.tx.nso.updateMany.mockResolvedValueOnce({ count: 0 });
+      mocks.tx.nso.findUnique.mockResolvedValueOnce(null);
+      expect(await saveNsoSeasonTags(oldId, [], ['Winter'])).toMatchObject({
+        ok: false,
+        code: 'not_found',
+      });
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
     });
   });
 
@@ -615,7 +694,15 @@ describe('participating NSO actions', () => {
       mocks.tx.gameNso.findMany
         .mockResolvedValueOnce([{ nsoId: oldId }])
         .mockResolvedValueOnce([
-          { nso: { id: oldId, name: 'Ski', sport: 'Ski', isActive: true } },
+          {
+            nso: {
+              id: oldId,
+              name: 'Ski',
+              sport: 'Ski',
+              isActive: true,
+              seasons: [],
+            },
+          },
         ]);
       mocks.tx.nso.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
       const result = await saveParticipatingNsos(8, {
@@ -705,7 +792,7 @@ describe('participating NSO actions', () => {
         saveParticipatingNsos(8, {
           originalIds: [oldId],
           existingIds: [],
-          newNsos: [{ name: 'New Canada', sport: 'Skiing' }],
+          newNsos: [{ name: 'New Canada', sport: 'Skiing', seasons: [] }],
         }),
       ).rejects.toThrow('database write failed');
       expect(mocks.tx.gameNso.deleteMany).toHaveBeenCalled();

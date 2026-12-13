@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   checkNsoRemoval,
+  saveNsoSeasonTags,
   saveParticipatingNsos,
 } from '@/features/system-settings/actions/participatingNsos';
 import ParticipatingNsos from '@/features/system-settings/components/participating-nsos/ParticipatingNsos';
@@ -20,25 +21,59 @@ import { useParticipatingNsos } from '@/features/system-settings/hooks/usePartic
 import UnsavedChangesGuard from '@/components/system-settings/UnsavedChangesGuard';
 import DraftNavigationGuard from '@/components/commons/DraftNavigationGuard';
 import { deleteDraftDocument, saveDraftDocument } from '@/lib/draft-actions';
-import type { ParticipatingNsosDraft } from '@/features/system-settings/participating-nsos-types';
+import type {
+  ParticipatingNso,
+  ParticipatingNsosDraft,
+} from '@/features/system-settings/participating-nsos-types';
 import LoadingParticipatingNsos from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/loading';
 import ParticipatingNsosError from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/error';
 
-const nsos = [
-  { id: '1', name: 'Alpine Canada', sport: 'Alpine Skiing', isActive: true },
-  { id: '2', name: 'Biathlon Canada', sport: 'Biathlon', isActive: false },
+const nsos: ParticipatingNso[] = [
+  {
+    id: '1',
+    name: 'Alpine Canada',
+    sport: 'Alpine Skiing',
+    isActive: true,
+    seasons: ['Summer'],
+  },
+  {
+    id: '2',
+    name: 'Biathlon Canada',
+    sport: 'Biathlon',
+    isActive: false,
+    seasons: [],
+  },
 ];
-const catalog = [
+const catalog: ParticipatingNso[] = [
   nsos[0],
-  { id: '3', name: 'Curling Canada', sport: 'Curling', isActive: true },
-  { id: '4', name: 'Inactive Canada', sport: 'Skating', isActive: false },
-  { id: '5', name: 'Rowing Canada', sport: 'Rowing', isActive: true },
+  {
+    id: '3',
+    name: 'Curling Canada',
+    sport: 'Curling',
+    isActive: true,
+    seasons: ['Summer', 'Winter'],
+  },
+  {
+    id: '4',
+    name: 'Inactive Canada',
+    sport: 'Skating',
+    isActive: false,
+    seasons: [],
+  },
+  {
+    id: '5',
+    name: 'Rowing Canada',
+    sport: 'Rowing',
+    isActive: true,
+    seasons: ['Winter'],
+  },
   nsos[1],
 ];
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/features/system-settings/actions/participatingNsos', () => ({
   checkNsoRemoval: vi.fn(),
+  saveNsoSeasonTags: vi.fn(),
   saveParticipatingNsos: vi.fn(),
 }));
 vi.mock('@/lib/draft-actions', () => ({
@@ -49,13 +84,14 @@ vi.mock('@/lib/draft-actions', () => ({
 function renderNsos(
   initialNsos = nsos,
   initialDraft: ParticipatingNsosDraft | null = null,
+  initialNsoCatalog = catalog,
 ) {
   return render(
     <ParticipatingNsos
       gameId={8}
       gameName="Test Games"
       initialNsos={initialNsos}
-      initialNsoCatalog={catalog}
+      initialNsoCatalog={initialNsoCatalog}
       initialDraft={initialDraft}
       draftKey="admin:participating-nsos:8"
     />,
@@ -266,7 +302,7 @@ describe('Participating NSOs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(
       screen.getByText('No NSOs participate in this Game yet.').closest('td'),
-    ).toHaveAttribute('colspan', '4');
+    ).toHaveAttribute('colspan', '5');
   });
 
   it('keeps the participant when the removal check fails or rejects', async () => {
@@ -808,6 +844,160 @@ describe('Participating NSOs', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('displays season tags and updates global tags independently of the membership draft', async () => {
+    const updatedNso: ParticipatingNso = {
+      ...catalog[3],
+      seasons: ['Summer'],
+    };
+    vi.mocked(saveNsoSeasonTags).mockResolvedValueOnce({
+      ok: true,
+      nso: updatedNso,
+    });
+    renderNsos();
+    expect(screen.getByText('Summer')).toBeInTheDocument();
+    expect(screen.getByText('Unclassified')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Edit season tags for Inactive Canada',
+      }),
+    );
+    expect(
+      screen.getByText(/global and affect all Games/i),
+    ).toBeInTheDocument();
+    const summerCheckbox = screen.getByRole('checkbox', {
+      name: 'Summer season',
+    });
+    expect(summerCheckbox).not.toBeChecked();
+    fireEvent.click(summerCheckbox);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Edit season tags for Inactive Canada',
+      }),
+    );
+    expect(
+      screen.getByRole('checkbox', { name: 'Summer season' }),
+    ).not.toBeChecked();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Summer season' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Season Tags' }));
+
+    await waitFor(() =>
+      expect(saveNsoSeasonTags).toHaveBeenCalledWith(
+        '4',
+        [],
+        ['Summer'],
+      ),
+    );
+    const updatedInactiveRow = screen
+      .getByRole('button', { name: 'Edit season tags for Inactive Canada' })
+      .closest('div.grid');
+    expect(within(updatedInactiveRow!).getByText('Summer')).toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
+  it('keeps the season editor open and reports database failures', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(saveNsoSeasonTags).mockRejectedValueOnce(
+      new Error('Database unavailable'),
+    );
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Edit season tags for Inactive Canada',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save Season Tags' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not save season tags. Please try again.',
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Edit NSO Season Tags' }),
+    ).toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
+  it('season-selects the full eligible catalog, deduplicates both-season NSOs, and cancels without staging', async () => {
+    const inactiveSummer: ParticipatingNso = {
+      ...catalog[3],
+      seasons: ['Summer'],
+    };
+    const unclassified = {
+      id: '6',
+      name: 'Unclassified Canada',
+      sport: 'Unclassified',
+      isActive: true,
+      seasons: [],
+    };
+    renderNsos(nsos, null, [
+      ...catalog.slice(0, 3),
+      inactiveSummer,
+      catalog[4],
+      unclassified,
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add NSO to Game' });
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Search available NSOs by name or sport',
+      }),
+      { target: { value: 'unclassified' } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Select all Summer' }),
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Add 1 to draft' }),
+    ).toBeEnabled();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Select all Winter' }),
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Add 2 to draft' }),
+    ).toBeEnabled();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Clear selection' }),
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Add 0 to draft' }),
+    ).toBeDisabled();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Select all Summer' }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Select all Winter' }),
+    );
+
+    fireEvent.change(
+      within(dialog).getByRole('textbox', {
+        name: 'Search available NSOs by name or sport',
+      }),
+      { target: { value: 'curling' } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', {
+        name: 'Select Curling Canada, Curling',
+      }),
+    );
+    expect(
+      within(dialog).getByRole('button', { name: 'Add 1 to draft' }),
+    ).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText('Curling Canada')).not.toBeInTheDocument();
+    expect(screen.queryByText('Rowing Canada')).not.toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
   it('selects multiple eligible NSOs across searches and stages them before saving', async () => {
     vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
       ok: true,
@@ -818,11 +1008,21 @@ describe('Participating NSOs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
     const dialog = screen.getByRole('dialog', { name: 'Add NSO to Game' });
-    expect(within(dialog).queryByText('Alpine Canada')).not.toBeInTheDocument();
-    expect(within(dialog).queryByText('Biathlon Canada')).not.toBeInTheDocument();
     expect(
-      within(dialog).queryByText('Inactive Canada'),
-    ).not.toBeInTheDocument();
+      within(dialog).getByRole('checkbox', {
+        name: 'Select Alpine Canada, Alpine Skiing',
+      }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole('checkbox', {
+        name: 'Select Biathlon Canada, Biathlon',
+      }),
+    ).toBeDisabled();
+    expect(
+      within(dialog).getByRole('checkbox', {
+        name: 'Select Inactive Canada, Skating',
+      }),
+    ).toBeDisabled();
     const search = within(dialog).getByRole('textbox', {
       name: 'Search available NSOs by name or sport',
     });
@@ -957,9 +1157,64 @@ describe('Participating NSOs', () => {
       8,
       expect.objectContaining({
         existingIds: ['1', '2', '3'],
-        newNsos: [{ name: 'New Canada', sport: 'New Sport' }],
+      newNsos: [{ name: 'New Canada', sport: 'New Sport', seasons: [] }],
       }),
     );
+  });
+
+  it('stages new NSO season tags and persists them only with Save Changes', async () => {
+    vi.mocked(saveParticipatingNsos).mockResolvedValueOnce({
+      ok: true,
+      nsos,
+      catalog,
+    });
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create new NSO' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'NSO name' }), {
+      target: { value: 'New Winter Summer NSO' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
+      target: { value: 'Combined Sport' },
+    });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Summer season' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Winter season' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to draft' }));
+
+    expect(screen.getByText('New Winter Summer NSO')).toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(saveDraftDocument).toHaveBeenCalledWith(
+        'admin:participating-nsos:8',
+        expect.objectContaining({
+          draftNsos: expect.arrayContaining([
+            expect.objectContaining({
+              name: 'New Winter Summer NSO',
+              seasons: ['Summer', 'Winter'],
+            }),
+          ]),
+        }),
+        1,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() =>
+      expect(saveParticipatingNsos).toHaveBeenCalledWith(
+        8,
+        expect.objectContaining({
+          newNsos: [
+            {
+              name: 'New Winter Summer NSO',
+              sport: 'Combined Sport',
+              seasons: ['Summer', 'Winter'],
+            },
+          ],
+        }),
+      ),
+    );
+    expect(saveNsoSeasonTags).not.toHaveBeenCalled();
   });
 
   it('discards a newly drafted NSO without creating anything', async () => {

@@ -18,6 +18,7 @@ vi.mock('@/server/queries/nsos', () => ({
 vi.mock('@/server/queries/games', () => ({ getGameById }));
 vi.mock('@/features/system-settings/actions/participatingNsos', () => ({
   checkNsoRemoval: vi.fn(),
+  saveNsoSeasonTags: vi.fn(),
   saveParticipatingNsos: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
@@ -28,6 +29,9 @@ vi.mock('next/navigation', () => ({
 
 import ParticipatingNsosPage from '@/app/(application)/admin/system-settings/[gameId]/participating-nsos/page';
 import { getDraftDocumentState } from '@/lib/draft-actions';
+import type {
+  ParticipatingNso,
+} from '@/features/system-settings/participating-nsos-types';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -45,16 +49,23 @@ describe('Participating NSOs page', () => {
   });
 
   it('loads the NSOs for the Game in the route', async () => {
-    const nsos = [
-      { id: '1', name: 'Ski Canada', sport: 'Skiing', isActive: true },
+    const nsos: ParticipatingNso[] = [
+      {
+        id: '1',
+        name: 'Ski Canada',
+        sport: 'Skiing',
+        isActive: true,
+        seasons: ['Summer'],
+      },
     ];
-    const catalog = [
+    const catalog: ParticipatingNso[] = [
       ...nsos,
       {
         id: '2',
         name: 'Inactive Outside Game',
         sport: 'Rowing',
         isActive: false,
+        seasons: [],
       },
     ];
     getParticipatingNsos.mockResolvedValueOnce(nsos);
@@ -78,15 +89,22 @@ describe('Participating NSOs page', () => {
   });
 
   it('passes the user-scoped Game draft to the component', async () => {
-    const row = {
+    const row: ParticipatingNso = {
       id: '11111111-1111-4111-8111-111111111111',
       name: 'Ski Canada',
       sport: 'Skiing',
       isActive: true,
+      seasons: ['Summer'],
+    };
+    const legacyRow = {
+      id: row.id,
+      name: row.name,
+      sport: row.sport,
+      isActive: true,
     };
     const draft = {
-      savedNsos: [row],
-      draftNsos: [{ ...row, isActive: false }],
+      savedNsos: [legacyRow],
+      draftNsos: [{ ...legacyRow, isActive: false }],
     };
     getParticipatingNsos.mockResolvedValueOnce([row]);
     getNsoCatalog.mockResolvedValueOnce([row]);

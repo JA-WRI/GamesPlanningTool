@@ -1,6 +1,7 @@
 // AI Contribution: above 50% AI-Generated
 import { Pencil, Trash2 } from 'lucide-react';
 import type { NsoDraftRow } from '../../participating-nsos-types';
+import NsoSeasonTags from './NsoSeasonTags';
 
 export default function NsoTable({
   nsos,
@@ -31,6 +32,9 @@ export default function NsoTable({
               Sport
             </th>
             <th scope="col" className="px-4 py-3">
+              Seasons
+            </th>
+            <th scope="col" className="px-4 py-3">
               Status
             </th>
             {canEdit && (
@@ -45,6 +49,9 @@ export default function NsoTable({
             <tr key={nso.id} className="border-t border-black/15">
               <td className="px-4 py-3">{nso.name}</td>
               <td className="px-4 py-3">{nso.sport}</td>
+              <td className="px-4 py-3">
+                <NsoSeasonTags seasons={nso.seasons} />
+              </td>
               <td className="px-4 py-3">
                 <span
                   className={`inline-block rounded px-3 py-1 text-xs ${nso.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-600'}`}
@@ -86,7 +93,7 @@ export default function NsoTable({
           {nsos.length === 0 && (
             <tr>
               <td
-                colSpan={canEdit ? 4 : 3}
+                colSpan={canEdit ? 5 : 4}
                 className="text-muted px-4 py-6 text-center"
               >
                 {hasParticipants

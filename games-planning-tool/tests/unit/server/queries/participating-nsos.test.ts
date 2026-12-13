@@ -16,8 +16,20 @@ beforeEach(() => vi.resetAllMocks());
 describe('getParticipatingNsos', () => {
   it('returns active and inactive NSOs belonging to the requested Game', async () => {
     const nsos = [
-      { id: '1', name: 'Alpine Canada', sport: 'Skiing', isActive: true },
-      { id: '2', name: 'Biathlon Canada', sport: 'Biathlon', isActive: false },
+      {
+        id: '1',
+        name: 'Alpine Canada',
+        sport: 'Skiing',
+        isActive: true,
+        seasons: ['Summer'],
+      },
+      {
+        id: '2',
+        name: 'Biathlon Canada',
+        sport: 'Biathlon',
+        isActive: false,
+        seasons: ['Winter'],
+      },
     ];
     findMany.mockResolvedValueOnce(nsos.map((nso) => ({ nso })) as never);
 
@@ -25,7 +37,15 @@ describe('getParticipatingNsos', () => {
     expect(findMany).toHaveBeenCalledWith({
       where: { gameId: 8 },
       select: {
-        nso: { select: { id: true, name: true, sport: true, isActive: true } },
+        nso: {
+          select: {
+            id: true,
+            name: true,
+            sport: true,
+            isActive: true,
+            seasons: true,
+          },
+        },
       },
       orderBy: { nso: { name: 'asc' } },
     });

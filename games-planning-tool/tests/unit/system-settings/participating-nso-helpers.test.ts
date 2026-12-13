@@ -4,6 +4,7 @@ import {
   filterNsos,
   getMembershipChanges,
   hasDraftConflict,
+  restoreDraftSeasons,
   sameNsoIdentity,
   sameNsos,
 } from '@/features/system-settings/lib/participatingNsosLogic';
@@ -57,6 +58,24 @@ describe('participating NSO helpers', () => {
     expect(
       isParticipatingNsosDraft({ savedNsos: [alpine], draftNsos: [alpine] }),
     ).toBe(true);
+    expect(
+      isParticipatingNsosDraft({
+        savedNsos: [alpine],
+        draftNsos: [{ ...alpine, seasons: [] }],
+      }),
+    ).toBe(true);
+    expect(
+      isParticipatingNsosDraft({
+        savedNsos: [alpine],
+        draftNsos: [{ ...alpine, seasons: ['Summer', 'Summer'] }],
+      }),
+    ).toBe(false);
+    expect(
+      isParticipatingNsosDraft({
+        savedNsos: [alpine],
+        draftNsos: [{ ...alpine, seasons: ['Fall'] }],
+      }),
+    ).toBe(false);
   });
 
   it('accepts the configured combined row and individual membership limits', () => {
@@ -158,11 +177,28 @@ describe('participating NSO helpers', () => {
     ).toEqual({
       originalIds: [alpine.id, biathlon.id],
       existingIds: [alpine.id, curling.id],
-      newNsos: [{ name: 'New NSO', sport: 'Sport' }],
+      newNsos: [{ name: 'New NSO', sport: 'Sport', seasons: [] }],
       statusChanges: [
         { id: alpine.id, previousIsActive: true, isActive: false },
       ],
     });
+  });
+
+  it('restores legacy new rows as unclassified and refreshes existing tags from the catalog', () => {
+    const restored = restoreDraftSeasons(
+      {
+        savedNsos: [{ ...alpine, seasons: ['Winter'] }],
+        draftNsos: [
+          { ...alpine, seasons: ['Winter'] },
+          draftRow('44444444-4444-4444-8444-444444444444', true),
+        ],
+      },
+      [{ ...alpine, seasons: ['Summer'] }],
+    );
+
+    expect(restored.savedNsos[0].seasons).toEqual(['Summer']);
+    expect(restored.draftNsos[0].seasons).toEqual(['Summer']);
+    expect(restored.draftNsos[1].seasons).toEqual([]);
   });
 
   it('compares row values independent of ordering, including status changes', () => {

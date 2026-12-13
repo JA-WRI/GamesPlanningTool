@@ -5,6 +5,7 @@ import type {
   NsoMembershipChanges,
   ParticipatingNsosDraft,
   ParticipatingNso,
+  Season,
 } from '../participating-nsos-types';
 import { nsoIdentityKey } from '../participating-nsos-validation';
 
@@ -27,13 +28,42 @@ export function sameNsos(
         matchingRow !== undefined &&
         row.name === matchingRow.name &&
         row.sport === matchingRow.sport &&
-        row.isActive === matchingRow.isActive
+        row.isActive === matchingRow.isActive &&
+        sameSeasons(row.seasons ?? [], matchingRow.seasons ?? [])
       );
     })
   );
 }
 
-export function sameNsoIdentity(left: NewNso, right: NewNso): boolean {
+function sameSeasons(first: Season[], second: Season[]): boolean {
+  return (
+    first.length === second.length &&
+    first.every((season) => second.includes(season))
+  );
+}
+
+export function restoreDraftSeasons(
+  draft: ParticipatingNsosDraft,
+  catalog: ParticipatingNso[],
+): ParticipatingNsosDraft {
+  const catalogById = new Map(
+    catalog.map((nso) => [nso.id.toLowerCase(), nso]),
+  );
+  const refreshRow = (row: NsoDraftRow): NsoDraftRow => {
+    if (row.isNew) return { ...row, seasons: row.seasons ?? [] };
+    const persisted = catalogById.get(row.id.toLowerCase());
+    return { ...row, seasons: persisted?.seasons ?? [] };
+  };
+  return {
+    savedNsos: draft.savedNsos.map(refreshRow),
+    draftNsos: draft.draftNsos.map(refreshRow),
+  };
+}
+
+export function sameNsoIdentity(
+  left: Pick<NewNso, 'name' | 'sport'>,
+  right: Pick<NewNso, 'name' | 'sport'>,
+): boolean {
   return nsoIdentityKey(left) === nsoIdentityKey(right);
 }
 
@@ -59,7 +89,11 @@ export function getMembershipChanges(
     existingIds: draftRows.filter((nso) => !nso.isNew).map((nso) => nso.id),
     newNsos: draftRows
       .filter((nso) => nso.isNew)
-      .map(({ name, sport }) => ({ name, sport })),
+      .map(({ name, sport, seasons }) => ({
+        name,
+        sport,
+        seasons: seasons ?? [],
+      })),
     statusChanges: baseline.flatMap((saved) => {
       const draft = draftById.get(saved.id);
       return draft && draft.isActive !== saved.isActive

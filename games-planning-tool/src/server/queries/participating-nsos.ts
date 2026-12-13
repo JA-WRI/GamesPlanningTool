@@ -319,7 +319,7 @@ async function saveMembershipChanges(
   const addedIds = [...added];
   for (const nso of newNsos) {
     const created = await tx.nso.create({
-      data: { name: nso.name, sport: nso.sport },
+      data: { name: nso.name, sport: nso.sport, seasons: nso.seasons },
       select: { id: true },
     });
     addedIds.push(created.id);

@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useDraftAutosave';
 import {
   checkNsoRemoval,
+  saveNsoSeasonTags,
   saveParticipatingNsos,
 } from '../actions/participatingNsos';
 import type {
@@ -22,8 +23,28 @@ import {
   copyNsos,
   getMembershipChanges,
   hasDraftConflict,
+  restoreDraftSeasons,
   sameNsos,
 } from '../lib/participatingNsosLogic';
+
+function replaceNsoSeasons(
+  rows: ParticipatingNso[],
+  updatedNso: ParticipatingNso,
+): ParticipatingNso[];
+function replaceNsoSeasons(
+  rows: NsoDraftRow[],
+  updatedNso: ParticipatingNso,
+): NsoDraftRow[];
+function replaceNsoSeasons(
+  rows: (ParticipatingNso | NsoDraftRow)[],
+  updatedNso: ParticipatingNso,
+): (ParticipatingNso | NsoDraftRow)[] {
+  return rows.map((row) => ({
+    ...row,
+    seasons:
+      row.id === updatedNso.id ? updatedNso.seasons : (row.seasons ?? []),
+  }));
+}
 
 export function useParticipatingNsos({
   gameId,
@@ -41,12 +62,15 @@ export function useParticipatingNsos({
   draftKey: string;
 }) {
   const router = useRouter();
+  const restoredDraft = initialDraft
+    ? restoreDraftSeasons(initialDraft, initialNsoCatalog)
+    : null;
   const [committedNsos, setCommittedNsos] = useState(initialNsos);
   const [draftBaseline, setDraftBaseline] = useState(
-    initialDraft?.savedNsos ?? initialNsos,
+    restoredDraft?.savedNsos ?? initialNsos,
   );
   const [draftRows, setDraftRows] = useState(() =>
-    copyNsos(initialDraft?.draftNsos ?? initialNsos),
+    copyNsos(restoredDraft?.draftNsos ?? initialNsos),
   );
   const [nsoCatalog, setNsoCatalog] = useState(initialNsoCatalog);
   const [viewMode, setViewMode] = useState<NsoViewMode>('view');
@@ -156,6 +180,32 @@ export function useParticipatingNsos({
     };
     setDraftRows((previous) => appendUniqueRows(previous, [newRow]));
     setError('');
+  }
+
+  async function updateSeasonTags(
+    id: string,
+    previousSeasons: ParticipatingNso['seasons'],
+    seasons: ParticipatingNso['seasons'],
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+      const result = await saveNsoSeasonTags(id, previousSeasons, seasons);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+      setNsoCatalog((previous) => replaceNsoSeasons(previous, result.nso));
+      setCommittedNsos((previous) =>
+        replaceNsoSeasons(previous, result.nso),
+      );
+      setDraftBaseline((previous) =>
+        replaceNsoSeasons(previous, result.nso),
+      );
+      setDraftRows((previous) => replaceNsoSeasons(previous, result.nso));
+      return { ok: true };
+    } catch (error) {
+      console.error('Failed to update NSO season tags:', error);
+      const message = 'Could not save season tags. Please try again.';
+      return { ok: false, error: message };
+    }
   }
 
   async function removeNso(nso: NsoDraftRow) {
@@ -288,6 +338,7 @@ export function useParticipatingNsos({
     statusMessage,
     addNsos,
     createNso,
+    updateSeasonTags,
     removeNso,
     changeStatus,
     discardDraft,

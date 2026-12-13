@@ -2,6 +2,7 @@
 import {
   isValidGameId,
   isValidNsoId,
+  isValidSeasons,
   nsoIdentityKey,
 } from '@/features/system-settings/participating-nsos-validation';
 import {
@@ -69,6 +70,13 @@ function validateNewNsos(items: unknown[]): NewNso[] {
         'NSO name and sport are required.',
       );
     }
+    const seasons = nso.seasons === undefined ? [] : nso.seasons;
+    if (!isValidSeasons(seasons)) {
+      throw new NsoMembershipError(
+        'invalid_input',
+        'Invalid NSO season classifications.',
+      );
+    }
     const name = nso.name.trim();
     const sport = nso.sport.trim();
     if (
@@ -90,7 +98,11 @@ function validateNewNsos(items: unknown[]): NewNso[] {
         'Duplicate new NSO name and sport.',
       );
     identities.add(key);
-    return { name, sport };
+    return {
+      name,
+      sport,
+      seasons,
+    };
   });
 }
 
