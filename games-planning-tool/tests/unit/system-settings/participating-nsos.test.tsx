@@ -16,7 +16,7 @@ import {
   saveParticipatingNsos,
 } from '@/features/system-settings/actions/participatingNsos';
 import ParticipatingNsos from '@/features/system-settings/components/participating-nsos/ParticipatingNsos';
-import { useParticipatingNsos } from '@/features/system-settings/components/participating-nsos/useParticipatingNsos';
+import { useParticipatingNsos } from '@/features/system-settings/hooks/useParticipatingNsos';
 import UnsavedChangesGuard from '@/components/system-settings/UnsavedChangesGuard';
 import DraftNavigationGuard from '@/components/commons/DraftNavigationGuard';
 import { deleteDraftDocument, saveDraftDocument } from '@/lib/draft-actions';

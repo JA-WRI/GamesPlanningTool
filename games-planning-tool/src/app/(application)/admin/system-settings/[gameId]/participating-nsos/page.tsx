@@ -5,8 +5,10 @@ import { getGameById } from '@/server/queries/games';
 import ParticipatingNsos from '@/features/system-settings/components/participating-nsos/ParticipatingNsos';
 import { getDraftDocumentState } from '@/lib/draft-actions';
 import { DRAFT_SCHEMA_VERSION, draftKeys } from '@/lib/draft-keys';
-import { isParticipatingNsosDraft } from '@/features/system-settings/participating-nsos-types';
-import { isValidGameId } from '@/features/system-settings/participating-nsos-validation';
+import {
+  isParticipatingNsosDraft,
+  isValidGameId,
+} from '@/features/system-settings/participating-nsos-validation';
 
 export default async function ParticipatingNsosPage({
   params,

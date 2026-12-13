@@ -4,6 +4,13 @@ import {
   isValidNsoId,
   nsoIdentityKey,
 } from '@/features/system-settings/participating-nsos-validation';
+import {
+  MAX_NEW_NSOS,
+  MAX_NSO_NAME_LENGTH,
+  MAX_NSO_SPORT_LENGTH,
+  MAX_STATUS_CHANGES,
+  MAX_EXISTING_MEMBERSHIP_IDS,
+} from '@/features/system-settings/participating-nsos-constants';
 import type {
   NewNso,
   NsoMembershipChanges,
@@ -35,7 +42,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function validateIds(ids: unknown): string[] {
   if (
     !Array.isArray(ids) ||
-    ids.length > 1000 ||
+    ids.length > MAX_EXISTING_MEMBERSHIP_IDS ||
     !ids.every(isValidNsoId) ||
     new Set(ids.map((id) => id.toLowerCase())).size !== ids.length
   ) {
@@ -48,7 +55,7 @@ function validateIds(ids: unknown): string[] {
 }
 
 function validateNewNsos(items: unknown[]): NewNso[] {
-  if (items.length > 1000)
+  if (items.length > MAX_NEW_NSOS)
     throw new NsoMembershipError('invalid_input', 'Too many new NSOs.');
   const identities = new Set<string>();
   return items.map((nso) => {
@@ -64,10 +71,16 @@ function validateNewNsos(items: unknown[]): NewNso[] {
     }
     const name = nso.name.trim();
     const sport = nso.sport.trim();
-    if (!name || !sport || name.length > 255 || sport.length > 255) {
+    if (
+      !name ||
+      !sport ||
+      name.length > MAX_NSO_NAME_LENGTH ||
+      sport.length > MAX_NSO_SPORT_LENGTH
+    ) {
       throw new NsoMembershipError(
         'invalid_input',
-        'NSO name and sport are required and must be at most 255 characters.',
+        `NSO name (max ${MAX_NSO_NAME_LENGTH}) and sport ` +
+          `(max ${MAX_NSO_SPORT_LENGTH}) are required.`,
       );
     }
     const key = nsoIdentityKey({ name, sport });
@@ -86,7 +99,7 @@ function validateStatusChanges(
   originalIds: string[],
   existingIds: string[],
 ): NsoStatusChange[] {
-  if (items.length > 1000)
+  if (items.length > MAX_STATUS_CHANGES)
     throw new NsoMembershipError(
       'invalid_input',
       'Too many NSO status changes.',

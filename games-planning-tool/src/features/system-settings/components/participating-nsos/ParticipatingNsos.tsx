@@ -11,9 +11,9 @@ import type {
 import AddNsoDialog from './AddNsoDialog';
 import NsoTable from './NsoTable';
 import NsoToolbar from './NsoToolbar';
-import { filterNsos } from './participatingNsoHelpers';
+import { filterNsos } from '../../lib/participatingNsosLogic';
 import RemovalWarningDialog from './RemovalWarningDialog';
-import { useParticipatingNsos } from './useParticipatingNsos';
+import { useParticipatingNsos } from '../../hooks/useParticipatingNsos';
 
 export default function ParticipatingNsos({
   gameId,
@@ -93,7 +93,7 @@ export default function ParticipatingNsos({
           </p>
         )}
         {canEdit && (
-          <p className="text-sm text-gray-600">
+          <p className="text-muted text-sm">
             NSO status changes apply across all Games. Save new memberships
             before changing their status.
           </p>

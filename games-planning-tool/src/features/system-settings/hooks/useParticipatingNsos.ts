@@ -10,20 +10,20 @@ import {
 import {
   checkNsoRemoval,
   saveParticipatingNsos,
-} from '../../actions/participatingNsos';
+} from '../actions/participatingNsos';
 import type {
   NewNso,
   NsoDraftRow,
   NsoViewMode,
   ParticipatingNso,
   ParticipatingNsosDraft,
-} from '../../participating-nsos-types';
+} from '../participating-nsos-types';
 import {
   copyNsos,
   getMembershipChanges,
   hasDraftConflict,
   sameNsos,
-} from './participatingNsoHelpers';
+} from '../lib/participatingNsosLogic';
 
 export function useParticipatingNsos({
   gameId,

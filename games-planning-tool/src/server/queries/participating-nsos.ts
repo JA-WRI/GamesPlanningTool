@@ -9,7 +9,7 @@ import type {
   NsoStatusChange,
   NewNso,
 } from '@/features/system-settings/participating-nsos-types';
-import { NsoMembershipError } from '@/server/participating-nsos-validation';
+import { NsoMembershipError } from '@/server/validation/nso-membership-validation';
 import { getActiveNsos, getParticipatingNsos } from './nsos';
 
 type NsoDataClient = Pick<
@@ -17,43 +17,90 @@ type NsoDataClient = Pick<
   'gameNso' | 'traveler' | 'gameMember' | 'contact' | 'pgtcDiscipline' | 'draft'
 >;
 
-function relevantDraftKey(scopeKey: string, gameId: number, nsoId: string) {
-  const [role, userId, scopeNsoId, ...parts] = scopeKey.split(':');
-  const uuid =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  if (
-    !['admin', 'coc', 'nso'].includes(role) ||
-    !(uuid.test(userId) || (role === 'admin' && userId === 'dev-admin')) ||
-    !(scopeNsoId === 'all' || uuid.test(scopeNsoId)) ||
-    (role === 'nso' && scopeNsoId.toLowerCase() !== nsoId.toLowerCase())
-  )
-    return false;
+const SCOPE_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VALID_SCOPE_ROLES = new Set(['admin', 'coc', 'nso']);
 
-  const game = String(gameId);
-  const sameGame = (value: string | undefined) =>
-    value !== undefined && /^\d+$/.test(value) && Number(value) === gameId;
-  const sameNso = (value: string | undefined) =>
-    value?.toLowerCase() === nsoId.toLowerCase();
+function isValidScopeUser(role: string, userId: string): boolean {
+  return (
+    SCOPE_UUID.test(userId) ||
+    (role === 'admin' && userId === 'dev-admin')
+  );
+}
+
+function isValidScopeNso(role: string, nsoScope: string, nsoId: string) {
+  return (
+    (nsoScope === 'all' || SCOPE_UUID.test(nsoScope)) &&
+    (role !== 'nso' || nsoScope.toLowerCase() === nsoId.toLowerCase())
+  );
+}
+
+function getDraftKeyFromValidScope(
+  scopeKey: string,
+  nsoId: string,
+): string | null {
+  const [role, userId, nsoScope, ...draftParts] = scopeKey.split(':');
+  if (
+    !VALID_SCOPE_ROLES.has(role) ||
+    !isValidScopeUser(role, userId) ||
+    !isValidScopeNso(role, nsoScope, nsoId) ||
+    draftParts.length === 0
+  ) {
+    return null;
+  }
+  return draftParts.join(':');
+}
+
+function sameGameId(value: string | undefined, gameId: number): boolean {
+  return value !== undefined && /^\d+$/.test(value) && Number(value) === gameId;
+}
+
+function sameNsoId(value: string | undefined, nsoId: string): boolean {
+  return value?.toLowerCase() === nsoId.toLowerCase();
+}
+
+function normalizeContactOrTeamJourneyKey(
+  parts: string[],
+  gameId: number,
+  nsoId: string,
+): string | null {
   const normalized = [...parts];
   if (
     parts[0] === 'contacts' &&
     parts.length === 4 &&
-    sameGame(parts[2]) &&
-    sameNso(parts[3])
+    sameGameId(parts[2], gameId) &&
+    sameNsoId(parts[3], nsoId)
   ) {
-    normalized[2] = game;
+    normalized[2] = String(gameId);
     normalized[3] = nsoId;
   } else if (
     parts[0] === 'team-journey' &&
     parts.length === 4 &&
-    sameGame(parts[1]) &&
-    sameNso(parts[2])
+    sameGameId(parts[1], gameId) &&
+    sameNsoId(parts[2], nsoId)
   ) {
-    normalized[1] = game;
+    normalized[1] = String(gameId);
     normalized[2] = nsoId;
+  } else {
+    return null;
   }
-  const key = normalized.join(':');
-  const keys = [
+  return normalized.join(':');
+}
+
+function hasRegisteredContactOrJourneyDraft(
+  parts: string[],
+  gameId: number,
+  nsoId: string,
+): boolean {
+  const normalizedKey = normalizeContactOrTeamJourneyKey(
+    parts,
+    gameId,
+    nsoId,
+  );
+  if (normalizedKey === null) return false;
+
+  const game = String(gameId);
+  const supportedKeys = [
     draftKeys.nsoContacts(game, nsoId),
     draftKeys.pgtcDisciplines(game, nsoId),
     draftKeys.teamJourneyEstimate(game, nsoId),
@@ -63,15 +110,36 @@ function relevantDraftKey(scopeKey: string, gameId: number, nsoId: string) {
     draftKeys.teamJourneyEstimateNotes(game, nsoId),
     draftKeys.teamJourneyDisciplineNotes(game, nsoId),
   ];
-  if (keys.includes(key)) return true;
+  return supportedKeys.includes(normalizedKey);
+}
+
+function isSupportedCalculatorDraft(
+  parts: string[],
+  gameId: number,
+  nsoId: string,
+): boolean {
   const [prefix, calculatorId, kind, draftGame, draftNso, ...extra] = parts;
   return (
     prefix === 'calculator' &&
     calculatorId === '1' &&
     (kind === 'travelers' || kind === 'estimated-costs') &&
-    sameGame(draftGame) &&
-    sameNso(draftNso) &&
+    sameGameId(draftGame, gameId) &&
+    sameNsoId(draftNso, nsoId) &&
     extra.length === 0
+  );
+}
+
+export function isRelevantDraftKey(
+  scopeKey: string,
+  gameId: number,
+  nsoId: string,
+): boolean {
+  const draftKey = getDraftKeyFromValidScope(scopeKey, nsoId);
+  if (draftKey === null) return false;
+  const parts = draftKey.split(':');
+  return (
+    hasRegisteredContactOrJourneyDraft(parts, gameId, nsoId) ||
+    isSupportedCalculatorDraft(parts, gameId, nsoId)
   );
 }
 
@@ -128,7 +196,7 @@ export async function hasNsoPlanningData(
     select: { scopeKey: true },
   });
   return drafts.some(({ scopeKey }) =>
-    relevantDraftKey(scopeKey, gameId, nsoId),
+    isRelevantDraftKey(scopeKey, gameId, nsoId),
   );
 }
 

@@ -12,7 +12,7 @@ import {
 import {
   NsoMembershipError,
   validateMembershipChanges,
-} from '@/server/participating-nsos-validation';
+} from '@/server/validation/nso-membership-validation';
 import { isValidGameId, isValidNsoId } from '../participating-nsos-validation';
 import type { NsoMembershipChanges } from '../participating-nsos-types';
 

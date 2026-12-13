@@ -11,7 +11,11 @@ import {
 } from '@mui/material';
 import SearchBar from '@/components/commons/SearchBar';
 import type { NewNso, ParticipatingNso } from '../../participating-nsos-types';
-import { filterNsos, sameNsoIdentity } from './participatingNsoHelpers';
+import { filterNsos, sameNsoIdentity } from '../../lib/participatingNsosLogic';
+import {
+  MAX_NSO_NAME_LENGTH,
+  MAX_NSO_SPORT_LENGTH,
+} from '../../participating-nsos-constants';
 
 export default function AddNsoDialog({
   open,
@@ -131,7 +135,7 @@ export default function AddNsoDialog({
               <input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                maxLength={255}
+                maxLength={MAX_NSO_NAME_LENGTH}
                 required
                 className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
               />
@@ -141,7 +145,7 @@ export default function AddNsoDialog({
               <input
                 value={sport}
                 onChange={(event) => setSport(event.target.value)}
-                maxLength={255}
+                maxLength={MAX_NSO_SPORT_LENGTH}
                 required
                 className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2"
               />

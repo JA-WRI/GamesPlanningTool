@@ -5,24 +5,29 @@ import type {
   NsoMembershipChanges,
   ParticipatingNsosDraft,
   ParticipatingNso,
-} from '../../participating-nsos-types';
-import { nsoIdentityKey } from '../../participating-nsos-validation';
+} from '../participating-nsos-types';
+import { nsoIdentityKey } from '../participating-nsos-validation';
 
 export function copyNsos(nsos: NsoDraftRow[]): NsoDraftRow[] {
   return nsos.map((nso) => ({ ...nso }));
 }
 
-export function sameNsos(left: NsoDraftRow[], right: NsoDraftRow[]): boolean {
-  const savedById = new Map(right.map((nso) => [nso.id, nso]));
+export function sameNsos(
+  firstRows: NsoDraftRow[],
+  secondRows: NsoDraftRow[],
+): boolean {
+  const secondRowsById = new Map(
+    secondRows.map((row) => [row.id, row]),
+  );
   return (
-    left.length === right.length &&
-    left.every((nso) => {
-      const saved = savedById.get(nso.id);
+    firstRows.length === secondRows.length &&
+    firstRows.every((row) => {
+      const matchingRow = secondRowsById.get(row.id);
       return (
-        saved !== undefined &&
-        nso.name === saved.name &&
-        nso.sport === saved.sport &&
-        nso.isActive === saved.isActive
+        matchingRow !== undefined &&
+        row.name === matchingRow.name &&
+        row.sport === matchingRow.sport &&
+        row.isActive === matchingRow.isActive
       );
     })
   );
