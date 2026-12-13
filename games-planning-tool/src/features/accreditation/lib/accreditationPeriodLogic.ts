@@ -14,6 +14,15 @@ export type PeriodData = DayRange & {
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+// a period may run up to one week before or after the Games days
+export const MAX_DAYS_OUTSIDE = 7;
+
+const DAY_MS = 86_400_000;
+
+export function shiftDays(day: Date, days: number): Date {
+  return new Date(day.getTime() + days * DAY_MS);
+}
+
 // 'YYYY-MM-DD' -> that day at midnight UTC, null for anything else like 2028-02-30
 export function parseDay(value: unknown): Date | null {
   if (typeof value !== 'string' || !DAY_PATTERN.test(value)) return null;

@@ -166,15 +166,24 @@ describe('createAccreditationPeriod', () => {
     });
   });
 
-  it('refuses dates outside the Games', async () => {
+  it('refuses dates more than a week outside the Games', async () => {
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
-      endDate: '2028-08-02',
+      endDate: '2028-08-07',
     });
     expect(result).toEqual({
       ok: false,
-      error: 'The dates must be between 2028-07-14 and 2028-07-30.',
+      error: 'The dates must be between 2028-07-07 and 2028-08-06.',
     });
+  });
+
+  it('allows a week either side of the Games days', async () => {
+    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
+      ...INPUT,
+      startDate: '2028-07-08',
+      endDate: '2028-08-05',
+    });
+    expect(result).toEqual({ ok: true });
   });
 
   it('refuses a period when the Games dates are not set yet', async () => {

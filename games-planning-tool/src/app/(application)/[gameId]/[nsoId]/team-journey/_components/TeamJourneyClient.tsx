@@ -7,6 +7,8 @@ import { Alert } from '@mui/material';
 import TeamSizeStep from '@/features/team-size/components/TeamSizeStep';
 import TeamJourneyStepper from '@/features/team-journey/components/TeamJourneyStepper';
 import StepNavButtons from '@/features/team-journey/components/StepNavButtons';
+import AccreditationTimeline from '@/features/accreditation/components/AccreditationTimeline/AccreditationTimeline';
+import type { TimelineData } from '@/features/accreditation/lib/timelineLogic';
 import {
   parseStep,
   stepQuery,
@@ -32,6 +34,7 @@ type TeamJourneyClientProps = {
   nsoId: string;
   saved: SavedTeamJourney;
   stepStatuses: JourneyStepStatuses;
+  timeline: TimelineData | null;
   draftKeys: {
     estimate: string;
     disciplines: string;
@@ -55,6 +58,7 @@ export default function TeamJourneyClient({
   nsoId,
   saved,
   stepStatuses,
+  timeline,
   draftKeys,
   initialDrafts,
 }: TeamJourneyClientProps) {
@@ -146,11 +150,12 @@ export default function TeamJourneyClient({
           initialDrafts={initialDrafts}
         />
       </div>
-      {/* the accreditation content comes in #104 and #105 */}
       {currentStep === 2 && (
-        <p className="py-12 text-center text-muted">
-          Accreditation is coming soon.
-        </p>
+        <AccreditationTimeline
+          timeline={timeline}
+          gameId={gameId}
+          nsoId={nsoId}
+        />
       )}
       <StepNavButtons currentStep={currentStep} onStepChange={goToStep} />
     </div>

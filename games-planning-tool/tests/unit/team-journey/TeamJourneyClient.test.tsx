@@ -17,6 +17,11 @@ vi.mock('@/features/team-size/actions/teamSizeActions', () => ({
 vi.mock('@/features/team-size/actions/medalPotentialActions', () => ({
   saveMedalRows: vi.fn(),
 }));
+vi.mock('@/features/accreditation/actions/accreditationPeriodActions', () => ({
+  createAccreditationPeriod: vi.fn(),
+  updateAccreditationPeriod: vi.fn(),
+  deleteAccreditationPeriod: vi.fn(),
+}));
 // the page has no ?step= in the url, so it opens on step 1
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -97,6 +102,7 @@ function renderClient() {
       nsoId={NSO_ID}
       saved={SAVED}
       stepStatuses={{}}
+      timeline={null}
       draftKeys={{
         estimate: 'estimate',
         disciplines: 'disciplines',

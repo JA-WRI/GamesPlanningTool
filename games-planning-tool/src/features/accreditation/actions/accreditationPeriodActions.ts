@@ -9,9 +9,11 @@ import {
 } from '@/features/team-size/lib/teamSizeDbMapping';
 import { canEditNso } from '@/server/auth/permissions';
 import {
+  MAX_DAYS_OUTSIDE,
   allowedDays,
   findPeriodError,
   parsePeriodInput,
+  shiftDays,
   type PeriodData,
 } from '../lib/accreditationPeriodLogic';
 
@@ -103,7 +105,10 @@ async function findProblem(
   return findPeriodError(
     period,
     allowedDays(
-      { start: game.startDate, end: game.endDate },
+      {
+        start: shiftDays(game.startDate, -MAX_DAYS_OUTSIDE),
+        end: shiftDays(game.endDate, MAX_DAYS_OUTSIDE),
+      },
       person.gameArrival,
       person.gameDeparture,
     ),
