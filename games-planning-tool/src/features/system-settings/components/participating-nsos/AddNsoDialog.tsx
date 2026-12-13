@@ -1,9 +1,10 @@
 // AI contribution: under 50% AI-generated
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogContent,
@@ -19,32 +20,43 @@ import {
 
 export default function AddNsoDialog({
   open,
-  available,
+  catalog,
+  selectable,
   draft,
   onClose,
   onSelect,
   onCreate,
 }: {
   open: boolean;
-  available: ParticipatingNso[];
+  catalog: ParticipatingNso[];
+  selectable: ParticipatingNso[];
   draft: ParticipatingNso[];
   onClose: () => void;
-  onSelect: (nso: ParticipatingNso) => void;
+  onSelect: (nsos: ParticipatingNso[]) => void;
   onCreate: (nso: NewNso) => void;
 }) {
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [sport, setSport] = useState('');
   const [error, setError] = useState('');
-  const selectedIds = new Set(draft.map((nso) => nso.id));
-  const options = filterNsos(
-    available.filter((nso) => nso.isActive && !selectedIds.has(nso.id)),
-    search,
-  );
+  const draftIds = new Set(draft.map((nso) => nso.id));
+  const options = filterNsos(selectable, search);
+
+  useEffect(() => {
+    if (open) return;
+    setSearch('');
+    setSelectedIds([]);
+    setCreating(false);
+    setName('');
+    setSport('');
+    setError('');
+  }, [open]);
 
   function close() {
     setSearch('');
+    setSelectedIds([]);
     setCreating(false);
     setName('');
     setSport('');
@@ -60,15 +72,49 @@ export default function AddNsoDialog({
       setError('Enter an NSO name and sport.');
       return;
     }
+    const identity = { name: trimmedName, sport: trimmedSport };
+    const catalogMatches = catalog.filter((nso) =>
+      sameNsoIdentity(nso, identity),
+    );
+    const draftMatch = draft.some((nso) => sameNsoIdentity(nso, identity));
     if (
-      [...available, ...draft].some((nso) =>
-        sameNsoIdentity(nso, { name: trimmedName, sport: trimmedSport }),
-      )
+      catalogMatches.length > 0 &&
+      catalogMatches.every((nso) => !nso.isActive) &&
+      !draftMatch
     ) {
+      setError(
+        'This NSO already exists but is inactive. It must be reactivated before it can be added.',
+      );
+      return;
+    }
+    if (catalogMatches.length > 0 || draftMatch) {
       setError('An NSO with this name and sport already exists.');
       return;
     }
     onCreate({ name: trimmedName, sport: trimmedSport });
+    setCreating(false);
+    setName('');
+    setSport('');
+    setError('');
+  }
+
+  function toggleSelection(id: string, checked: boolean) {
+    setSelectedIds((previous) => {
+      if (checked) return previous.includes(id) ? previous : [...previous, id];
+      return previous.filter((selectedId) => selectedId !== id);
+    });
+  }
+
+  function confirmSelection() {
+    const selectableById = new Map(selectable.map((nso) => [nso.id, nso]));
+    const ids = new Set<string>();
+    const selected = selectedIds.flatMap((id) => {
+      const nso = selectableById.get(id);
+      if (!nso || draftIds.has(id) || ids.has(id)) return [];
+      ids.add(id);
+      return [nso];
+    });
+    onSelect(selected);
     close();
   }
 
@@ -97,18 +143,25 @@ export default function AddNsoDialog({
             </label>
             <div className="max-h-64 overflow-auto rounded-md border border-black/15">
               {options.map((nso) => (
-                <button
+                <label
                   key={nso.id}
-                  type="button"
-                  onClick={() => {
-                    onSelect(nso);
-                    close();
-                  }}
-                  className="grid w-full grid-cols-2 gap-3 border-b border-black/10 px-4 py-3 text-left text-sm hover:bg-black/5"
+                  className="grid w-full cursor-pointer grid-cols-[auto_1fr_1fr] items-center gap-3 border-b border-black/10 px-4 py-3 text-left text-sm hover:bg-black/5"
                 >
+                  <Checkbox
+                    checked={selectedIds.includes(nso.id)}
+                    onChange={(event) =>
+                      toggleSelection(nso.id, event.target.checked)
+                    }
+                    slotProps={{
+                      input: {
+                        'aria-label': `Select ${nso.name}, ${nso.sport}`,
+                      },
+                    }}
+                    size="small"
+                  />
                   <span>{nso.name}</span>
                   <span className="text-muted">{nso.sport}</span>
-                </button>
+                </label>
               ))}
               {options.length === 0 && (
                 <p className="text-muted p-4 text-sm">
@@ -174,6 +227,14 @@ export default function AddNsoDialog({
         >
           {creating ? 'Back' : 'Cancel'}
         </Button>
+        {!creating && (
+          <Button
+            onClick={confirmSelection}
+            disabled={selectedIds.length === 0}
+          >
+            Add {selectedIds.length} to draft
+          </Button>
+        )}
         {creating && (
           <Button type="submit" form="create-nso-form">
             Add to draft

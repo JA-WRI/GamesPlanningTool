@@ -10,7 +10,7 @@ import type {
   NewNso,
 } from '@/features/system-settings/participating-nsos-types';
 import { NsoMembershipError } from '@/server/validation/nso-membership-validation';
-import { getActiveNsos, getParticipatingNsos } from './nsos';
+import { getNsoCatalog, getParticipatingNsos } from './nsos';
 
 type NsoDataClient = Pick<
   Prisma.TransactionClient,
@@ -258,18 +258,30 @@ async function validateMembershipOperations(
       'An NSO is inactive or no longer exists. Reload the page and try again.',
     );
   }
-  if (newNsos.length) {
-    const existing = await tx.nso.findMany({
-      select: { name: true, sport: true },
-    });
-    const existingKeys = new Set(existing.map(nsoIdentityKey));
-    for (const nso of newNsos) {
-      if (existingKeys.has(nsoIdentityKey(nso))) {
-        throw new NsoMembershipError(
-          'duplicate_nso',
-          `An NSO named "${nso.name}" with this sport already exists.`,
-        );
-      }
+  await validateNewNsoDuplicates(tx, newNsos);
+}
+
+async function validateNewNsoDuplicates(
+  tx: Prisma.TransactionClient,
+  newNsos: NewNso[],
+) {
+  if (newNsos.length === 0) return;
+  const candidates = await tx.nso.findMany({
+    where: {
+      OR: newNsos.map(({ name, sport }) => ({
+        name: { contains: name, mode: 'insensitive' },
+        sport: { contains: sport, mode: 'insensitive' },
+      })),
+    },
+    select: { name: true, sport: true },
+  });
+  const candidateKeys = new Set(candidates.map(nsoIdentityKey));
+  for (const nso of newNsos) {
+    if (candidateKeys.has(nsoIdentityKey(nso))) {
+      throw new NsoMembershipError(
+        'duplicate_nso',
+        `An NSO named "${nso.name}" with this sport already exists.`,
+      );
     }
   }
 }
@@ -323,7 +335,7 @@ export async function saveNsoMemberships(
   gameId: number,
   changes: NsoMembershipChanges,
 ) {
-  return prisma.$transaction(
+  const saved = await prisma.$transaction(
     async (tx) => {
       const { added, removed } = await getMembershipDelta(tx, gameId, changes);
       await validateMembershipOperations(
@@ -337,9 +349,17 @@ export async function saveNsoMemberships(
       await saveMembershipChanges(tx, gameId, removed, added, changes.newNsos);
       return {
         nsos: await getParticipatingNsos(gameId, tx),
-        available: await getActiveNsos(tx),
       };
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
   );
+  try {
+    return { ...saved, catalog: await getNsoCatalog() };
+  } catch (error) {
+    console.error(
+      'Membership changes were saved, but the NSO catalog refresh failed:',
+      error,
+    );
+    return { ...saved, catalogRefreshFailed: true as const };
+  }
 }

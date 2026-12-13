@@ -1,6 +1,6 @@
 // No Substantial AI contribution
 import { notFound } from 'next/navigation';
-import { getActiveNsos, getParticipatingNsos } from '@/server/queries/nsos';
+import { getNsoCatalog, getParticipatingNsos } from '@/server/queries/nsos';
 import { getGameById } from '@/server/queries/games';
 import ParticipatingNsos from '@/features/system-settings/components/participating-nsos/ParticipatingNsos';
 import { getDraftDocumentState } from '@/lib/draft-actions';
@@ -19,10 +19,10 @@ export default async function ParticipatingNsosPage({
   const numericGameId = Number(gameId);
   if (!isValidGameId(numericGameId)) notFound();
   const draftKey = draftKeys.participatingNsos(String(numericGameId));
-  const [game, nsos, available, draft] = await Promise.all([
+  const [game, nsos, catalog, draft] = await Promise.all([
     getGameById(gameId),
     getParticipatingNsos(numericGameId),
-    getActiveNsos(),
+    getNsoCatalog(),
     getDraftDocumentState(draftKey, DRAFT_SCHEMA_VERSION),
   ]);
   if (!game) notFound();
@@ -42,7 +42,7 @@ export default async function ParticipatingNsosPage({
       gameId={numericGameId}
       gameName={game.name}
       initialNsos={nsos}
-      initialAvailableNsos={available}
+      initialNsoCatalog={catalog}
       initialDraft={initialDraft}
       initialDraftIssue={draftIssue}
       draftKey={draftKey}

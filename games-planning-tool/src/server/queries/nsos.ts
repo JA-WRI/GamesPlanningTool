@@ -41,3 +41,10 @@ export async function getActiveNsos(db: NsoReader = prisma) {
     orderBy: { name: 'asc' },
   });
 }
+
+export async function getNsoCatalog(db: NsoReader = prisma) {
+  return db.nso.findMany({
+    select: nsoFields,
+    orderBy: { name: 'asc' },
+  });
+}

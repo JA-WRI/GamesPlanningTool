@@ -28,14 +28,14 @@ import {
 export function useParticipatingNsos({
   gameId,
   initialNsos,
-  initialAvailableNsos,
+  initialNsoCatalog,
   initialDraft,
   initialDraftIssue,
   draftKey,
 }: {
   gameId: number;
   initialNsos: ParticipatingNso[];
-  initialAvailableNsos: ParticipatingNso[];
+  initialNsoCatalog: ParticipatingNso[];
   initialDraft: ParticipatingNsosDraft | null;
   initialDraftIssue?: 'malformed' | 'unsupported' | null;
   draftKey: string;
@@ -48,7 +48,7 @@ export function useParticipatingNsos({
   const [draftRows, setDraftRows] = useState(() =>
     copyNsos(initialDraft?.draftNsos ?? initialNsos),
   );
-  const [activeCatalog, setActiveCatalog] = useState(initialAvailableNsos);
+  const [nsoCatalog, setNsoCatalog] = useState(initialNsoCatalog);
   const [viewMode, setViewMode] = useState<NsoViewMode>('view');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [blockedNso, setBlockedNso] = useState<NsoDraftRow | null>(null);
@@ -112,17 +112,50 @@ export function useParticipatingNsos({
     }
   }
 
-  function addNso(nso: NsoDraftRow) {
-    setDraftRows((previous) =>
-      previous.some((item) => item.id === nso.id)
-        ? previous
-        : [...previous, nso],
+  function appendUniqueRows(
+    previous: NsoDraftRow[],
+    incoming: NsoDraftRow[],
+  ): NsoDraftRow[] {
+    const ids = new Set(previous.map((nso) => nso.id.toLowerCase()));
+    const additions: NsoDraftRow[] = [];
+    for (const nso of incoming) {
+      const id = nso.id.toLowerCase();
+      if (ids.has(id)) continue;
+      ids.add(id);
+      additions.push(nso);
+    }
+    return additions.length ? [...previous, ...additions] : previous;
+  }
+
+  function addNsos(nsos: ParticipatingNso[]) {
+    const catalogById = new Map(
+      nsoCatalog.map((nso) => [nso.id.toLowerCase(), nso]),
     );
+    setDraftRows((previous) => {
+      const existingIds = new Set(
+        previous.map((nso) => nso.id.toLowerCase()),
+      );
+      const eligible = nsos.flatMap((nso) => {
+        const id = nso.id.toLowerCase();
+        const catalogNso = catalogById.get(id);
+        if (!catalogNso?.isActive || existingIds.has(id)) return [];
+        existingIds.add(id);
+        return [catalogNso];
+      });
+      return appendUniqueRows(previous, eligible);
+    });
     setError('');
   }
 
   function createNso(nso: NewNso) {
-    addNso({ ...nso, id: crypto.randomUUID(), isActive: true, isNew: true });
+    const newRow = {
+      ...nso,
+      id: crypto.randomUUID(),
+      isActive: true,
+      isNew: true,
+    };
+    setDraftRows((previous) => appendUniqueRows(previous, [newRow]));
+    setError('');
   }
 
   async function removeNso(nso: NsoDraftRow) {
@@ -210,8 +243,17 @@ export function useParticipatingNsos({
       setCommittedNsos(result.nsos);
       setDraftBaseline(result.nsos);
       setDraftRows(copyNsos(result.nsos));
-      setActiveCatalog(result.available);
-      router.refresh();
+      if ('catalog' in result) {
+        setNsoCatalog(result.catalog);
+        router.refresh();
+      } else {
+        setRequiresReload(true);
+        setError((current) =>
+          current
+            ? `${current} The NSO catalog could not be refreshed; reload this page before continuing.`
+            : 'Changes were saved, but the NSO catalog could not be refreshed. Reload this page before continuing.',
+        );
+      }
     } catch (error) {
       console.error('Failed to save participating NSOs:', error);
       setError(
@@ -222,10 +264,14 @@ export function useParticipatingNsos({
     }
   }
 
+  const draftIds = new Set(draftRows.map((nso) => nso.id.toLowerCase()));
   return {
     draftRows,
     draftBaseline,
-    activeCatalog,
+    nsoCatalog,
+    selectableNsos: nsoCatalog.filter(
+      (nso) => nso.isActive && !draftIds.has(nso.id.toLowerCase()),
+    ),
     viewMode,
     setViewMode,
     isAddOpen,
@@ -240,7 +286,7 @@ export function useParticipatingNsos({
     isDirty: !sameNsos(draftRows, draftBaseline),
     hasDraft: draftIssue !== null || draft.hasPersistedDraft,
     statusMessage,
-    addNso,
+    addNsos,
     createNso,
     removeNso,
     changeStatus,

@@ -19,7 +19,7 @@ export default function ParticipatingNsos({
   gameId,
   gameName,
   initialNsos,
-  initialAvailableNsos,
+  initialNsoCatalog,
   initialDraft,
   initialDraftIssue,
   draftKey,
@@ -27,7 +27,7 @@ export default function ParticipatingNsos({
   gameId: number;
   gameName: string;
   initialNsos: ParticipatingNso[];
-  initialAvailableNsos: ParticipatingNso[];
+  initialNsoCatalog: ParticipatingNso[];
   initialDraft: ParticipatingNsosDraft | null;
   initialDraftIssue?: 'malformed' | 'unsupported' | null;
   draftKey: string;
@@ -36,12 +36,13 @@ export default function ParticipatingNsos({
   const nsos = useParticipatingNsos({
     gameId,
     initialNsos,
-    initialAvailableNsos,
+    initialNsoCatalog,
     initialDraft,
     initialDraftIssue,
     draftKey,
   });
   const canEdit = nsos.viewMode === 'edit';
+  const isLocked = nsos.isBusy || nsos.requiresReload;
 
   return (
     <SettingsSectionCard
@@ -54,7 +55,7 @@ export default function ParticipatingNsos({
           onDiscard={nsos.discardDraft}
           onSave={nsos.save}
           isDirty={nsos.isDirty && !nsos.conflict}
-          isBusy={nsos.isBusy || nsos.requiresReload}
+          isBusy={isLocked}
           isEditDisabled={nsos.draftIssue !== null}
           hasDraft={nsos.hasDraft}
           statusMessage={nsos.statusMessage}
@@ -102,7 +103,7 @@ export default function ParticipatingNsos({
           nsos={filterNsos(nsos.draftRows, search)}
           hasParticipants={nsos.draftRows.length > 0}
           canEdit={canEdit}
-          isBusy={nsos.isBusy}
+          isBusy={isLocked}
           baselineIds={new Set(nsos.draftBaseline.map((nso) => nso.id))}
           onChangeStatus={nsos.changeStatus}
           onRemove={nsos.removeNso}
@@ -110,7 +111,7 @@ export default function ParticipatingNsos({
         {canEdit && (
           <button
             type="button"
-            disabled={nsos.isBusy}
+            disabled={isLocked}
             onClick={() => nsos.setIsAddOpen(true)}
             className="rounded-md bg-burgundy px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
@@ -120,10 +121,11 @@ export default function ParticipatingNsos({
       </div>
       <AddNsoDialog
         open={nsos.isAddOpen}
-        available={nsos.activeCatalog}
+        catalog={nsos.nsoCatalog}
+        selectable={nsos.selectableNsos}
         draft={nsos.draftRows}
         onClose={() => nsos.setIsAddOpen(false)}
-        onSelect={nsos.addNso}
+        onSelect={nsos.addNsos}
         onCreate={nsos.createNso}
       />
       <RemovalWarningDialog

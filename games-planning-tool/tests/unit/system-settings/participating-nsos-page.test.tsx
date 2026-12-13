@@ -1,17 +1,19 @@
 // AI contribution: 100% AI-generated
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { getParticipatingNsos, getActiveNsos, getGameById } = vi.hoisted(() => ({
-  getParticipatingNsos: vi.fn(),
-  getActiveNsos: vi.fn(),
-  getGameById: vi.fn(),
-}));
+const { getParticipatingNsos, getNsoCatalog, getGameById } = vi.hoisted(
+  () => ({
+    getParticipatingNsos: vi.fn(),
+    getNsoCatalog: vi.fn(),
+    getGameById: vi.fn(),
+  }),
+);
 vi.mock('@/lib/draft-actions', () => ({
   getDraftDocumentState: vi.fn(),
 }));
 vi.mock('@/server/queries/nsos', () => ({
   getParticipatingNsos,
-  getActiveNsos,
+  getNsoCatalog,
 }));
 vi.mock('@/server/queries/games', () => ({ getGameById }));
 vi.mock('@/features/system-settings/actions/participatingNsos', () => ({
@@ -36,7 +38,7 @@ describe('Participating NSOs page', () => {
   it('returns not found when the requested Game is missing', async () => {
     getGameById.mockResolvedValueOnce(null);
     getParticipatingNsos.mockResolvedValueOnce([]);
-    getActiveNsos.mockResolvedValueOnce([]);
+    getNsoCatalog.mockResolvedValueOnce([]);
     await expect(
       ParticipatingNsosPage({ params: Promise.resolve({ gameId: '8' }) }),
     ).rejects.toThrow('NEXT_NOT_FOUND');
@@ -46,8 +48,17 @@ describe('Participating NSOs page', () => {
     const nsos = [
       { id: '1', name: 'Ski Canada', sport: 'Skiing', isActive: true },
     ];
+    const catalog = [
+      ...nsos,
+      {
+        id: '2',
+        name: 'Inactive Outside Game',
+        sport: 'Rowing',
+        isActive: false,
+      },
+    ];
     getParticipatingNsos.mockResolvedValueOnce(nsos);
-    getActiveNsos.mockResolvedValueOnce(nsos);
+    getNsoCatalog.mockResolvedValueOnce(catalog);
     getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
 
     const page = await ParticipatingNsosPage({
@@ -55,8 +66,9 @@ describe('Participating NSOs page', () => {
     });
 
     expect(getParticipatingNsos).toHaveBeenCalledWith(8);
+    expect(getNsoCatalog).toHaveBeenCalledOnce();
     expect(page.props.initialNsos).toEqual(nsos);
-    expect(page.props.initialAvailableNsos).toEqual(nsos);
+    expect(page.props.initialNsoCatalog).toEqual(catalog);
     expect(page.props.gameName).toBe('Test Games');
     expect(getDraftDocumentState).toHaveBeenCalledWith(
       'admin:participating-nsos:8',
@@ -77,7 +89,7 @@ describe('Participating NSOs page', () => {
       draftNsos: [{ ...row, isActive: false }],
     };
     getParticipatingNsos.mockResolvedValueOnce([row]);
-    getActiveNsos.mockResolvedValueOnce([row]);
+    getNsoCatalog.mockResolvedValueOnce([row]);
     getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
     vi.mocked(getDraftDocumentState).mockResolvedValueOnce({
       status: 'found',
@@ -110,7 +122,7 @@ describe('Participating NSOs page', () => {
     [{ status: 'found', payload: null } as const, 'malformed'],
   ])('passes an unusable draft to explicit recovery', async (draft, issue) => {
     getParticipatingNsos.mockResolvedValueOnce([]);
-    getActiveNsos.mockResolvedValueOnce([]);
+    getNsoCatalog.mockResolvedValueOnce([]);
     getGameById.mockResolvedValueOnce({ id: 8, name: 'Test Games' });
     vi.mocked(getDraftDocumentState).mockResolvedValueOnce(draft);
     const page = await ParticipatingNsosPage({
