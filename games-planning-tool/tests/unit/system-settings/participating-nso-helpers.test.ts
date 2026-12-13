@@ -9,6 +9,7 @@ import {
   sameNsos,
 } from '@/features/system-settings/lib/participatingNsosLogic';
 import { isParticipatingNsosDraft } from '@/features/system-settings/participating-nsos-validation';
+import type { NsoDraftRow } from '@/features/system-settings/participating-nsos-types';
 import {
   MAX_COMBINED_DRAFT_ROWS,
   MAX_EXISTING_MEMBERSHIP_IDS,
@@ -124,7 +125,7 @@ describe('participating NSO helpers', () => {
 
   it('enforces the configured name and sport limits for newly drafted NSOs', () => {
     const newId = uuidFor(1);
-    const savedNsos = [];
+    const savedNsos: NsoDraftRow[] = [];
     expect(
       isParticipatingNsosDraft({
         savedNsos,

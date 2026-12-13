@@ -892,8 +892,9 @@ describe('Participating NSOs', () => {
       await screen.findByRole('button', {
         name: 'Edit season tags for Inactive Canada',
       })
-    ).closest('div.grid');
-    expect(within(updatedInactiveRow!).getByText('Summer')).toBeInTheDocument();
+    ).closest<HTMLDivElement>('div.grid');
+    if (!updatedInactiveRow) throw new Error('NSO catalog row not found');
+    expect(within(updatedInactiveRow).getByText('Summer')).toBeInTheDocument();
     expect(saveParticipatingNsos).not.toHaveBeenCalled();
   });
 
