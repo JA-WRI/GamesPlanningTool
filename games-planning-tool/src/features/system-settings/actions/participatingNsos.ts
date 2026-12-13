@@ -9,7 +9,12 @@ import {
   hasNsoPlanningData,
   saveNsoMemberships,
 } from '@/server/queries/participating-nsos';
-import { NsoSeasonUpdateError, updateNsoSeasons } from '@/server/queries/nsos';
+import {
+  NsoReactivationError,
+  NsoSeasonUpdateError,
+  reactivateCatalogNso,
+  updateNsoSeasons,
+} from '@/server/queries/nsos';
 import {
   NsoMembershipError,
   validateMembershipChanges,
@@ -141,6 +146,7 @@ export async function saveNsoSeasonTags(
       error: 'Invalid NSO season tags.',
     };
   }
+
   try {
     const nso = await updateNsoSeasons(nsoId, previousSeasons, seasons);
     revalidatePath('/', 'layout');
@@ -151,6 +157,43 @@ export async function saveNsoSeasonTags(
         ok: false as const,
         code: error.code,
         error: error.message,
+      };
+    }
+    throw error;
+  }
+}
+
+export async function reactivateNso(gameId: number, nsoId: unknown) {
+  await assertAdmin();
+  if (!isValidGameId(gameId) || !isValidNsoId(nsoId)) {
+    return {
+      ok: false as const,
+      code: 'invalid_input' as const,
+      error: 'Invalid NSO request.',
+    };
+  }
+  try {
+    const nso = await reactivateCatalogNso(gameId, nsoId);
+    try {
+      revalidatePath('/', 'layout');
+    } catch (error) {
+      console.error('NSO reactivated, but revalidation failed:', error);
+      return { ok: true as const, nso, revalidationFailed: true as const };
+    }
+    return { ok: true as const, nso };
+  } catch (error) {
+    if (error instanceof NsoReactivationError) {
+      return { ok: false as const, code: error.code, error: error.message };
+    }
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2034'
+    ) {
+      return {
+        ok: false as const,
+        code: 'conflict' as const,
+        error:
+          'This NSO changed elsewhere. Reload the page before trying again.',
       };
     }
     throw error;

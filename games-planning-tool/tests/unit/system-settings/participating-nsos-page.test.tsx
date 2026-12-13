@@ -16,6 +16,7 @@ vi.mock('@/server/queries/nsos', () => ({
 vi.mock('@/server/queries/games', () => ({ getGameById }));
 vi.mock('@/features/system-settings/actions/participatingNsos', () => ({
   checkNsoRemoval: vi.fn(),
+  reactivateNso: vi.fn(),
   saveNsoSeasonTags: vi.fn(),
   saveParticipatingNsos: vi.fn(),
 }));

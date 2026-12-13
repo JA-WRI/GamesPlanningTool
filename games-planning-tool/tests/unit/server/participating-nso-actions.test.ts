@@ -42,6 +42,7 @@ vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }));
 
 import {
   checkNsoRemoval,
+  reactivateNso,
   saveNsoSeasonTags,
   saveParticipatingNsos,
 } from '@/features/system-settings/actions/participatingNsos';
@@ -125,6 +126,9 @@ describe('participating NSO actions', () => {
       await expect(saveNsoSeasonTags('invalid', [], [])).rejects.toThrow(
         'Unauthorized',
       );
+      await expect(reactivateNso(-1, 'invalid')).rejects.toThrow(
+        'Unauthorized',
+      );
       expect(mocks.transaction).not.toHaveBeenCalled();
       expect(mocks.tx.gameNso.findUnique).not.toHaveBeenCalled();
     });
@@ -200,6 +204,104 @@ describe('participating NSO actions', () => {
         code: 'invalid_input',
       });
       expect(mocks.transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reactivating catalog NSOs', () => {
+    it('validates the Game and NSO IDs before database access', async () => {
+      expect(await reactivateNso(8, 'invalid')).toMatchObject({
+        ok: false,
+        code: 'invalid_input',
+      });
+      expect(await reactivateNso(0, oldId)).toMatchObject({
+        ok: false,
+        code: 'invalid_input',
+      });
+      expect(mocks.transaction).not.toHaveBeenCalled();
+    });
+
+    it('reactivates an unlinked NSO without altering memberships or seasons', async () => {
+      const nso = {
+        id: oldId,
+        name: 'Ski Canada',
+        sport: 'Skiing',
+        isActive: true,
+        seasons: ['Winter'],
+      };
+      mocks.tx.nso.findUnique.mockResolvedValueOnce(nso);
+
+      expect(await reactivateNso(8, oldId)).toEqual({ ok: true, nso });
+      expect(mocks.tx.nso.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: oldId,
+          isActive: false,
+          gameNsos: { none: { gameId: 8 } },
+        },
+        data: { isActive: true },
+      });
+      expect(mocks.transaction).toHaveBeenCalledWith(expect.any(Function), {
+        isolationLevel: 'Serializable',
+      });
+      expect(mocks.tx.gameNso.createMany).not.toHaveBeenCalled();
+      expect(mocks.tx.gameNso.deleteMany).not.toHaveBeenCalled();
+      expect(mocks.revalidatePath).toHaveBeenCalledWith('/', 'layout');
+    });
+
+    it('reports missing, active or newly linked NSOs without revalidation', async () => {
+      mocks.tx.nso.updateMany.mockResolvedValue({ count: 0 });
+      mocks.tx.nso.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: oldId });
+      expect(await reactivateNso(8, oldId)).toMatchObject({
+        ok: false,
+        code: 'not_found',
+      });
+      expect(await reactivateNso(8, oldId)).toMatchObject({
+        ok: false,
+        code: 'conflict',
+      });
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it('reports serialization conflicts and propagates other database failures', async () => {
+      mocks.transaction.mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('conflict', {
+          code: 'P2034',
+          clientVersion: 'test',
+        }),
+      );
+      expect(await reactivateNso(8, oldId)).toMatchObject({
+        ok: false,
+        code: 'conflict',
+      });
+      mocks.transaction.mockRejectedValueOnce(
+        new Error('database unavailable'),
+      );
+      await expect(reactivateNso(8, oldId)).rejects.toThrow(
+        'database unavailable',
+      );
+      expect(mocks.revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it('reports successful reactivation even if cache revalidation fails', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const nso = {
+        id: oldId,
+        name: 'Ski Canada',
+        sport: 'Skiing',
+        isActive: true,
+        seasons: [],
+      };
+      mocks.tx.nso.findUnique.mockResolvedValueOnce(nso);
+      mocks.revalidatePath.mockImplementationOnce(() => {
+        throw new Error('cache unavailable');
+      });
+      expect(await reactivateNso(8, oldId)).toEqual({
+        ok: true,
+        nso,
+        revalidationFailed: true,
+      });
+      expect(mocks.transaction).toHaveBeenCalledOnce();
     });
   });
 

@@ -95,8 +95,10 @@ export default function ParticipatingNsos({
         )}
         {canEdit && (
           <p className="text-muted text-sm">
-            NSO status changes apply across all Games. Save new memberships
-            before changing their status.
+            NSO status changes apply across all Games and are saved when you
+            click Save Changes. Deactivating an NSO prevents its users from
+            accessing their associated Games. Save new memberships before
+            changing their status.
           </p>
         )}
         <NsoTable
@@ -125,10 +127,12 @@ export default function ParticipatingNsos({
           catalog={nsos.nsoCatalog}
           selectable={nsos.selectableNsos}
           draft={nsos.draftRows}
+          reactivationBlockedIds={nsos.reactivationBlockedIds}
           onClose={() => nsos.setIsAddOpen(false)}
           onSelect={nsos.addNsos}
           onCreate={nsos.createNso}
           onUpdateSeasons={nsos.updateSeasonTags}
+          onReactivate={nsos.reactivateCatalogNso}
         />
       )}
       <RemovalWarningDialog

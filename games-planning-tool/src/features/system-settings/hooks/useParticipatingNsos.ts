@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useDraftAutosave';
 import {
   checkNsoRemoval,
+  reactivateNso,
   saveNsoSeasonTags,
   saveParticipatingNsos,
 } from '../actions/participatingNsos';
@@ -202,6 +203,34 @@ export function useParticipatingNsos({
     }
   }
 
+  async function reactivateCatalogNso(
+    id: string,
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+      const result = await reactivateNso(gameId, id);
+      if (!result.ok) return { ok: false, error: result.error };
+      setNsoCatalog((previous) =>
+        previous.map((nso) =>
+          nso.id.toLowerCase() === id.toLowerCase()
+            ? { ...nso, isActive: result.nso.isActive }
+            : nso,
+        ),
+      );
+      if ('revalidationFailed' in result) {
+        setError(
+          'The NSO was reactivated, but other pages may need to be reloaded.',
+        );
+      }
+      return { ok: true };
+    } catch (error) {
+      console.error('Failed to reactivate NSO:', error);
+      return {
+        ok: false,
+        error: 'Could not reactivate this NSO. Please try again.',
+      };
+    }
+  }
+
   async function removeNso(nso: NsoDraftRow) {
     setError('');
     const saved = draftBaseline.find((item) => item.id === nso.id);
@@ -313,6 +342,11 @@ export function useParticipatingNsos({
     draftRows,
     draftBaseline,
     nsoCatalog,
+    reactivationBlockedIds: new Set(
+      [...committedNsos, ...draftBaseline, ...draftRows].map((nso) =>
+        nso.id.toLowerCase(),
+      ),
+    ),
     selectableNsos: nsoCatalog.filter(
       (nso) => nso.isActive && !draftIds.has(nso.id.toLowerCase()),
     ),
@@ -333,6 +367,7 @@ export function useParticipatingNsos({
     addNsos,
     createNso,
     updateSeasonTags,
+    reactivateCatalogNso,
     removeNso,
     changeStatus,
     discardDraft,

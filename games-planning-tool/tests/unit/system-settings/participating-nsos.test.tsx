@@ -13,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   checkNsoRemoval,
+  reactivateNso,
   saveNsoSeasonTags,
   saveParticipatingNsos,
 } from '@/features/system-settings/actions/participatingNsos';
@@ -73,6 +74,7 @@ const catalog: ParticipatingNso[] = [
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/features/system-settings/actions/participatingNsos', () => ({
   checkNsoRemoval: vi.fn(),
+  reactivateNso: vi.fn(),
   saveNsoSeasonTags: vi.fn(),
   saveParticipatingNsos: vi.fn(),
 }));
@@ -909,8 +911,10 @@ describe('Participating NSOs', () => {
       }),
     );
     expect(
-      screen.getByText(/global and affect all Games/i),
-    ).toBeInTheDocument();
+      screen.getByText(/immediately saves classifications/i),
+    ).toHaveTextContent(
+      'Discarding the Game membership draft will not undo these global changes.',
+    );
     const summerCheckbox = screen.getByRole('checkbox', {
       name: 'Summer season',
     });
@@ -963,6 +967,130 @@ describe('Participating NSOs', () => {
     expect(
       screen.getByRole('dialog', { name: 'Edit NSO Season Tags' }),
     ).toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
+  it('reactivates an unlinked NSO immediately, then allows selection without saving a membership', async () => {
+    const inactive = { ...catalog[2], seasons: ['Summer'] as const };
+    const eligibleCatalog: ParticipatingNso[] = [
+      ...catalog.slice(0, 2),
+      { ...inactive, seasons: [...inactive.seasons] },
+      ...catalog.slice(3),
+    ];
+    vi.mocked(reactivateNso).mockResolvedValueOnce({
+      ok: true,
+      nso: { ...inactive, isActive: true, seasons: [...inactive.seasons] },
+    });
+    renderNsos(nsos, null, eligibleCatalog);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByText(/Deactivating an NSO prevents/)).toHaveTextContent(
+      'saved when you click Save Changes',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    expect(
+      screen.getByRole('checkbox', { name: 'Select Inactive Canada, Skating' }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole('button', { name: 'Reactivate Biathlon Canada' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reactivate Inactive Canada' }),
+    );
+    const confirmation = screen.getByRole('dialog', {
+      name: 'Reactivate Inactive Canada?',
+    });
+    expect(confirmation).toHaveTextContent('saved immediately');
+    expect(confirmation).toHaveTextContent(
+      'Discarding the Game membership draft will not undo it',
+    );
+    expect(reactivateNso).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Reactivate NSO' }),
+    );
+    await waitFor(() => expect(reactivateNso).toHaveBeenCalledWith(8, '4'));
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'Select Inactive Canada, Skating',
+    });
+    expect(checkbox).toBeEnabled();
+    expect(checkbox).not.toBeChecked();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Select all Summer' }));
+    expect(checkbox).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Add 2 to draft' }));
+    expect(await screen.findByText('Inactive Canada')).toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Discard Draft' }),
+      ).toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Discard Draft' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    expect(
+      screen.getByRole('checkbox', { name: 'Select Inactive Canada, Skating' }),
+    ).toBeEnabled();
+    expect(
+      screen.queryByRole('button', { name: 'Reactivate Inactive Canada' }),
+    ).not.toBeInTheDocument();
+    expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
+  it('does not offer immediate reactivation for pending membership additions or removals', () => {
+    renderNsos(nsos, {
+      savedNsos: nsos,
+      draftNsos: [nsos[0], catalog[2]],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    expect(
+      screen.queryByRole('button', { name: 'Reactivate Biathlon Canada' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Reactivate Inactive Canada' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows cancellation and reports a failed reactivation without enabling selection', async () => {
+    vi.mocked(reactivateNso).mockResolvedValueOnce({
+      ok: false,
+      code: 'conflict',
+      error: 'NSO changed elsewhere.',
+    });
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reactivate Inactive Canada' }),
+    );
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Reactivate Inactive Canada?' }),
+      ).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(reactivateNso).not.toHaveBeenCalled();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Reactivate Inactive Canada' }),
+    );
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Reactivate Inactive Canada?' }),
+      ).getByRole('button', { name: 'Reactivate NSO' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'NSO changed elsewhere.',
+    );
+    fireEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Reactivate Inactive Canada?' }),
+      ).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(
+      await screen.findByRole('checkbox', {
+        name: 'Select Inactive Canada, Skating',
+      }),
+    ).toBeDisabled();
     expect(saveParticipatingNsos).not.toHaveBeenCalled();
   });
 

@@ -2,7 +2,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { prisma } from '@/lib/prisma';
-import type { Prisma } from '@/generated/prisma/client';
+import { Prisma } from '@/generated/prisma/client';
 import type { Season } from '@/generated/prisma/enums';
 
 type NsoReader = Pick<Prisma.TransactionClient, 'gameNso' | 'nso'>;
@@ -49,6 +49,42 @@ export async function getNsoCatalog(db: NsoReader = prisma) {
     select: nsoFields,
     orderBy: { name: 'asc' },
   });
+}
+
+export class NsoReactivationError extends Error {
+  constructor(
+    public readonly code: 'not_found' | 'conflict',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function reactivateCatalogNso(gameId: number, id: string) {
+  return prisma.$transaction(
+    async (tx) => {
+      const updated = await tx.nso.updateMany({
+        where: { id, isActive: false, gameNsos: { none: { gameId } } },
+        data: { isActive: true },
+      });
+      if (updated.count !== 1) {
+        const current = await tx.nso.findUnique({
+          where: { id },
+          select: { id: true },
+        });
+        if (!current)
+          throw new NsoReactivationError('not_found', 'NSO not found.');
+        throw new NsoReactivationError(
+          'conflict',
+          'This NSO is already active or is a participant in this Game. Reload the page before trying again.',
+        );
+      }
+      const nso = await tx.nso.findUnique({ where: { id }, select: nsoFields });
+      if (!nso) throw new NsoReactivationError('not_found', 'NSO not found.');
+      return nso;
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+  );
 }
 
 export class NsoSeasonUpdateError extends Error {

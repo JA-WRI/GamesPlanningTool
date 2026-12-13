@@ -24,24 +24,31 @@ import {
 } from '../../participating-nsos-constants';
 import { filterNsos, sameNsoName } from '../../lib/participatingNsosLogic';
 import NsoSeasonTags from './NsoSeasonTags';
+import ReactivateNsoButton from './ReactivateNsoButton';
 
 export default function AddNsoDialog({
   open,
   catalog,
   selectable,
   draft,
+  reactivationBlockedIds,
   onClose,
   onSelect,
   onCreate,
   onUpdateSeasons,
+  onReactivate,
 }: {
   open: boolean;
   catalog: ParticipatingNso[];
   selectable: ParticipatingNso[];
   draft: NsoDraftRow[];
+  reactivationBlockedIds: Set<string>;
   onClose: () => void;
   onSelect: (nsos: ParticipatingNso[]) => void;
   onCreate: (nso: NewNso) => void;
+  onReactivate: (
+    nsoId: string,
+  ) => Promise<{ ok: true } | { ok: false; error: string }>;
   onUpdateSeasons: (
     nsoId: string,
     previousSeasons: Season[],
@@ -214,9 +221,9 @@ export default function AddNsoDialog({
         {editingNso ? (
           <div className="space-y-4 pt-2">
             <p className="text-sm">
-              Update season classifications for {editingNso.name}. These tags
-              are global and affect all Games; they do not change this
-              Game&apos;s membership draft.
+              Save Season Tags immediately saves classifications for{' '}
+              {editingNso.name} across all Games. Discarding the Game membership
+              draft will not undo these global changes.
             </p>
             <div className="flex flex-wrap gap-4">
               {PARTICIPATING_NSO_SEASONS.map((season) => (
@@ -373,13 +380,22 @@ export default function AddNsoDialog({
                         </p>
                       )}
                     </div>
-                    <Button
-                      size="small"
-                      onClick={() => openSeasonEditor(nso)}
-                      aria-label={`Edit season tags for ${nso.name}`}
-                    >
-                      Edit tags
-                    </Button>
+                    <div className="flex flex-col items-end">
+                      {!nso.isActive &&
+                        !reactivationBlockedIds.has(normalizedId) && (
+                          <ReactivateNsoButton
+                            nso={nso}
+                            onReactivate={onReactivate}
+                          />
+                        )}
+                      <Button
+                        size="small"
+                        onClick={() => openSeasonEditor(nso)}
+                        aria-label={`Edit season tags for ${nso.name}`}
+                      >
+                        Edit tags
+                      </Button>
+                    </div>
                   </div>
                 );
               })}
