@@ -5,7 +5,7 @@ import {
   getMembershipChanges,
   hasDraftConflict,
   restoreDraftSeasons,
-  sameNsoIdentity,
+  sameNsoName,
   sameNsos,
 } from '@/features/system-settings/lib/participatingNsosLogic';
 import { isParticipatingNsosDraft } from '@/features/system-settings/participating-nsos-validation';
@@ -218,16 +218,13 @@ describe('participating NSO helpers', () => {
     expect(filterNsos([alpine], '  ')).toEqual([alpine]);
   });
 
-  it('compares both name and sport after case and whitespace normalization', () => {
+  it('compares names after case and whitespace normalization', () => {
     expect(
-      sameNsoIdentity(alpine, {
+      sameNsoName(alpine, {
         name: ' ALPINE canada ',
-        sport: 'alpine SKIING ',
       }),
     ).toBe(true);
-    expect(
-      sameNsoIdentity(alpine, { name: alpine.name, sport: 'Biathlon' }),
-    ).toBe(false);
+    expect(sameNsoName(alpine, { name: 'Biathlon Canada' })).toBe(false);
   });
 
   it('detects changed memberships and conflicting edited statuses, but not unrelated status updates', () => {

@@ -3,7 +3,7 @@ import 'server-only';
 import { Prisma } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { draftKeys } from '@/lib/draft-keys';
-import { nsoIdentityKey } from '@/features/system-settings/participating-nsos-validation';
+import { normalizeNsoName } from '@/features/system-settings/participating-nsos-validation';
 import type {
   NsoMembershipChanges,
   NsoStatusChange,
@@ -263,19 +263,28 @@ async function validateNewNsoDuplicates(
   if (newNsos.length === 0) return;
   const candidates = await tx.nso.findMany({
     where: {
-      OR: newNsos.map(({ name, sport }) => ({
+      OR: newNsos.map(({ name }) => ({
         name: { contains: name, mode: 'insensitive' },
-        sport: { contains: sport, mode: 'insensitive' },
       })),
     },
-    select: { name: true, sport: true },
+    select: { name: true, isActive: true },
   });
-  const candidateKeys = new Set(candidates.map(nsoIdentityKey));
+  const activeByName = new Map<string, boolean>();
+  for (const candidate of candidates) {
+    const name = normalizeNsoName(candidate.name);
+    activeByName.set(
+      name,
+      (activeByName.get(name) ?? false) || candidate.isActive,
+    );
+  }
   for (const nso of newNsos) {
-    if (candidateKeys.has(nsoIdentityKey(nso))) {
+    const active = activeByName.get(normalizeNsoName(nso.name));
+    if (active !== undefined) {
       throw new NsoMembershipError(
         'duplicate_nso',
-        `An NSO named "${nso.name}" with this sport already exists.`,
+        active
+          ? `An NSO named "${nso.name}" already exists.`
+          : 'This NSO already exists but is inactive. It must be reactivated before it can be added.',
       );
     }
   }

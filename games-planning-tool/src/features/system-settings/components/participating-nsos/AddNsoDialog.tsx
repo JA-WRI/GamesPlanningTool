@@ -22,7 +22,7 @@ import {
   MAX_NSO_SPORT_LENGTH,
   PARTICIPATING_NSO_SEASONS,
 } from '../../participating-nsos-constants';
-import { filterNsos, sameNsoIdentity } from '../../lib/participatingNsosLogic';
+import { filterNsos, sameNsoName } from '../../lib/participatingNsosLogic';
 import NsoSeasonTags from './NsoSeasonTags';
 
 export default function AddNsoDialog({
@@ -85,15 +85,16 @@ export default function AddNsoDialog({
       setError('Enter an NSO name and sport.');
       return;
     }
-    const identity = { name: trimmedName, sport: trimmedSport };
-    const catalogMatches = catalog.filter((nso) =>
-      sameNsoIdentity(nso, identity),
+    const identity = { name: trimmedName };
+    const catalogMatches = catalog.filter((nso) => sameNsoName(nso, identity));
+    const draftMatch = draft.some((nso) => sameNsoName(nso, identity));
+    const newDraftMatch = draft.some(
+      (nso) => nso.isNew && sameNsoName(nso, identity),
     );
-    const draftMatch = draft.some((nso) => sameNsoIdentity(nso, identity));
     if (
       catalogMatches.length > 0 &&
       catalogMatches.every((nso) => !nso.isActive) &&
-      !draftMatch
+      !newDraftMatch
     ) {
       setError(
         'This NSO already exists but is inactive. It must be reactivated before it can be added.',
@@ -101,7 +102,7 @@ export default function AddNsoDialog({
       return;
     }
     if (catalogMatches.length > 0 || draftMatch) {
-      setError('An NSO with this name and sport already exists.');
+      setError('An NSO with this name already exists.');
       return;
     }
     onCreate({

@@ -204,10 +204,12 @@ describe('Participating NSOs', () => {
       target: { value: '  curling canada ' },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
-      target: { value: ' curling ' },
+      target: { value: ' Hockey ' },
     });
     fireEvent.submit(document.querySelector('#create-nso-form')!);
-    expect(screen.getByRole('alert')).toHaveTextContent('already exists');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'An NSO with this name already exists.',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create new NSO' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -227,7 +229,7 @@ describe('Participating NSOs', () => {
       target: { value: ' inactive canada ' },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
-      target: { value: ' SKATING ' },
+      target: { value: ' Hockey ' },
     });
     fireEvent.submit(document.querySelector('#create-nso-form')!);
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -237,6 +239,23 @@ describe('Participating NSOs', () => {
       'must be reactivated before it can be added',
     );
     expect(saveParticipatingNsos).not.toHaveBeenCalled();
+  });
+
+  it('explains that an inactive participant with the same name must be reactivated', () => {
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create new NSO' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'NSO name' }), {
+      target: { value: ' BIATHLON canada ' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
+      target: { value: 'Different sport' },
+    });
+    fireEvent.submit(document.querySelector('#create-nso-form')!);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'must be reactivated before it can be added',
+    );
   });
 
   it('discards unconfirmed checkbox selections when cancelled or closed with Escape', async () => {
@@ -289,7 +308,7 @@ describe('Participating NSOs', () => {
       target: { value: ' draft canada ' },
     });
     fireEvent.change(screen.getByRole('textbox', { name: 'Sport' }), {
-      target: { value: ' DRAFT SPORT ' },
+      target: { value: 'Another Sport' },
     });
     fireEvent.submit(document.querySelector('#create-nso-form')!);
     expect(screen.getByRole('alert')).toHaveTextContent('already exists');
@@ -452,10 +471,35 @@ describe('Participating NSOs', () => {
     fireEvent.change(search, { target: { value: '  SKIING ' } });
     expect(screen.getByText('Alpine Canada')).toBeInTheDocument();
     expect(screen.queryByText('Biathlon Canada')).not.toBeInTheDocument();
-    fireEvent.change(search, { target: { value: 'biathlon canada' } });
+    fireEvent.change(search, { target: { value: 'ATHLON can' } });
     expect(screen.getByText('Biathlon Canada')).toBeInTheDocument();
+    expect(screen.queryByText('Alpine Canada')).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: 'missing' } });
     expect(screen.getByText('No NSOs match your search.')).toBeInTheDocument();
+  });
+
+  it('filters the add dialog immediately by partial name or sport', () => {
+    renderNsos();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Add NSO' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add NSO to Game' });
+    const search = within(dialog).getByRole('textbox', {
+      name: 'Search available NSOs by name or sport',
+    });
+
+    fireEvent.change(search, { target: { value: ' CURLING ca' } });
+    expect(within(dialog).getByText('Curling Canada')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Rowing Canada')).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: ' OWING ' } });
+    expect(within(dialog).getByText('Rowing Canada')).toBeInTheDocument();
+    expect(
+      within(dialog).queryByText('Curling Canada'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: '' } });
+    expect(within(dialog).getByText('Curling Canada')).toBeInTheDocument();
+    expect(within(dialog).getByText('Rowing Canada')).toBeInTheDocument();
   });
 
   it('shows an empty state for a Game with no participants', () => {

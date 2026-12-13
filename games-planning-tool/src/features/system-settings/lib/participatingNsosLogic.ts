@@ -1,13 +1,12 @@
 // AI Contribution: under 50% AI-Generated
 import type {
-  NewNso,
   NsoDraftRow,
   NsoMembershipChanges,
   ParticipatingNsosDraft,
   ParticipatingNso,
   Season,
 } from '../participating-nsos-types';
-import { nsoIdentityKey } from '../participating-nsos-validation';
+import { normalizeNsoName } from '../participating-nsos-validation';
 
 export function copyNsos(nsos: NsoDraftRow[]): NsoDraftRow[] {
   return nsos.map((nso) => ({ ...nso }));
@@ -58,11 +57,11 @@ export function restoreDraftSeasons(
   };
 }
 
-export function sameNsoIdentity(
-  left: Pick<NewNso, 'name' | 'sport'>,
-  right: Pick<NewNso, 'name' | 'sport'>,
+export function sameNsoName(
+  left: Pick<ParticipatingNso, 'name'>,
+  right: Pick<ParticipatingNso, 'name'>,
 ): boolean {
-  return nsoIdentityKey(left) === nsoIdentityKey(right);
+  return normalizeNsoName(left.name) === normalizeNsoName(right.name);
 }
 
 export function filterNsos<T extends Pick<ParticipatingNso, 'name' | 'sport'>>(

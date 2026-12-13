@@ -1,6 +1,5 @@
 // No Substantial AI Contribution
 import type {
-  NewNso,
   NsoDraftRow,
   ParticipatingNsosDraft,
   Season,
@@ -37,11 +36,8 @@ export function isValidSeasons(value: unknown): value is Season[] {
   );
 }
 
-export function nsoIdentityKey(nso: Pick<NewNso, 'name' | 'sport'>): string {
-  return JSON.stringify([
-    nso.name.trim().toLowerCase(),
-    nso.sport.trim().toLowerCase(),
-  ]);
+export function normalizeNsoName(name: string): string {
+  return name.trim().toLowerCase();
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

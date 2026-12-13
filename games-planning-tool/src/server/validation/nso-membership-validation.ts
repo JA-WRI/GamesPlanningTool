@@ -3,7 +3,7 @@ import {
   isValidGameId,
   isValidNsoId,
   isValidSeasons,
-  nsoIdentityKey,
+  normalizeNsoName,
 } from '@/features/system-settings/participating-nsos-validation';
 import {
   MAX_NEW_NSOS,
@@ -58,7 +58,7 @@ function validateIds(ids: unknown): string[] {
 function validateNewNsos(items: unknown[]): NewNso[] {
   if (items.length > MAX_NEW_NSOS)
     throw new NsoMembershipError('invalid_input', 'Too many new NSOs.');
-  const identities = new Set<string>();
+  const names = new Set<string>();
   return items.map((nso) => {
     if (
       !isRecord(nso) ||
@@ -91,13 +91,10 @@ function validateNewNsos(items: unknown[]): NewNso[] {
           `(max ${MAX_NSO_SPORT_LENGTH}) are required.`,
       );
     }
-    const key = nsoIdentityKey({ name, sport });
-    if (identities.has(key))
-      throw new NsoMembershipError(
-        'invalid_input',
-        'Duplicate new NSO name and sport.',
-      );
-    identities.add(key);
+    const key = normalizeNsoName(name);
+    if (names.has(key))
+      throw new NsoMembershipError('invalid_input', 'Duplicate new NSO name.');
+    names.add(key);
     return {
       name,
       sport,

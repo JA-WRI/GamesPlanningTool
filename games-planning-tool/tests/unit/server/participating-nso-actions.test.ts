@@ -174,18 +174,18 @@ describe('participating NSO actions', () => {
       expect(mocks.transaction).not.toHaveBeenCalled();
     });
 
-    it('rejects duplicate new name and sport ignoring case and whitespace', async () => {
+    it('rejects duplicate new names with different sports, ignoring case and whitespace', async () => {
       const result = await saveParticipatingNsos(8, {
         originalIds: [oldId],
         existingIds: [oldId],
         newNsos: [
           { name: 'Ski Canada', sport: 'Skiing', seasons: [] },
-          { name: ' ski canada ', sport: 'SKIING', seasons: [] },
+          { name: ' ski canada ', sport: 'Snowboarding', seasons: [] },
         ],
       });
       expect(result).toMatchObject({
         ok: false,
-        error: 'Duplicate new NSO name and sport.',
+        error: 'Duplicate new NSO name.',
       });
       expect(mocks.transaction).not.toHaveBeenCalled();
     });
@@ -347,32 +347,54 @@ describe('participating NSO actions', () => {
       expect(mocks.tx.gameNso.deleteMany).not.toHaveBeenCalled();
     });
 
-    it('rejects inactive legacy duplicates using narrowed case-insensitive candidates', async () => {
+    it.each([true, false])(
+      'rejects matching catalog names with active status %s',
+      async (isActive) => {
+        mocks.tx.nso.findMany.mockResolvedValueOnce([]);
+        mocks.tx.nso.findMany.mockResolvedValueOnce([
+          { name: ' Curling Canada ', isActive },
+        ]);
+        const result = await saveParticipatingNsos(8, {
+          originalIds: [oldId],
+          existingIds: [oldId],
+          newNsos: [{ name: 'Curling Canada', sport: 'Swimming', seasons: [] }],
+        });
+        expect(result).toMatchObject({
+          ok: false,
+          code: 'duplicate_nso',
+          error: expect.stringMatching(/already exists/),
+        });
+        if (!isActive) {
+          expect(result).toMatchObject({
+            error: expect.stringMatching(/reactivated/),
+          });
+        }
+        expect(mocks.tx.nso.create).not.toHaveBeenCalled();
+        expect(mocks.tx.nso.findMany).toHaveBeenCalledWith({
+          where: {
+            OR: [
+              {
+                name: { contains: 'Curling Canada', mode: 'insensitive' },
+              },
+            ],
+          },
+          select: { name: true, isActive: true },
+        });
+      },
+    );
+
+    it('allows a new name when a narrowed candidate is only a partial match', async () => {
       mocks.tx.nso.findMany.mockResolvedValueOnce([]);
       mocks.tx.nso.findMany.mockResolvedValueOnce([
-        { name: ' Curling Canada ', sport: ' CURLING ', isActive: false },
+        { name: 'Curling Canada Foundation', isActive: true },
       ]);
       const result = await saveParticipatingNsos(8, {
         originalIds: [oldId],
         existingIds: [oldId],
         newNsos: [{ name: 'Curling Canada', sport: 'Curling', seasons: [] }],
       });
-      expect(result).toMatchObject({
-        ok: false,
-        error: expect.stringMatching(/already exists/),
-      });
-      expect(mocks.tx.nso.create).not.toHaveBeenCalled();
-      expect(mocks.tx.nso.findMany).toHaveBeenCalledWith({
-        where: {
-          OR: [
-            {
-              name: { contains: 'Curling Canada', mode: 'insensitive' },
-              sport: { contains: 'Curling', mode: 'insensitive' },
-            },
-          ],
-        },
-        select: { name: true, sport: true },
-      });
+      expect(result.ok).toBe(true);
+      expect(mocks.tx.nso.create).toHaveBeenCalledOnce();
     });
 
     it('commits membership changes before refreshing the full catalog and never retries a refresh failure', async () => {
