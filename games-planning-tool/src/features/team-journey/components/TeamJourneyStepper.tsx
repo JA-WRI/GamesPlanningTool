@@ -34,6 +34,56 @@ function StepCircle({ state }: { state: StepState }) {
   );
 }
 
+type StepItemProps = {
+  step: (typeof JOURNEY_STEPS)[number];
+  stepNumber: number;
+  currentStep: number;
+  status?: TeamJourneyStepperProps['statuses'][keyof TeamJourneyStepperProps['statuses']];
+  isLast: boolean;
+  onStepChange: (step: number) => void;
+};
+
+function StepItem({
+  step,
+  stepNumber,
+  currentStep,
+  status,
+  isLast,
+  onStepChange,
+}: StepItemProps) {
+  const state = getStepState(stepNumber, currentStep, status);
+
+  return (
+    <Fragment>
+      <li>
+        <button
+          type="button"
+          onClick={() => onStepChange(stepNumber)}
+          aria-label={`Step ${stepNumber} ${step.label}`}
+          aria-current={state === 'current' ? 'step' : undefined}
+          className={`-mx-3 -my-2 flex items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${state === 'current' ? 'cursor-default' : 'cursor-pointer hover:bg-gray-100'}`}
+        >
+          <StepCircle state={state} />
+          <span className="flex flex-col">
+            <span className="text-xs text-muted">Step {stepNumber}</span>
+            <span
+              className={`text-sm font-semibold ${state === 'current' ? 'text-warning' : 'text-foreground'}`}
+            >
+              {step.label}
+            </span>
+          </span>
+        </button>
+      </li>
+      {!isLast && (
+        <li
+          aria-hidden
+          className={`mx-8 h-0.5 flex-1 ${status === 'COMPLETE' ? 'bg-foreground' : 'bg-gray-200'}`}
+        />
+      )}
+    </Fragment>
+  );
+}
+
 export default function TeamJourneyStepper({
   currentStep,
   statuses,
@@ -45,48 +95,17 @@ export default function TeamJourneyStepper({
       className="mb-6 rounded-xl bg-surface px-16 py-6 shadow-[0_2px_10px_rgba(15,23,42,0.12)]"
     >
       <ol className="flex items-center">
-        {JOURNEY_STEPS.map((step, index) => {
-          const stepNumber = index + 1;
-          const state = getStepState(
-            stepNumber,
-            currentStep,
-            statuses[step.key],
-          );
-          const isLast = index === JOURNEY_STEPS.length - 1;
-          return (
-            <Fragment key={step.key}>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => onStepChange(stepNumber)}
-                  aria-current={state === 'current' ? 'step' : undefined}
-                  // grey hover only on the other steps, clicking the open one does nothing
-                  className={`-mx-3 -my-2 flex items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${state === 'current' ? 'cursor-default' : 'cursor-pointer hover:bg-gray-100'}`}
-                >
-                  <StepCircle state={state} />
-                  {/* the text sits next to the circle, like the mockup */}
-                  <span className="flex flex-col">
-                    <span className="text-xs text-muted">
-                      Step {stepNumber}
-                    </span>
-                    <span
-                      className={`text-sm font-semibold ${state === 'current' ? 'text-warning' : 'text-foreground'}`}
-                    >
-                      {step.label}
-                    </span>
-                  </span>
-                </button>
-              </li>
-              {/* the line is dark after a finished step, even when that step is open */}
-              {!isLast && (
-                <li
-                  aria-hidden
-                  className={`mx-8 h-0.5 flex-1 ${statuses[step.key] === 'COMPLETE' ? 'bg-foreground' : 'bg-gray-200'}`}
-                />
-              )}
-            </Fragment>
-          );
-        })}
+        {JOURNEY_STEPS.map((step, index) => (
+          <StepItem
+            key={step.key}
+            step={step}
+            stepNumber={index + 1}
+            currentStep={currentStep}
+            status={statuses[step.key]}
+            isLast={index === JOURNEY_STEPS.length - 1}
+            onStepChange={onStepChange}
+          />
+        ))}
       </ol>
     </nav>
   );

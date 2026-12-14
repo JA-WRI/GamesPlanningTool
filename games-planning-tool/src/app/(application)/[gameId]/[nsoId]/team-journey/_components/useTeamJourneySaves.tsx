@@ -34,8 +34,10 @@ export function useTeamJourneySaves(gameId: string, nsoId: string) {
   const saveMedals = (rows: MedalRow[]) =>
     handleSave(() => saveMedalRows(gameId, nsoId, rows));
 
-  const saveMembers = (rows: TeamJourneyRow[]) =>
-    handleSave(() => saveTeamJourneyMembers(gameId, nsoId, rows));
+  const saveMembers = async (rows: TeamJourneyRow[]) => {
+    const result = await saveTeamJourneyMembers(gameId, nsoId, rows);
+    if (!result.ok) throw new Error('Save was rejected.');
+  };
 
   return { saveFailed, saveToDb, saveMedals, saveMembers };
 }
