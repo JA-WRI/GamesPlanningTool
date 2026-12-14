@@ -14,7 +14,7 @@ function toDate(value: string): Date | null {
     Number.isNaN(date.getTime()) ||
     date.toISOString().slice(0, 10) !== value
   ) {
-    throw new Error('Invalid arrival or departure date.');
+    return null;
   }
 
   return date;
@@ -118,6 +118,14 @@ function hasValidRanks(rows: TeamJourneyRow[]): boolean {
   });
 }
 
+function hasValidDates(rows: TeamJourneyRow[]): boolean {
+  return rows.every((row) => {
+    if (row.gamesArrival && !toDate(row.gamesArrival)) return false;
+    if (row.gamesDeparture && !toDate(row.gamesDeparture)) return false;
+    return true;
+  });
+}
+
 export async function saveTeamJourneyMembers(
   gameId: string,
   nsoId: string,
@@ -129,6 +137,7 @@ export async function saveTeamJourneyMembers(
     !Number.isInteger(parsedGameId) ||
     !Array.isArray(rows) ||
     !hasValidRanks(rows) ||
+    !hasValidDates(rows) ||
     !(await canSaveMembers(parsedGameId, nsoId, rows))
   ) {
     return { ok: false };

@@ -11,7 +11,8 @@ export function useTeamJourneyGrid(
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [staffHasValidationError, setStaffHasValidationError] = useState(false);
-  const [athleteHasValidationError, setAthleteHasValidationError] = useState(false);
+  const [athleteHasValidationError, setAthleteHasValidationError] =
+    useState(false);
 
   const updateSection = (
     updated: TeamJourneyRow[],

@@ -320,10 +320,10 @@ describe('saveTeamJourneyMembers', () => {
 
       mockValidSave([row]);
 
-      await expect(saveTeamJourneyMembers('1', 'nso-1', [row])).rejects.toThrow(
-        'Invalid arrival or departure date.',
-      );
+      const result = await saveTeamJourneyMembers('1', 'nso-1', [row]);
 
+      expect(result).toEqual({ ok: false });
+      expect(mockCanEditNso).not.toHaveBeenCalled();
       expect(mockTransaction).not.toHaveBeenCalled();
     });
   });
