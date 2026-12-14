@@ -107,6 +107,17 @@ function updateGameMember(row: TeamJourneyRow) {
   });
 }
 
+function hasValidRanks(rows: TeamJourneyRow[]): boolean {
+  return rows.every((row) => {
+    if (row.memberType !== 'staff' || row.rank == null || row.rank === '') {
+      return true;
+    }
+
+    const rank = Number(String(row.rank).trim());
+    return Number.isInteger(rank) && rank >= 1 && rank <= 25;
+  });
+}
+
 export async function saveTeamJourneyMembers(
   gameId: string,
   nsoId: string,
@@ -117,6 +128,7 @@ export async function saveTeamJourneyMembers(
   if (
     !Number.isInteger(parsedGameId) ||
     !Array.isArray(rows) ||
+    !hasValidRanks(rows) ||
     !(await canSaveMembers(parsedGameId, nsoId, rows))
   ) {
     return { ok: false };

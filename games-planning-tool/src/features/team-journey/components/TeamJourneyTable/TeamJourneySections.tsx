@@ -9,6 +9,8 @@ interface TeamJourneySectionsProps {
   isEditing: boolean;
   onStaffRowsChange: (rows: TeamJourneyRow[]) => void;
   onAthleteRowsChange: (rows: TeamJourneyRow[]) => void;
+  onStaffValidationChange?: (hasError: boolean) => void;
+  onAthleteValidationChange?: (hasError: boolean) => void;
 }
 
 export default function TeamJourneySections({
@@ -17,6 +19,8 @@ export default function TeamJourneySections({
   isEditing,
   onStaffRowsChange,
   onAthleteRowsChange,
+  onStaffValidationChange,
+  onAthleteValidationChange,
 }: TeamJourneySectionsProps) {
   return (
     <>
@@ -26,6 +30,7 @@ export default function TeamJourneySections({
         columns={staffColumns}
         isEditing={isEditing}
         onRowsChange={onStaffRowsChange}
+        onValidationChange={onStaffValidationChange}
       />
 
       <TeamJourneySection
@@ -34,6 +39,7 @@ export default function TeamJourneySections({
         columns={athleteColumns}
         isEditing={isEditing}
         onRowsChange={onAthleteRowsChange}
+        onValidationChange={onAthleteValidationChange}
       />
     </>
   );

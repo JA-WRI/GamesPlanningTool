@@ -183,6 +183,19 @@ describe('saveTeamJourneyMembers', () => {
       expect(result).toEqual({ ok: false });
       expect(mockTransaction).not.toHaveBeenCalled();
     });
+
+    it.each(['99', '-3', '1.5', 'not-a-rank'])(
+      'rejects invalid staff rank %s',
+      async (rank) => {
+        const row = { ...staffRow, rank } as TeamJourneyRow;
+
+        const result = await saveTeamJourneyMembers('1', 'nso-1', [row]);
+
+        expect(result).toEqual({ ok: false });
+        expect(mockCanEditNso).not.toHaveBeenCalled();
+        expect(mockTransaction).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('successful saves', () => {

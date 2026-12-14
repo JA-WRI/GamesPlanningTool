@@ -10,6 +10,8 @@ export function useTeamJourneyGrid(
   const grid = useGrid(initialRows, () => createEmptyRow(), onSave);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [staffHasValidationError, setStaffHasValidationError] = useState(false);
+  const [athleteHasValidationError, setAthleteHasValidationError] = useState(false);
 
   const updateSection = (
     updated: TeamJourneyRow[],
@@ -24,8 +26,13 @@ export function useTeamJourneyGrid(
   };
 
   const handleSave = async () => {
-    setIsSaving(true);
     setSaveError(null);
+    if (staffHasValidationError || athleteHasValidationError) {
+      setSaveError('Please fix invalid rank values before saving.');
+      return;
+    }
+
+    setIsSaving(true);
     try {
       await grid.handleSave();
     } catch {
@@ -40,6 +47,8 @@ export function useTeamJourneyGrid(
     isSaving,
     saveError,
     handleSave,
+    setStaffHasValidationError,
+    setAthleteHasValidationError,
     updateStaffRows: (rows: TeamJourneyRow[]) => updateSection(rows, 'staff'),
     updateAthleteRows: (rows: TeamJourneyRow[]) =>
       updateSection(rows, 'athlete'),

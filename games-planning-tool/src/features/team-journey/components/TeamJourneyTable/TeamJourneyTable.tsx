@@ -53,6 +53,8 @@ export default function TeamJourneyTable({
           isEditing={isTableEditing}
           onStaffRowsChange={grid.updateStaffRows}
           onAthleteRowsChange={grid.updateAthleteRows}
+          onStaffValidationChange={grid.setStaffHasValidationError}
+          onAthleteValidationChange={grid.setAthleteHasValidationError}
         />
       </div>
     </Paper>

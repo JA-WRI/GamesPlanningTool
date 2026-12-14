@@ -9,7 +9,7 @@ export interface TeamJourneyRow extends Record<string, unknown> {
   gender: string;
   gamesRole?: string;
   roleDisciplineDetails?: string;
-  rank?: string;
+  rank?: string | number;
   eventsDiscipline?: string;
   details?: string;
   medal?: string;
@@ -32,4 +32,5 @@ export interface TeamJourneySectionProps {
   columns: ColumnDefinition<TeamJourneyRow>[];
   isEditing: boolean;
   onRowsChange: (rows: TeamJourneyRow[]) => void;
+  onValidationChange?: (hasError: boolean) => void;
 }

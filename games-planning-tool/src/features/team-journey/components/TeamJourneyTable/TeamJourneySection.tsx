@@ -12,6 +12,7 @@ export default function TeamJourneySection({
   columns,
   isEditing,
   onRowsChange,
+  onValidationChange,
 }: TeamJourneySectionProps) {
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -42,6 +43,7 @@ export default function TeamJourneySection({
           rows={rows}
           isEditing={isEditing}
           onRowsChange={onRowsChange}
+          onValidationChange={onValidationChange}
           allowDelete={false}
           allowAddRow={false}
           minWidth={1800}

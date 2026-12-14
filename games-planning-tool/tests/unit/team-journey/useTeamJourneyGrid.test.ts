@@ -225,4 +225,23 @@ describe('useTeamJourneyGrid', () => {
     expect(result.current.saveError).toBeNull();
     expect(result.current.isSaving).toBe(false);
   });
+
+  it('blocks saving when a section has validation errors', async () => {
+    const { result } = renderHook(() =>
+      useTeamJourneyGrid([staffRow, athleteRow], vi.fn()),
+    );
+
+    act(() => {
+      result.current.setStaffHasValidationError(true);
+    });
+
+    await act(async () => {
+      await result.current.handleSave();
+    });
+
+    expect(mockGrid.handleSave).not.toHaveBeenCalled();
+    expect(result.current.saveError).toBe(
+      'Please fix invalid rank values before saving.',
+    );
+  });
 });
