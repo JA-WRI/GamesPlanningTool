@@ -135,11 +135,14 @@ function hasValidNames(rows: TeamJourneyRow[]): boolean {
     const firstName = row.firstName.trim();
     const lastName = row.lastName.trim();
 
+    const validName = (name: string) =>
+      /^[\p{L}\p{M}][\p{L}\p{M} .,'’\-]*$/u.test(name);
+
     return (
       firstName !== '' &&
       lastName !== '' &&
-      Number.isNaN(Number(firstName)) &&
-      Number.isNaN(Number(lastName))
+      validName(firstName) &&
+      validName(lastName)
     );
   });
 }

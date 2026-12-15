@@ -100,7 +100,7 @@ describe('useGridValidation Hook', () => {
 
     expect(result.current.hasErrors).toBe(true);
     expect(result.current.getCellError(nameColumn, '123')).toBe(
-      'Names must contain letters',
+      'Enter a valid name using letters only',
     );
   });
 
@@ -121,4 +121,25 @@ describe('useGridValidation Hook', () => {
       'This field is required',
     );
   });
+
+  it.each(['$$$', 'Jo@hn', 'Smith!'])(
+    'should reject symbols in text-only names: %s',
+    (name) => {
+      const nameColumn: ColumnDefinition<Record<string, unknown>> = {
+        field: 'firstName',
+        label: 'First Name',
+        textOnly: true,
+        required: true,
+      };
+
+      const { result } = renderHook(() =>
+        useGridValidation([{ firstName: name }], [nameColumn]),
+      );
+
+      expect(result.current.hasErrors).toBe(true);
+      expect(result.current.getCellError(nameColumn, name)).toBe(
+        'Enter a valid name using letters only',
+      );
+    },
+  );
 });

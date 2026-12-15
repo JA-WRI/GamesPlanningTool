@@ -196,6 +196,22 @@ describe('saveTeamJourneyMembers', () => {
         expect(mockTransaction).not.toHaveBeenCalled();
       },
     );
+
+    it.each(['$$$', 'Jo@hn', 'Smith!'])(
+      'rejects names containing symbols: %s',
+      async (name) => {
+        const row = {
+          ...staffRow,
+          firstName: name,
+        } as TeamJourneyRow;
+
+        const result = await saveTeamJourneyMembers('1', 'nso-1', [row]);
+
+        expect(result).toEqual({ ok: false });
+        expect(mockCanEditNso).not.toHaveBeenCalled();
+        expect(mockTransaction).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('successful saves', () => {

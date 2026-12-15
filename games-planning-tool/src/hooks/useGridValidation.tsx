@@ -14,8 +14,12 @@ function validateTextOnly(
 
   if (col.textOnly) {
     const stringVal = String(val).trim();
-    if (typeof val === 'number' || !Number.isNaN(Number(stringVal))) {
-      return 'Names must contain letters';
+    const hasLetter = /\p{L}/u.test(stringVal);
+    const validCharacters = /^[\p{L}\p{M}][\p{L}\p{M} .,'’\-]*$/u.test(
+      stringVal,
+    );
+    if (typeof val === 'number' || !hasLetter || !validCharacters) {
+      return 'Enter a valid name using letters only';
     }
   }
 
