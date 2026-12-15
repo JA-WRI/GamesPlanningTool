@@ -1,4 +1,4 @@
-// AI contributino: less than 50% AI-generated (refactored by AI)
+// AI contribution: less than 50% AI-generated (refactored by AI)
 'use server';
 
 import { prisma } from '@/lib/prisma';
@@ -30,7 +30,11 @@ async function canSaveMembers(
   gameId: number,
   nsoId: string,
   rows: TeamJourneyRow[],
-): Promise<Array<{ id: string; memberId: string; member: { type: string } }> | null> {
+): Promise<Array<{
+  id: string;
+  memberId: string;
+  member: { type: string };
+}> | null> {
   if (!(await canEditNso(nsoId))) return null;
 
   const gameNso = await prisma.gameNso.findUnique({
@@ -58,8 +62,7 @@ async function canSaveMembers(
     },
   });
 
-  return (
-    existing.length === rows.length &&
+  return existing.length === rows.length &&
     rows.every((row) => {
       const member = existing.find((item) => item.id === row.id);
 
@@ -68,9 +71,8 @@ async function canSaveMembers(
         (row.memberType === 'staff' ? 'Staff' : 'Athlete')
       );
     })
-      ? existing
-      : null
-  );
+    ? existing
+    : null;
 }
 
 function updateMember(row: TeamJourneyRow, memberId: string) {

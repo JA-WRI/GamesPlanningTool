@@ -1,5 +1,5 @@
 // AI contribution: 0%
-import { ColumnDefinition } from '@/components/commons/Grid';
+import type { ColumnDefinition } from '@/components/commons/Grid';
 
 export interface TeamJourneyRow extends Record<string, unknown> {
   id: string;

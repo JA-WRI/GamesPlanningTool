@@ -3,7 +3,7 @@
 
 import { useState } from 'react';
 import Grid from '@/components/commons/Grid';
-import { TeamJourneySectionProps } from './types';
+import type { TeamJourneySectionProps } from './types';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
 export default function TeamJourneySection({

@@ -1,7 +1,7 @@
 // AI contribution: 75%
 import { useState } from 'react';
 import { useGrid } from '@/hooks/useGrid';
-import { TeamJourneyRow } from './types';
+import type { TeamJourneyRow } from './types';
 
 export function useTeamJourneyGrid(
   initialRows: TeamJourneyRow[],

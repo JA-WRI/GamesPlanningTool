@@ -1,5 +1,5 @@
 // AI contribution: less than 50%
-import { TeamJourneyRow } from './types';
+import type { TeamJourneyRow } from './types';
 
 export function filterTeamJourneyRows(
   rows: TeamJourneyRow[],

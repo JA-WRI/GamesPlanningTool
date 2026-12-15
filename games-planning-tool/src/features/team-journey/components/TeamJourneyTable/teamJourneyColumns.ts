@@ -1,6 +1,6 @@
 // AI contribution: 0%
-import { ColumnDefinition } from '@/components/commons/Grid';
-import { TeamJourneyRow } from './types';
+import type { ColumnDefinition } from '@/components/commons/Grid';
+import type { TeamJourneyRow } from './types';
 
 const identityColumns: ColumnDefinition<TeamJourneyRow>[] = [
   { field: 'firstName', label: 'First Name', textOnly: true, required: true },
