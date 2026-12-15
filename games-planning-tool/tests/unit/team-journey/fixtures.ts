@@ -38,6 +38,7 @@ export const MOCK_MEMBERS: TeamJourneyMembers = {
 export const MOCK_ROWS: TeamJourneyRow[] = [
   {
     id: '1',
+    clientId: '1',
     memberType: 'staff' as const,
     firstName: 'Alex',
     lastName: 'Martin',
@@ -54,6 +55,7 @@ export const MOCK_ROWS: TeamJourneyRow[] = [
   },
   {
     id: '2',
+    clientId: '2',
     memberType: 'athlete' as const,
     firstName: 'Jordan',
     lastName: 'Smith',

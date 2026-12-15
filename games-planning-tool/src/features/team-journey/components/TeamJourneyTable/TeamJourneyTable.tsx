@@ -53,8 +53,11 @@ export default function TeamJourneyTable({
           isEditing={isTableEditing}
           onStaffRowsChange={grid.updateStaffRows}
           onAthleteRowsChange={grid.updateAthleteRows}
+          onAddStaff={grid.handleAddStaff}
+          onAddAthlete={grid.handleAddAthlete}
           onStaffValidationChange={grid.setStaffHasValidationError}
           onAthleteValidationChange={grid.setAthleteHasValidationError}
+          onRemoveRow={(row) => grid.handleRemoveRow(row.clientId)}
         />
       </div>
     </Paper>

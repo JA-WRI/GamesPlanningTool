@@ -43,11 +43,11 @@ async function canSaveMembers(
 
   if (!gameNso) return null;
 
-  const ids = rows.map((row) => row.id);
+  const existingRows = rows.filter((row) => row.id);
+  const ids = existingRows.map((row) => row.id);
 
-  if (ids.some((id) => !id) || new Set(ids).size !== ids.length) {
-    return null;
-  }
+  if (new Set(ids).size !== ids.length) return null;
+  if (ids.length === 0) return [];
 
   const existing = await prisma.gameMember.findMany({
     where: {
@@ -62,17 +62,16 @@ async function canSaveMembers(
     },
   });
 
-  return existing.length === rows.length &&
-    rows.every((row) => {
-      const member = existing.find((item) => item.id === row.id);
+  if (existing.length !== existingRows.length) return null;
 
-      return (
-        member?.member.type ===
-        (row.memberType === 'staff' ? 'Staff' : 'Athlete')
-      );
-    })
-    ? existing
-    : null;
+  const allTypesMatch = existingRows.every((row) => {
+    const member = existing.find((item) => item.id === row.id);
+    return (
+      member?.member.type === (row.memberType === 'staff' ? 'Staff' : 'Athlete')
+    );
+  });
+
+  return allTypesMatch ? existing : null;
 }
 
 function updateMember(row: TeamJourneyRow, memberId: string) {
@@ -106,6 +105,45 @@ function updateGameMember(row: TeamJourneyRow) {
             event: toNullableString(row.eventsDiscipline),
             medal: toNullableString(row.medal),
           }),
+    },
+  });
+}
+
+function createMember(row: TeamJourneyRow, gameId: number, nsoId: string) {
+  return prisma.member.create({
+    data: {
+      firstName: String(row.firstName).trim(),
+      lastName: String(row.lastName).trim(),
+      gender: row.gender,
+      type: row.memberType === 'staff' ? 'Staff' : 'Athlete',
+      discipline: toNullableString(row.disciplineDetails),
+      nsoId,
+      gameMembers: {
+        create: {
+          gameId,
+          fundedBy: toNullableString(row.fundedBy),
+          outfittingBag: toNullableString(row.outfittingBag),
+          requestRoomNotes: toNullableString(row.requestRoomNotes),
+          clothing: toNullableString(row.clothing),
+          gameArrival: toDate(row.gamesArrival),
+          gameDeparture: toDate(row.gamesDeparture),
+          ...(row.memberType === 'staff'
+            ? {
+                gamesRole: toNullableString(row.gamesRole),
+                rank: toNullableString(row.rank),
+              }
+            : {
+                event: toNullableString(row.eventsDiscipline),
+                medal: toNullableString(row.medal),
+              }),
+        },
+      },
+    },
+    include: {
+      gameMembers: {
+        where: { gameId },
+        select: { id: true },
+      },
     },
   });
 }
@@ -170,13 +208,35 @@ export async function saveTeamJourneyMembers(
   const members = await canSaveMembers(parsedGameId, nsoId, rows);
   if (!members) return { ok: false };
 
-  await prisma.$transaction(
-    rows.flatMap((row) => {
-      const member = members.find((item) => item.id === row.id);
-      if (!member) return [];
-      return [updateMember(row, member.memberId), updateGameMember(row)];
-    }),
-  );
+  const operations: Array<
+    | ReturnType<typeof updateMember>
+    | ReturnType<typeof updateGameMember>
+    | ReturnType<typeof createMember>
+  > = [];
+  const newRowCreateIndexes = new Map<number, TeamJourneyRow>();
+
+  for (const row of rows) {
+    const member = members.find((item) => item.id === row.id);
+
+    if (member) {
+      operations.push(updateMember(row, member.memberId));
+      operations.push(updateGameMember(row));
+    } else {
+      const operationIndex = operations.length;
+      newRowCreateIndexes.set(operationIndex, row);
+      operations.push(createMember(row, parsedGameId, nsoId));
+    }
+  }
+
+  const results = await prisma.$transaction(operations);
+
+  for (const [operationIndex, row] of newRowCreateIndexes) {
+    const created = results[operationIndex] as {
+      gameMembers: Array<{ id: string }>;
+    };
+    const createdGameMember = created.gameMembers[0];
+    if (createdGameMember) row.id = createdGameMember.id;
+  }
 
   return { ok: true };
 }

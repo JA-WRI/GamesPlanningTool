@@ -13,6 +13,7 @@ const mockedUseGrid = vi.mocked(useGrid);
 
 const staffRow: TeamJourneyRow = {
   id: 'staff-1',
+  clientId: 'staff-1',
   memberType: 'staff',
   firstName: 'Alex',
   lastName: 'Smith',
@@ -28,6 +29,7 @@ const staffRow: TeamJourneyRow = {
 
 const athleteRow: TeamJourneyRow = {
   id: 'athlete-1',
+  clientId: 'athlete-1',
   memberType: 'athlete',
   firstName: 'Jordan',
   lastName: 'Lee',
@@ -59,6 +61,14 @@ describe('useTeamJourneyGrid', () => {
 
     mockedUseGrid.mockReturnValue(mockGrid as never);
   });
+
+  function applyRowsUpdate(callIndex = 0) {
+    const updateRows = mockGrid.setRows.mock.calls[callIndex][0] as (
+      rows: TeamJourneyRow[],
+    ) => TeamJourneyRow[];
+
+    return updateRows(mockGrid.rows);
+  }
 
   it('initializes the grid with the provided rows', () => {
     const onSave = vi.fn();
@@ -243,5 +253,121 @@ describe('useTeamJourneyGrid', () => {
     expect(result.current.saveError).toBe(
       'Please fix invalid values before saving.',
     );
+  });
+
+  it('adds typed staff and athlete rows', () => {
+    const { result } = renderHook(() =>
+      useTeamJourneyGrid([staffRow, athleteRow], vi.fn()),
+    );
+
+    act(() => result.current.handleAddStaff());
+    act(() => result.current.handleAddAthlete());
+
+    expect(mockGrid.setRows).toHaveBeenCalledTimes(2);
+  });
+
+  it('assigns unique clientIds to multiple new staff rows', () => {
+    const { result } = renderHook(() =>
+      useTeamJourneyGrid([staffRow, athleteRow], vi.fn()),
+    );
+
+    act(() => {
+      result.current.handleAddStaff();
+      result.current.handleAddStaff();
+    });
+
+    const addFirst = mockGrid.setRows.mock.calls[0][0] as (
+      rows: TeamJourneyRow[],
+    ) => TeamJourneyRow[];
+
+    const addSecond = mockGrid.setRows.mock.calls[1][0] as (
+      rows: TeamJourneyRow[],
+    ) => TeamJourneyRow[];
+
+    const rowsAfterFirstAdd = addFirst(mockGrid.rows);
+    const rowsAfterSecondAdd = addSecond(rowsAfterFirstAdd);
+
+    const newStaffRows = rowsAfterSecondAdd.filter(
+      (row) => row.memberType === 'staff' && row.id === '',
+    );
+
+    expect(newStaffRows).toHaveLength(2);
+    expect(newStaffRows[0].clientId).toBeTruthy();
+    expect(newStaffRows[1].clientId).toBeTruthy();
+    expect(newStaffRows[0].clientId).not.toBe(newStaffRows[1].clientId);
+  });
+
+  it('assigns a unique clientId to a new athlete row', () => {
+    const { result } = renderHook(() =>
+      useTeamJourneyGrid([staffRow, athleteRow], vi.fn()),
+    );
+
+    act(() => {
+      result.current.handleAddAthlete();
+    });
+
+    const addRows = mockGrid.setRows.mock.calls[0][0] as (
+      rows: TeamJourneyRow[],
+    ) => TeamJourneyRow[];
+
+    const updatedRows = addRows(mockGrid.rows);
+    const newAthlete = updatedRows.find(
+      (row) => row.memberType === 'athlete' && row.id === '',
+    );
+
+    expect(newAthlete).toBeDefined();
+    expect(newAthlete?.clientId).toBeTruthy();
+    expect(newAthlete?.clientId).not.toBe(athleteRow.clientId);
+  });
+
+  it('removes only the new row with the matching clientId', () => {
+    const newStaff1: TeamJourneyRow = {
+      ...staffRow,
+      id: '',
+      clientId: 'new-staff-1',
+    };
+
+    const newStaff2: TeamJourneyRow = {
+      ...staffRow,
+      id: '',
+      clientId: 'new-staff-2',
+      firstName: 'Taylor',
+    };
+
+    mockGrid.rows = [staffRow, newStaff1, newStaff2, athleteRow];
+
+    const { result } = renderHook(() =>
+      useTeamJourneyGrid(mockGrid.rows, vi.fn()),
+    );
+
+    act(() => {
+      result.current.handleRemoveRow('new-staff-1');
+    });
+
+    const updatedRows = applyRowsUpdate();
+
+    expect(updatedRows).toEqual([staffRow, newStaff2, athleteRow]);
+  });
+
+  it('does not remove existing rows when removing a new row', () => {
+    const newStaff: TeamJourneyRow = {
+      ...staffRow,
+      id: '',
+      clientId: 'new-staff',
+    };
+
+    mockGrid.rows = [staffRow, newStaff, athleteRow];
+
+    const { result } = renderHook(() =>
+      useTeamJourneyGrid(mockGrid.rows, vi.fn()),
+    );
+
+    act(() => {
+      result.current.handleRemoveRow('new-staff');
+    });
+
+    const updatedRows = applyRowsUpdate();
+
+    expect(updatedRows).toEqual([staffRow, athleteRow]);
   });
 });

@@ -15,6 +15,14 @@ interface SampleRow extends Record<string, unknown> {
   tax?: number;
 }
 
+const newRow: SampleRow = {
+  id: '',
+  clientId: '',
+  name: 'New member',
+  quantity: 0,
+  price: 0,
+};
+
 describe('Grid Component', () => {
   const columns: ColumnDefinition<SampleRow>[] = [
     { field: 'name', label: 'Name', type: 'text' },
@@ -271,5 +279,80 @@ describe('Grid Component', () => {
     expect(screen.getByText('Timeline')).toBeInTheDocument();
 
     expect(screen.getByText('Timeline for Apple')).toBeInTheDocument();
+  });
+
+  it('shows the remove button only for new rows in edit mode', () => {
+    const onRemoveRow = vi.fn();
+
+    render(
+      <Grid
+        columns={columns}
+        rows={[rows[0], newRow]}
+        isEditing
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={onRemoveRow}
+      />,
+    );
+
+    const removeButtons = screen.getAllByRole('button', {
+      name: 'Remove new member',
+    });
+
+    expect(removeButtons).toHaveLength(1);
+  });
+
+  it('calls onRemoveRow with the selected row', () => {
+    const onRemoveRow = vi.fn();
+
+    render(
+      <Grid
+        columns={columns}
+        rows={[newRow]}
+        isEditing
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={onRemoveRow}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove new member' }));
+
+    expect(onRemoveRow).toHaveBeenCalledWith(newRow);
+  });
+
+  it('does not show remove buttons outside edit mode', () => {
+    render(
+      <Grid
+        columns={columns}
+        rows={[newRow]}
+        isEditing={false}
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Remove new member' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders the remove column for every row when enabled', () => {
+    const { container } = render(
+      <Grid
+        columns={columns}
+        rows={[rows[0], newRow]}
+        isEditing
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={vi.fn()}
+      />,
+    );
+
+    const headerCells = container.querySelectorAll('thead tr th');
+    const bodyRows = container.querySelectorAll('tbody tr');
+
+    expect(bodyRows).toHaveLength(2);
+
+    bodyRows.forEach((row) => {
+      expect(row.querySelectorAll('td')).toHaveLength(headerCells.length);
+    });
   });
 });

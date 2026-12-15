@@ -14,6 +14,7 @@ vi.mock('@/lib/prisma', () => ({
     },
     member: {
       update: vi.fn(),
+      create: vi.fn(),
     },
     $transaction: vi.fn(),
   },
@@ -33,6 +34,7 @@ const mockGameNsoFindUnique = vi.mocked(prisma.gameNso.findUnique);
 const mockGameMemberFindMany = vi.mocked(prisma.gameMember.findMany);
 const mockGameMemberUpdate = vi.mocked(prisma.gameMember.update);
 const mockMemberUpdate = vi.mocked(prisma.member.update);
+const mockMemberCreate = vi.mocked(prisma.member.create);
 const mockTransaction = vi.mocked(prisma.$transaction);
 
 const staffRow = {
@@ -83,6 +85,7 @@ function mockValidSave(rows: TeamJourneyRow[]) {
   );
 
   mockMemberUpdate.mockResolvedValue({} as never);
+  mockMemberCreate.mockResolvedValue({} as never);
   mockGameMemberUpdate.mockResolvedValue({} as never);
   mockTransaction.mockResolvedValue([] as never);
 }
@@ -128,16 +131,6 @@ describe('saveTeamJourneyMembers', () => {
 
       expect(result).toEqual({ ok: false });
       expect(mockTransaction).not.toHaveBeenCalled();
-    });
-
-    it('rejects rows with missing IDs', async () => {
-      const row = { ...staffRow, id: '' } as TeamJourneyRow;
-      mockGameNsoFindUnique.mockResolvedValue({} as never);
-
-      const result = await saveTeamJourneyMembers('1', 'nso-1', [row]);
-
-      expect(result).toEqual({ ok: false });
-      expect(mockGameMemberFindMany).not.toHaveBeenCalled();
     });
 
     it('rejects duplicate row IDs', async () => {
@@ -223,6 +216,7 @@ describe('saveTeamJourneyMembers', () => {
 
       expect(mockTransaction).toHaveBeenCalledTimes(1);
       expect(mockMemberUpdate).toHaveBeenCalledTimes(2);
+      expect(mockMemberCreate).not.toHaveBeenCalled();
       expect(mockGameMemberUpdate).toHaveBeenCalledTimes(2);
       expect(mockGameMemberFindMany).toHaveBeenCalledTimes(1);
     });
@@ -371,6 +365,40 @@ describe('saveTeamJourneyMembers', () => {
       expect(result).toEqual({ ok: false });
       expect(mockCanEditNso).not.toHaveBeenCalled();
       expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    it('creates a new athlete member and game member', async () => {
+      mockGameNsoFindUnique.mockResolvedValue({} as never);
+      mockMemberCreate.mockResolvedValue({
+        id: 'member-new',
+        gameMembers: [{ id: 'game-member-new' }],
+      } as never);
+      mockTransaction.mockResolvedValue([
+        { id: 'member-new', gameMembers: [{ id: 'game-member-new' }] },
+      ] as never);
+
+      const newRow = {
+        ...athleteRow,
+        id: '',
+        firstName: 'New',
+        lastName: 'Athlete',
+      } as TeamJourneyRow;
+
+      const result = await saveTeamJourneyMembers('1', 'nso-1', [newRow]);
+
+      expect(result).toEqual({ ok: true });
+      expect(mockMemberCreate).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            firstName: 'New',
+            lastName: 'Athlete',
+            type: 'Athlete',
+            nsoId: 'nso-1',
+          }),
+        }),
+      );
+      expect(mockTransaction).toHaveBeenCalledTimes(1);
+      expect(newRow.id).toBe('game-member-new');
     });
   });
 });

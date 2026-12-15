@@ -12,7 +12,10 @@ export default function TeamJourneySection({
   columns,
   isEditing,
   onRowsChange,
+  onAddRow,
+  addButtonLabel,
   onValidationChange,
+  onRemoveRow,
 }: TeamJourneySectionProps) {
   const [isExpanded, setIsExpanded] = useState(true);
 
@@ -43,10 +46,13 @@ export default function TeamJourneySection({
           rows={rows}
           isEditing={isEditing}
           onRowsChange={onRowsChange}
-          onValidationChange={onValidationChange}
           allowDelete={false}
-          allowAddRow={false}
+          allowAddRow={Boolean(onAddRow)}
+          onAddRow={onAddRow}
+          addButtonLabel={addButtonLabel}
+          onValidationChange={onValidationChange}
           minWidth={1800}
+          onRemoveRow={onRemoveRow}
         />
       )}
     </section>

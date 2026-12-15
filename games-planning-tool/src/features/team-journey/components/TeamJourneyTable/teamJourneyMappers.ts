@@ -11,6 +11,7 @@ export function mapTeamJourneyMembers(
 ): TeamJourneyRow[] {
   const staffRows: TeamJourneyRow[] = members.staff.map((row) => ({
     id: row.id,
+    clientId: row.id,
     memberType: 'staff',
     firstName: row.member.firstName,
     lastName: row.member.lastName,
@@ -28,6 +29,7 @@ export function mapTeamJourneyMembers(
 
   const athleteRows: TeamJourneyRow[] = members.athletes.map((row) => ({
     id: row.id,
+    clientId: row.id,
     memberType: 'athlete',
     firstName: row.member.firstName,
     lastName: row.member.lastName,

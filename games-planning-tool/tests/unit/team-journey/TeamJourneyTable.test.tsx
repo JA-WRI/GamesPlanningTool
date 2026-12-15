@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => {
     setIsEditing: vi.fn(),
     handleCancel: vi.fn(),
     handleSave: vi.fn(),
+    handleRemoveRow: vi.fn(),
+    handleAddStaff: vi.fn(),
+    handleAddAthlete: vi.fn(),
+    setStaffHasValidationError: vi.fn(),
+    setAthleteHasValidationError: vi.fn(),
     updateStaffRows: vi.fn(),
     updateAthleteRows: vi.fn(),
   };
@@ -67,12 +72,14 @@ vi.mock(
       isEditing,
       onStaffRowsChange,
       onAthleteRowsChange,
+      onRemoveRow,
     }: {
       staffRows: TeamJourneyRow[];
       athleteRows: TeamJourneyRow[];
       isEditing: boolean;
       onStaffRowsChange: (rows: TeamJourneyRow[]) => void;
       onAthleteRowsChange: (rows: TeamJourneyRow[]) => void;
+      onRemoveRow: (row: TeamJourneyRow) => void;
     }) => (
       <div>
         <div data-testid="staff-rows">
@@ -82,7 +89,7 @@ vi.mock(
           {athleteRows.map((row) => row.firstName).join(',')}
         </div>
         <div data-testid="is-editing">{String(isEditing)}</div>
-
+        <button onClick={() => onRemoveRow(staffRow)}>Remove Staff</button>
         <button
           onClick={() =>
             onStaffRowsChange([{ ...staffRows[0], firstName: 'Updated Staff' }])
@@ -107,6 +114,7 @@ vi.mock(
 
 const staffRow: TeamJourneyRow = {
   id: '1',
+  clientId: '1',
   memberType: 'staff',
   firstName: 'Alex',
   lastName: 'Martin',
@@ -122,6 +130,7 @@ const staffRow: TeamJourneyRow = {
 
 const athleteRow: TeamJourneyRow = {
   id: '2',
+  clientId: '2',
   memberType: 'athlete',
   firstName: 'Jordan',
   lastName: 'Smith',
@@ -229,5 +238,13 @@ describe('TeamJourneyTable', () => {
     render(<TeamJourneyTable initialRows={initialRows} onSave={vi.fn()} />);
 
     expect(screen.getByTestId('is-editing')).toHaveTextContent('false');
+  });
+
+  it('passes the selected row to the remove handler', () => {
+    render(<TeamJourneyTable initialRows={initialRows} onSave={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Staff' }));
+
+    expect(mocks.grid.handleRemoveRow).toHaveBeenCalledWith(staffRow.clientId);
   });
 });

@@ -24,6 +24,7 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PlusIcon from '@mui/icons-material/Add';
+import CloseIcon from '@mui/icons-material/Close';
 import GridTextBox from '@/components/commons/GridTextBox';
 import { useGridValidation } from '@/hooks/useGridValidation';
 import type { ReactNode } from 'react';
@@ -92,6 +93,7 @@ interface GridProps<T extends Record<string, unknown>> {
   renderRowTimeline?: (row: T) => ReactNode;
   toolbarActions?: ReactNode;
   rowHeight?: number;
+  onRemoveRow?: (row: T) => void;
 }
 
 export default function Grid<T extends Record<string, unknown>>({
@@ -111,6 +113,7 @@ export default function Grid<T extends Record<string, unknown>>({
   renderRowTimeline,
   toolbarActions,
   rowHeight,
+  onRemoveRow,
 }: GridProps<T>) {
   const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(
     null,
@@ -193,6 +196,7 @@ export default function Grid<T extends Record<string, unknown>>({
             sx={{ backgroundColor: 'var(--color-background, #f8f5f0)' }}
           >
             <TableRow>
+              {showInputs && onRemoveRow && <TableCell sx={{ width: 50 }} />}
               {columns.map((col) => (
                 <TableCell
                   key={String(col.field)}
@@ -248,7 +252,7 @@ export default function Grid<T extends Record<string, unknown>>({
           <TableBody>
             {rows.map((row, rowIndex) => (
               <TableRow
-                key={(row as { id?: string }).id || rowIndex}
+                key={String(row.clientId || row.id || rowIndex)}
                 sx={{
                   height: rowHeight,
                   '& > td': {
@@ -265,6 +269,27 @@ export default function Grid<T extends Record<string, unknown>>({
                   },
                 }}
               >
+                {showInputs && onRemoveRow && (
+                  <TableCell align="center" sx={{ py: 1.5, width: 50 }}>
+                    {row.id === '' && (
+                      <IconButton
+                        size="small"
+                        aria-label="Remove new member"
+                        onClick={() => onRemoveRow(row)}
+                        sx={{
+                          color: 'grey.500',
+                          padding: '2px',
+                          '&:hover': {
+                            color: 'grey.700',
+                            backgroundColor: 'transparent',
+                          },
+                        }}
+                      >
+                        <CloseIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    )}
+                  </TableCell>
+                )}
                 {columns.map((col) => {
                   const rawComputed = col.formula
                     ? calculateValue(row, col.formula)

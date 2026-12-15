@@ -7,7 +7,15 @@ import { MOCK_ROWS, MOCK_COLUMNS } from './fixtures';
 
 vi.mock('@/components/commons/Grid', () => ({
   default: vi.fn(
-    ({ columns, rows, isEditing, allowDelete, allowAddRow, minWidth }) => (
+    ({
+      columns,
+      rows,
+      isEditing,
+      allowDelete,
+      allowAddRow,
+      minWidth,
+      onRemoveRow,
+    }) => (
       <div data-testid="team-journey-grid">
         <span>{rows.length} rows</span>
         <span>{columns.length} columns</span>
@@ -15,6 +23,9 @@ vi.mock('@/components/commons/Grid', () => ({
         <span>{String(allowDelete)}</span>
         <span>{String(allowAddRow)}</span>
         <span>{minWidth}</span>
+        {onRemoveRow && (
+          <button onClick={() => onRemoveRow(rows[0])}>Remove row</button>
+        )}
       </div>
     ),
   ),
@@ -29,6 +40,7 @@ describe('TeamJourneySection', () => {
         columns={MOCK_COLUMNS}
         isEditing={false}
         onRowsChange={vi.fn()}
+        onRemoveRow={vi.fn()}
       />,
     );
 
@@ -44,6 +56,7 @@ describe('TeamJourneySection', () => {
         columns={MOCK_COLUMNS}
         isEditing={false}
         onRowsChange={vi.fn()}
+        onRemoveRow={vi.fn()}
       />,
     );
 
@@ -60,6 +73,7 @@ describe('TeamJourneySection', () => {
         columns={MOCK_COLUMNS}
         isEditing={false}
         onRowsChange={vi.fn()}
+        onRemoveRow={vi.fn()}
       />,
     );
 
@@ -82,6 +96,7 @@ describe('TeamJourneySection', () => {
         columns={MOCK_COLUMNS}
         isEditing={false}
         onRowsChange={vi.fn()}
+        onRemoveRow={vi.fn()}
       />,
     );
 
@@ -102,6 +117,7 @@ describe('TeamJourneySection', () => {
         columns={MOCK_COLUMNS}
         isEditing={true}
         onRowsChange={vi.fn()}
+        onRemoveRow={vi.fn()}
       />,
     );
 
@@ -112,5 +128,25 @@ describe('TeamJourneySection', () => {
     expect(grid).toHaveTextContent('true');
     expect(grid).toHaveTextContent('false');
     expect(grid).toHaveTextContent('1800');
+  });
+
+  it('passes the remove-row callback to Grid', async () => {
+    const user = userEvent.setup();
+    const onRemoveRow = vi.fn();
+
+    render(
+      <TeamJourneySection
+        title="Staff"
+        rows={MOCK_ROWS}
+        columns={MOCK_COLUMNS}
+        isEditing={true}
+        onRowsChange={vi.fn()}
+        onRemoveRow={onRemoveRow}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Remove row' }));
+
+    expect(onRemoveRow).toHaveBeenCalledWith(MOCK_ROWS[0]);
   });
 });
