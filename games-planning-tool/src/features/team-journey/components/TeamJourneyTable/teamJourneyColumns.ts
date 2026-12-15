@@ -73,7 +73,7 @@ export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
       { label: 'Wax Technician', value: 'Wax Technician' },
     ],
   },
-  { field: 'roleDisciplineDetails', label: 'Role/Discipline Details' },
+  { field: 'disciplineDetails', label: 'Role/Discipline Details' },
   { field: 'rank', label: 'Rank', type: 'number', min: 1, max: 25, step: 1 },
   ...logisticsColumns,
 ];
@@ -81,7 +81,7 @@ export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
 export const athleteColumns: ColumnDefinition<TeamJourneyRow>[] = [
   ...identityColumns,
   { field: 'eventsDiscipline', label: 'Events/Discipline' },
-  { field: 'details', label: 'Details' },
+  { field: 'disciplineDetails', label: 'Details' },
   {
     field: 'medal',
     label: 'Medal',

@@ -16,7 +16,6 @@ export function mapTeamJourneyMembers(
     lastName: row.member.lastName,
     gender: row.member.gender,
     gamesRole: row.gamesRole ?? '',
-    roleDisciplineDetails: row.member.discipline ?? '',
     rank: row.rank ?? '',
     fundedBy: row.fundedBy ?? '',
     outfittingBag: row.outfittingBag ?? '',
@@ -24,6 +23,7 @@ export function mapTeamJourneyMembers(
     gamesDeparture: formatDate(row.gameDeparture),
     requestRoomNotes: row.requestRoomNotes ?? '',
     clothing: row.clothing ?? '',
+    disciplineDetails: row.member.discipline ?? '',
   }));
 
   const athleteRows: TeamJourneyRow[] = members.athletes.map((row) => ({
@@ -32,7 +32,8 @@ export function mapTeamJourneyMembers(
     firstName: row.member.firstName,
     lastName: row.member.lastName,
     gender: row.member.gender,
-    eventsDiscipline: row.event ?? row.member.discipline ?? '',
+    eventsDiscipline: row.event ?? '',
+    disciplineDetails: row.member.discipline ?? '',
     medal: row.medal ?? '',
     fundedBy: row.fundedBy ?? '',
     outfittingBag: row.outfittingBag ?? '',

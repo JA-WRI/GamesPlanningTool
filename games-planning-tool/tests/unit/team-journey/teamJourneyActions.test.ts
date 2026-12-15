@@ -42,7 +42,7 @@ const staffRow = {
   lastName: 'Smith',
   gender: 'M',
   gamesRole: 'Coach',
-  roleDisciplineDetails: 'Swimming',
+  disciplineDetails: 'Swimming',
   rank: '1',
   fundedBy: 'COC',
   outfittingBag: 'Large',
@@ -66,6 +66,7 @@ const athleteRow = {
   gamesDeparture: '',
   requestRoomNotes: '',
   clothing: 'Small',
+  disciplineDetails: 'Long course',
 } as TeamJourneyRow;
 
 function mockValidSave(rows: TeamJourneyRow[]) {
@@ -259,6 +260,7 @@ describe('saveTeamJourneyMembers', () => {
         data: expect.objectContaining({
           firstName: 'Jane',
           lastName: 'Doe',
+          discipline: 'Long course',
         }),
       });
 
@@ -276,7 +278,7 @@ describe('saveTeamJourneyMembers', () => {
         ...staffRow,
         firstName: '  John  ',
         lastName: ' Smith ',
-        roleDisciplineDetails: '  Swimming  ',
+        disciplineDetails: '  Swimming  ',
         fundedBy: '',
         outfittingBag: '  Large  ',
         requestRoomNotes: '',

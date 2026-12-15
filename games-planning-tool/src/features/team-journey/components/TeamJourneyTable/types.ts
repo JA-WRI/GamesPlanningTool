@@ -8,10 +8,9 @@ export interface TeamJourneyRow extends Record<string, unknown> {
   lastName: string;
   gender: string;
   gamesRole?: string;
-  roleDisciplineDetails?: string;
+  disciplineDetails?: string;
   rank?: string | number;
   eventsDiscipline?: string;
-  details?: string;
   medal?: string;
   fundedBy: string;
   outfittingBag: string;

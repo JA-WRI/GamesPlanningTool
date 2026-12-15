@@ -82,9 +82,7 @@ function updateMember(row: TeamJourneyRow, memberId: string) {
       firstName: String(row.firstName).trim(),
       lastName: String(row.lastName).trim(),
       gender: row.gender,
-      ...(row.memberType === 'staff'
-        ? { discipline: toNullableString(row.roleDisciplineDetails) }
-        : {}),
+      discipline: toNullableString(row.disciplineDetails),
     },
   });
 }

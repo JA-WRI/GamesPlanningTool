@@ -56,7 +56,7 @@ describe('mapTeamJourneyMembers', () => {
         lastName: 'Martin',
         gender: 'F',
         gamesRole: 'Coach',
-        roleDisciplineDetails: 'Head Coach',
+        disciplineDetails: 'Head Coach',
         rank: '1',
         fundedBy: 'COC',
         outfittingBag: 'Bag A',
@@ -79,13 +79,14 @@ describe('mapTeamJourneyMembers', () => {
         lastName: 'Smith',
         gender: 'M',
         eventsDiscipline: '400m',
+        disciplineDetails: 'Track',
         medal: 'MP',
         fundedBy: 'NSO',
       }),
     );
   });
 
-  it('uses the member discipline when the athlete event is missing', () => {
+  it('keeps discipline details separate when the athlete event is missing', () => {
     const members = {
       ...MEMBERS,
       athletes: [
@@ -98,7 +99,8 @@ describe('mapTeamJourneyMembers', () => {
 
     const result = mapTeamJourneyMembers(members);
 
-    expect(result[1].eventsDiscipline).toBe('Track');
+    expect(result[1].eventsDiscipline).toBe('');
+    expect(result[1].disciplineDetails).toBe('Track');
   });
 
   it('uses empty strings for optional fields that are missing', () => {
@@ -147,7 +149,7 @@ describe('mapTeamJourneyMembers', () => {
       expect.objectContaining({
         gamesRole: '',
         rank: '',
-        roleDisciplineDetails: '',
+        disciplineDetails: '',
         fundedBy: '',
         outfittingBag: '',
         gamesArrival: '',

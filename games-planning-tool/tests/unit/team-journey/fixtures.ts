@@ -43,7 +43,7 @@ export const MOCK_ROWS: TeamJourneyRow[] = [
     lastName: 'Martin',
     gender: 'F',
     gamesRole: 'Coach',
-    roleDisciplineDetails: 'Head Coach',
+    disciplineDetails: 'Head Coach',
     rank: '1',
     fundedBy: 'COC',
     outfittingBag: 'Bag A',
@@ -59,7 +59,6 @@ export const MOCK_ROWS: TeamJourneyRow[] = [
     lastName: 'Smith',
     gender: 'M',
     eventsDiscipline: '400m',
-    details: '',
     medal: 'MP',
     fundedBy: 'NSO',
     outfittingBag: '',
@@ -67,6 +66,7 @@ export const MOCK_ROWS: TeamJourneyRow[] = [
     gamesDeparture: '',
     requestRoomNotes: '',
     clothing: '',
+    disciplineDetails: '',
   },
 ];
 
