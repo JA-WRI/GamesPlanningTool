@@ -71,21 +71,15 @@ const athleteRow = {
 function mockValidSave(rows: TeamJourneyRow[]) {
   mockGameNsoFindUnique.mockResolvedValue({} as never);
 
-  mockGameMemberFindMany
-    .mockResolvedValueOnce(
-      rows.map((row) => ({
-        id: row.id,
-        member: {
-          type: row.memberType === 'staff' ? 'Staff' : 'Athlete',
-        },
-      })) as never,
-    )
-    .mockResolvedValueOnce(
-      rows.map((row, index) => ({
-        id: row.id,
-        memberId: `member-${index + 1}`,
-      })) as never,
-    );
+  mockGameMemberFindMany.mockResolvedValueOnce(
+    rows.map((row, index) => ({
+      id: row.id,
+      memberId: `member-${index + 1}`,
+      member: {
+        type: row.memberType === 'staff' ? 'Staff' : 'Athlete',
+      },
+    })) as never,
+  );
 
   mockMemberUpdate.mockResolvedValue({} as never);
   mockGameMemberUpdate.mockResolvedValue({} as never);
@@ -163,6 +157,7 @@ describe('saveTeamJourneyMembers', () => {
       mockGameMemberFindMany.mockResolvedValueOnce([
         {
           id: staffRow.id,
+          memberId: 'member-1',
           member: { type: 'Athlete' },
         },
       ] as never);
@@ -228,6 +223,7 @@ describe('saveTeamJourneyMembers', () => {
       expect(mockTransaction).toHaveBeenCalledTimes(1);
       expect(mockMemberUpdate).toHaveBeenCalledTimes(2);
       expect(mockGameMemberUpdate).toHaveBeenCalledTimes(2);
+      expect(mockGameMemberFindMany).toHaveBeenCalledTimes(1);
     });
 
     it('updates staff-specific member details', async () => {

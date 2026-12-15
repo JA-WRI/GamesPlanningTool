@@ -30,19 +30,19 @@ async function canSaveMembers(
   gameId: number,
   nsoId: string,
   rows: TeamJourneyRow[],
-): Promise<boolean> {
-  if (!(await canEditNso(nsoId))) return false;
+): Promise<Array<{ id: string; memberId: string; member: { type: string } }> | null> {
+  if (!(await canEditNso(nsoId))) return null;
 
   const gameNso = await prisma.gameNso.findUnique({
     where: { gameId_nsoId: { gameId, nsoId } },
   });
 
-  if (!gameNso) return false;
+  if (!gameNso) return null;
 
   const ids = rows.map((row) => row.id);
 
   if (ids.some((id) => !id) || new Set(ids).size !== ids.length) {
-    return false;
+    return null;
   }
 
   const existing = await prisma.gameMember.findMany({
@@ -53,6 +53,7 @@ async function canSaveMembers(
     },
     select: {
       id: true,
+      memberId: true,
       member: { select: { type: true } },
     },
   });
@@ -67,6 +68,8 @@ async function canSaveMembers(
         (row.memberType === 'staff' ? 'Staff' : 'Athlete')
       );
     })
+      ? existing
+      : null
   );
 }
 
@@ -159,30 +162,20 @@ export async function saveTeamJourneyMembers(
     !Array.isArray(rows) ||
     !hasValidNames(rows) ||
     !hasValidRanks(rows) ||
-    !hasValidDates(rows) ||
-    !(await canSaveMembers(parsedGameId, nsoId, rows))
+    !hasValidDates(rows)
   ) {
     return { ok: false };
   }
 
-  const members = await prisma.gameMember.findMany({
-    where: {
-      id: { in: rows.map((row) => row.id) },
-      gameId: parsedGameId,
-      member: { nsoId },
-    },
-    select: { id: true, memberId: true },
-  });
-
-  const memberIds = new Map(
-    members.map((member) => [member.id, member.memberId]),
-  );
+  const members = await canSaveMembers(parsedGameId, nsoId, rows);
+  if (!members) return { ok: false };
 
   await prisma.$transaction(
-    rows.flatMap((row) => [
-      updateMember(row, memberIds.get(row.id)!),
-      updateGameMember(row),
-    ]),
+    rows.flatMap((row) => {
+      const member = members.find((item) => item.id === row.id);
+      if (!member) return [];
+      return [updateMember(row, member.memberId), updateGameMember(row)];
+    }),
   );
 
   return { ok: true };
