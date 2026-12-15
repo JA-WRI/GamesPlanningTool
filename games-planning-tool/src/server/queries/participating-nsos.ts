@@ -155,7 +155,6 @@ export async function hasNsoPlanningData(
         },
       },
       teamSizeEstimate: { select: { nsoId: true } },
-      progressTracking: { select: { id: true } },
     },
   });
   if (!membership)
@@ -163,14 +162,12 @@ export async function hasNsoPlanningData(
       'not_found',
       'This NSO is no longer part of the Game.',
     );
-  // Default progress is protected too: its provenance is unknown and the
-  // membership's cascade would otherwise delete it.
+  // Protect all task rows, including default-status rows, from cascading deletion.
   if (
     membership._count.tasks ||
     membership._count.announcements ||
     membership._count.estimatedCostItems ||
-    membership.teamSizeEstimate ||
-    membership.progressTracking
+    membership.teamSizeEstimate
   )
     return true;
   if (await db.traveler.findFirst({ where: pair, select: { id: true } }))

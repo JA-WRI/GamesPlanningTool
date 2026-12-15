@@ -41,7 +41,7 @@ vi.mock('@/lib/prisma', async (importOriginal) => {
 describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
   'NSO membership transaction rollback',
   () => {
-    it('protects default progress and ignores unrelated draft keys', async () => {
+    it('protects default-status tasks and ignores unrelated draft keys', async () => {
       requireLocalDatabaseUrl();
       const { prisma } =
         await vi.importActual<typeof import('@/lib/prisma')>('@/lib/prisma');
@@ -70,8 +70,8 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
         expect(await hasNsoPlanningData(prisma, gameId, id)).toBe(true);
         await prisma.draft.delete({ where: { scopeKey: keys[1] } });
 
-        await prisma.progressTracking.create({
-          data: { gameNsoId: membership.id },
+        await prisma.task.create({
+          data: { gameNsoId: membership.id, stepKey: 'contactInfo' },
         });
         await expect(
           saveNsoMemberships(gameId, {
@@ -84,14 +84,19 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
           await prisma.gameNso.findUnique({ where: { id: membership.id } }),
         ).not.toBeNull();
         expect(
-          await prisma.progressTracking.findUnique({
-            where: { gameNsoId: membership.id },
+          await prisma.task.findUnique({
+            where: {
+              gameNsoId_stepKey: {
+                gameNsoId: membership.id,
+                stepKey: 'contactInfo',
+              },
+            },
           }),
         ).not.toBeNull();
       } finally {
         await prisma.draft.deleteMany({ where: { scopeKey: { in: keys } } });
         if (gameId !== undefined) {
-          await prisma.progressTracking.deleteMany({
+          await prisma.task.deleteMany({
             where: { gameNso: { gameId, nsoId: id } },
           });
           await prisma.gameNso.deleteMany({ where: { gameId, nsoId: id } });
@@ -298,7 +303,7 @@ describe.skipIf(process.env.RUN_NSO_DATABASE_TESTS !== '1')(
         ).not.toBeNull();
         const newMembership = await prisma.gameNso.findUniqueOrThrow({
           where: { gameId_nsoId: { gameId: gameIds[0], nsoId: addedId } },
-          include: { nso: true, progressTracking: true },
+          include: { nso: true, tasks: true },
         });
         expect(
           transformDashboardData([newMembership]).teams[0].columns.every(

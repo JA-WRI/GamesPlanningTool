@@ -55,7 +55,6 @@ const createdId = '33333333-3333-4333-8333-333333333333';
 const emptyMembership = {
   _count: { tasks: 0, announcements: 0, estimatedCostItems: 0 },
   teamSizeEstimate: null,
-  progressTracking: null,
 };
 
 beforeEach(() => {
@@ -698,14 +697,6 @@ describe('participating NSO actions', () => {
           mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
             ...emptyMembership,
             teamSizeEstimate: { nsoId: oldId },
-          }),
-      ],
-      [
-        'progress',
-        () =>
-          mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
-            ...emptyMembership,
-            progressTracking: { id: 'p' },
           }),
       ],
     ])('blocks removal for existing %s data', async (_label, arrange) => {
