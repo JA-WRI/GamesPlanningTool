@@ -9,7 +9,7 @@ import {
 
 describe('JOURNEY_STEPS', () => {
   it('has exactly 2 steps, Team Size then Accreditation', () => {
-    expect(JOURNEY_STEPS.map((step) => step.label)).toEqual([
+    expect(JOURNEY_STEPS.map((step) => step.title)).toEqual([
       'Team Size',
       'Accreditation',
     ]);

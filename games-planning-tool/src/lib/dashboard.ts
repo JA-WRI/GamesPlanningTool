@@ -1,13 +1,8 @@
 // AI contribution: 50% or more AI-generated
 import type { Status, StatusCounts } from '@/components/commons/status';
 import { STATUS_ORDER } from '@/components/commons/status';
-
-export type StepKey =
-  | 'contactInfo'
-  | 'teamSize'
-  | 'accreditation'
-  | 'estimatedCosts'
-  | 'reviewAndCompletion';
+import type { PlanningStepKey as StepKey } from '@/generated/prisma/enums';
+export type { StepKey };
 
 export type Column = {
   stepKey: StepKey;

@@ -21,6 +21,11 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/prisma', () => ({ prisma: db }));
+vi.mock('server-only', () => ({}));
+vi.mock('@/server/auth/session', () => ({
+  getSession: async () => ({ user: { role: 'nso', nsoId } }),
+}));
+const executeInTransaction = vi.fn();
 
 const gameId = 5;
 const nsoId = '50ee531d-93b7-4d73-9ece-35b6c052ae2d';
@@ -76,7 +81,7 @@ beforeEach(() => {
   // Support a transaction callback, which is how the implementation was designed.
   db.$transaction.mockImplementation(async (operation: unknown) => {
     if (typeof operation === 'function') {
-      return (operation as (tx: typeof db) => Promise<unknown>)(db);
+      return operation({ ...db, $executeRaw: executeInTransaction });
     }
     return Promise.all(operation as Promise<unknown>[]);
   });
@@ -115,6 +120,12 @@ describe('saveTravelers — server action', () => {
   });
   it('creates a new traveler under the requested game and NSO', async () => {
     await saveTravelers(gameId, nsoId, [travelerRow()]);
+
+    expect(executeInTransaction).toHaveBeenCalledWith(
+      expect.anything(),
+      gameNsoId,
+      'estimatedCosts',
+    );
 
     expect(db.traveler.create).toHaveBeenCalled();
     expect(db.traveler.create).toHaveBeenCalledWith(
@@ -239,5 +250,6 @@ describe('saveTravelers — server action', () => {
     await expect(saveTravelers(gameId, nsoId, [travelerRow()])).rejects.toThrow(
       /Database unavailable/,
     );
+    expect(executeInTransaction).not.toHaveBeenCalled();
   });
 });

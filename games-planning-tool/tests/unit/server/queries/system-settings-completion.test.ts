@@ -163,6 +163,7 @@ describe('accreditation types completion check', () => {
     });
   });
 });
+
 describe('Game Details completion check', () => {
   it.each([
     ['complete', {}, true],

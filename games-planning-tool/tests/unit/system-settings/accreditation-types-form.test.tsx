@@ -159,7 +159,53 @@ describe('AccreditationTypesForm', () => {
     fireEvent.change(input, { target: { value: '   ' } });
 
     expect(screen.getByRole('button', { name: /^Add type$/ })).toBeDisabled();
+    fireEvent.submit(
+      screen.getByRole<HTMLButtonElement>('button', { name: /^Add type$/ })
+        .form!,
+    );
     expect(createType).not.toHaveBeenCalled();
+  });
+
+  it('keeps the selection available for retry when the server refuses a save', async () => {
+    saveTypes.mockResolvedValueOnce({
+      ok: false,
+      error: 'Selection could not be saved.',
+    });
+    renderForm();
+    const coach = screen.getByRole('switch', { name: 'Coach accreditation' });
+    const save = screen.getByRole('button', { name: 'Save' });
+    fireEvent.click(coach);
+    fireEvent.click(save);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Selection could not be saved.',
+    );
+    expect(coach).toBeChecked();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect(saveTypes).toHaveBeenCalledTimes(2);
+    expect(saveTypes).toHaveBeenLastCalledWith(8, [1, 2]);
+  });
+
+  it('rejects a name that differs from an existing type only in case and whitespace', async () => {
+    renderForm();
+    submitAddForm('  cOaCh  ');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This accreditation type already exists.',
+    );
+    expect(createType).not.toHaveBeenCalled();
+  });
+
+  it('keeps the entered name available for retry when creation throws', async () => {
+    createType.mockRejectedValueOnce(new Error('Connection lost'));
+    renderForm();
+    const input = submitAddForm('Interpreter');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to add accreditation type. Please try again.',
+    );
+    expect(input).toHaveValue('Interpreter');
+    expect(screen.getByRole('button', { name: /^Add type$/ })).toBeEnabled();
   });
 
   it('passes the typed name to the server and keeps the new type after Cancel', async () => {

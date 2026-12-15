@@ -6,7 +6,7 @@ import { describe, it, expect, vi } from 'vitest';
 const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
 vi.mock('@/server/auth/session', () => ({ getSession }));
 
-import { canEditNso } from '@/features/team-size/actions/canEditNso';
+import { canEditNso } from '@/server/auth/permissions';
 
 const NSO_ID = 'b9f0193f-2e62-4141-bffb-ffa3c7f9e9d7';
 

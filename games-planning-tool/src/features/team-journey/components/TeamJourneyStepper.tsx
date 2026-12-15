@@ -59,7 +59,7 @@ function StepItem({
         <button
           type="button"
           onClick={() => onStepChange(stepNumber)}
-          aria-label={`Step ${stepNumber} ${step.label}`}
+          aria-label={`Step ${stepNumber} ${step.title}`}
           aria-current={state === 'current' ? 'step' : undefined}
           className={`-mx-3 -my-2 flex items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${state === 'current' ? 'cursor-default' : 'cursor-pointer hover:bg-gray-100'}`}
         >
@@ -69,7 +69,7 @@ function StepItem({
             <span
               className={`text-sm font-semibold ${state === 'current' ? 'text-warning' : 'text-foreground'}`}
             >
-              {step.label}
+              {step.title}
             </span>
           </span>
         </button>

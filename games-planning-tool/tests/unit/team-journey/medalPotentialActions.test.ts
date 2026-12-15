@@ -6,11 +6,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const { prismaMock, getSession } = vi.hoisted(() => ({
   prismaMock: {
     $transaction: vi.fn(),
+    $executeRaw: vi.fn(),
+    gameNso: { findUnique: vi.fn() },
     gameMember: { count: vi.fn(), update: vi.fn() },
   },
   getSession: vi.fn(),
 }));
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
+vi.mock('server-only', () => ({}));
 vi.mock('@/server/auth/session', () => ({ getSession }));
 
 import { saveMedalRows } from '@/features/team-size/actions/medalPotentialActions';
@@ -29,6 +32,7 @@ const ROW = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  prismaMock.gameNso.findUnique.mockResolvedValue({ id: 'link' });
   prismaMock.$transaction.mockResolvedValue([]);
   // by default every row is an athlete of this NSO
   prismaMock.gameMember.count.mockResolvedValue(1);
@@ -41,11 +45,23 @@ describe('saveMedalRows', () => {
     const result = await saveMedalRows(GAME_ID, NSO_ID, [ROW]);
 
     expect(result).toEqual({ ok: true });
+    expect(prismaMock.$executeRaw).toHaveBeenCalledWith(
+      expect.any(Array),
+      'link',
+      'teamSize',
+    );
     expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
     expect(prismaMock.gameMember.update).toHaveBeenCalledWith({
       where: { id: ROW.id },
       data: { event: '400m', medal: 'MP', medalNotes: null },
     });
+  });
+
+  it('leaves an untouched step alone when there are no medal rows to save', async () => {
+    expect(await saveMedalRows(GAME_ID, NSO_ID, [])).toEqual({ ok: true });
+    expect(prismaMock.gameMember.count).not.toHaveBeenCalled();
+    expect(prismaMock.gameNso.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
   it('checks the athletes belong to this NSO and game', async () => {
@@ -66,6 +82,17 @@ describe('saveMedalRows', () => {
     const result = await saveMedalRows(GAME_ID, NSO_ID, [ROW]);
 
     expect(result).toEqual({ ok: false });
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects the save when the NSO has no pairing for the game', async () => {
+    prismaMock.gameNso.findUnique.mockResolvedValueOnce(null);
+
+    const result = await saveMedalRows(GAME_ID, NSO_ID, [ROW]);
+
+    expect(result).toEqual({ ok: false });
+    expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+    expect(prismaMock.gameMember.update).not.toHaveBeenCalled();
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 

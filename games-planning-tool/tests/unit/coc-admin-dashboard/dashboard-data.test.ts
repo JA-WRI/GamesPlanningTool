@@ -1,35 +1,26 @@
 // AI contribution: Above 50% AI-generated
 import { describe, it, expect } from 'vitest';
-import { transformDashboardData } from '@/lib/dashboard-data';
+import { STEPS, transformDashboardData } from '@/lib/dashboard-data';
 import { computeStats } from '@/lib/dashboard';
-import { TaskStatus } from '@/generated/prisma/enums';
+import { TaskStatus, type PlanningStepKey } from '@/generated/prisma/enums';
 
-const progress = (status: TaskStatus) => ({
-  contactInfo: status,
-  teamSize: status,
-  accreditation: status,
-  estimatedCosts: status,
-  reviewAndCompletion: status,
-});
-const record = (
-  name: string,
-  statuses: ReturnType<typeof progress> | null,
-) => ({
-  id: name,
+type TaskRow = { stepKey: PlanningStepKey; status: TaskStatus };
+const progress = (status: TaskStatus) =>
+  STEPS.map(({ key }) => ({ stepKey: key, status }));
+const record = (name: string, tasks: TaskRow[] = []) => ({
   nso: { name },
-  progressTracking: statuses,
+  tasks,
 });
 
 describe('transformDashboardData', () => {
-  it('maps all five saved statuses to the matching journey steps', () => {
+  it('maps sparse task rows to all five journey steps', () => {
     const { teams } = transformDashboardData([
-      record('Badminton Canada', {
-        contactInfo: TaskStatus.COMPLETE,
-        teamSize: TaskStatus.IN_PROGRESS,
-        accreditation: TaskStatus.SUBMITTED,
-        estimatedCosts: TaskStatus.ACTION_REQUIRED,
-        reviewAndCompletion: TaskStatus.NOT_STARTED,
-      }),
+      record('Badminton Canada', [
+        { stepKey: 'contactInfo', status: TaskStatus.COMPLETE },
+        { stepKey: 'teamSize', status: TaskStatus.IN_PROGRESS },
+        { stepKey: 'accreditation', status: TaskStatus.SUBMITTED },
+        { stepKey: 'estimatedCosts', status: TaskStatus.ACTION_REQUIRED },
+      ]),
     ]);
 
     expect(
@@ -57,7 +48,7 @@ describe('transformDashboardData', () => {
 
   it('shows Not Started for every step when a progress record is missing', () => {
     const { teams, dashboardData } = transformDashboardData([
-      record('Cross Country Skiing', null),
+      record('Cross Country Skiing'),
     ]);
     expect(teams[0].columns).toHaveLength(5);
     expect(
@@ -75,7 +66,7 @@ describe('transformDashboardData', () => {
       record('C', progress(TaskStatus.IN_PROGRESS)),
       record('D', progress(TaskStatus.ACTION_REQUIRED)),
       record('E', progress(TaskStatus.NOT_STARTED)),
-      record('F', null),
+      record('F'),
     ]);
     expect(teams).toHaveLength(6);
     expect(dashboardData).toHaveLength(5);
@@ -101,14 +92,13 @@ describe('transformDashboardData', () => {
 
   it('keeps counts separate when each step has different progress', () => {
     const { dashboardData } = transformDashboardData([
-      record('A', {
-        contactInfo: TaskStatus.COMPLETE,
-        teamSize: TaskStatus.IN_PROGRESS,
-        accreditation: TaskStatus.SUBMITTED,
-        estimatedCosts: TaskStatus.ACTION_REQUIRED,
-        reviewAndCompletion: TaskStatus.NOT_STARTED,
-      }),
-      record('B', null),
+      record('A', [
+        { stepKey: 'contactInfo', status: TaskStatus.COMPLETE },
+        { stepKey: 'teamSize', status: TaskStatus.IN_PROGRESS },
+        { stepKey: 'accreditation', status: TaskStatus.SUBMITTED },
+        { stepKey: 'estimatedCosts', status: TaskStatus.ACTION_REQUIRED },
+      ]),
+      record('B'),
     ]);
 
     expect(dashboardData).toEqual([
@@ -172,14 +162,13 @@ describe('transformDashboardData', () => {
 
   it('calculates summary percentages from all saved steps and missing records', () => {
     const { dashboardData } = transformDashboardData([
-      record('A', {
-        contactInfo: TaskStatus.COMPLETE,
-        teamSize: TaskStatus.COMPLETE,
-        accreditation: TaskStatus.SUBMITTED,
-        estimatedCosts: TaskStatus.IN_PROGRESS,
-        reviewAndCompletion: TaskStatus.NOT_STARTED,
-      }),
-      record('B', null),
+      record('A', [
+        { stepKey: 'contactInfo', status: TaskStatus.COMPLETE },
+        { stepKey: 'teamSize', status: TaskStatus.COMPLETE },
+        { stepKey: 'accreditation', status: TaskStatus.SUBMITTED },
+        { stepKey: 'estimatedCosts', status: TaskStatus.IN_PROGRESS },
+      ]),
+      record('B'),
     ]);
 
     // Two NSOs, ten steps: two complete, one submitted, six not started.
@@ -202,9 +191,7 @@ describe('transformDashboardData', () => {
   });
 
   it('derives logo paths from NSO names', () => {
-    const { teams } = transformDashboardData([
-      record('Badminton Canada', null),
-    ]);
+    const { teams } = transformDashboardData([record('Badminton Canada')]);
     expect(teams[0].name).toBe('Badminton Canada');
     expect(teams[0].logo).toBe('/logos/Badminton_Canada_logo.png');
   });

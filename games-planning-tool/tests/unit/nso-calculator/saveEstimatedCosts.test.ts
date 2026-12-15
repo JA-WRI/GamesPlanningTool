@@ -17,6 +17,11 @@ const db = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/prisma', () => ({ prisma: db }));
+vi.mock('server-only', () => ({}));
+vi.mock('@/server/auth/session', () => ({
+  getSession: async () => ({ user: { role: 'nso', nsoId } }),
+}));
+const executeInTransaction = vi.fn();
 
 const gameId = 5;
 const nsoId = '50ee531d-93b7-4d73-9ece-35b6c052ae2d';
@@ -59,7 +64,7 @@ beforeEach(() => {
 
   db.$transaction.mockImplementation(async (operation: unknown) => {
     if (typeof operation === 'function') {
-      return (operation as (tx: typeof db) => Promise<unknown>)(db);
+      return operation({ ...db, $executeRaw: executeInTransaction });
     }
     return Promise.all(operation as Promise<unknown>[]);
   });
@@ -85,6 +90,12 @@ describe('saveEstimatedCosts — server action', () => {
   });
   it('creates a cost item associated with the current game-NSO pair', async () => {
     await saveEstimatedCosts(gameId, nsoId, [costRow()]);
+
+    expect(executeInTransaction).toHaveBeenCalledWith(
+      expect.anything(),
+      gameNsoId,
+      'estimatedCosts',
+    );
 
     expect(db.estimatedCostItem.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -203,5 +214,6 @@ describe('saveEstimatedCosts — server action', () => {
     await expect(
       saveEstimatedCosts(gameId, nsoId, [costRow()]),
     ).rejects.toThrow(/DB write failed/);
+    expect(executeInTransaction).not.toHaveBeenCalled();
   });
 });
