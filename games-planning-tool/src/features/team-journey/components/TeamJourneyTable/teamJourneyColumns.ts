@@ -30,8 +30,8 @@ const logisticsColumns: ColumnDefinition<TeamJourneyRow>[] = [
     ],
   },
   { field: 'outfittingBag', label: 'Outfitting Bag' },
-  { field: 'gamesArrival', label: 'Game Arrival', type: 'date' },
-  { field: 'gamesDeparture', label: 'Game Departure', type: 'date' },
+  { field: 'gamesArrival', label: 'Games Arrival', type: 'date' },
+  { field: 'gamesDeparture', label: 'Games Departure', type: 'date' },
   { field: 'requestRoomNotes', label: 'Request Room Notes' },
   { field: 'clothing', label: 'Clothing' },
 ];
