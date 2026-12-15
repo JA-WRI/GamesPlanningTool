@@ -192,8 +192,7 @@ export async function saveTeamJourneyMembers(
   gameId: string,
   nsoId: string,
   rows: TeamJourneyRow[],
-): Promise<| { ok: true; rows: TeamJourneyRow[] }
-  | { ok: false }> {
+): Promise<{ ok: true; rows: TeamJourneyRow[] } | { ok: false }> {
   const parsedGameId = Number(gameId);
 
   if (
@@ -216,39 +215,39 @@ export async function saveTeamJourneyMembers(
   > = [];
   const newRowCreateIndexes = new Map<number, number>();
 
-rows.forEach((row, rowIndex) => {
-  const member = members.find((item) => item.id === row.id);
+  rows.forEach((row, rowIndex) => {
+    const member = members.find((item) => item.id === row.id);
 
-  if (member) {
-    operations.push(updateMember(row, member.memberId));
-    operations.push(updateGameMember(row));
-  } else {
-    const operationIndex = operations.length;
-    newRowCreateIndexes.set(operationIndex, rowIndex);
-    operations.push(createMember(row, parsedGameId, nsoId));
-  }
-});
+    if (member) {
+      operations.push(updateMember(row, member.memberId));
+      operations.push(updateGameMember(row));
+    } else {
+      const operationIndex = operations.length;
+      newRowCreateIndexes.set(operationIndex, rowIndex);
+      operations.push(createMember(row, parsedGameId, nsoId));
+    }
+  });
 
   const results = await prisma.$transaction(operations);
 
-const savedRows = rows.map((row) => ({ ...row }));
+  const savedRows = rows.map((row) => ({ ...row }));
 
-for (const [operationIndex, rowIndex] of newRowCreateIndexes) {
-  const created = results[operationIndex] as {
-    gameMembers: Array<{ id: string }>;
-  };
+  for (const [operationIndex, rowIndex] of newRowCreateIndexes) {
+    const created = results[operationIndex] as {
+      gameMembers: Array<{ id: string }>;
+    };
 
-  const createdGameMember = created.gameMembers[0];
+    const createdGameMember = created.gameMembers[0];
 
-  if (!createdGameMember) {
-    return { ok: false };
+    if (!createdGameMember) {
+      return { ok: false };
+    }
+
+    savedRows[rowIndex] = {
+      ...savedRows[rowIndex],
+      id: createdGameMember.id,
+    };
   }
 
-  savedRows[rowIndex] = {
-    ...savedRows[rowIndex],
-    id: createdGameMember.id,
-  };
-}
-
-return { ok: true, rows: savedRows };
+  return { ok: true, rows: savedRows };
 }

@@ -214,10 +214,7 @@ describe('saveTeamJourneyMembers', () => {
 
       expect(result).toMatchObject({
         ok: true,
-        rows: [
-          { id: 'staff-1' },
-          { id: 'athlete-1' },
-        ],
+        rows: [{ id: 'staff-1' }, { id: 'athlete-1' }],
       });
 
       expect(mockTransaction).toHaveBeenCalledTimes(1);
@@ -394,9 +391,7 @@ describe('saveTeamJourneyMembers', () => {
 
       expect(result).toMatchObject({
         ok: true,
-        rows: [
-          { id: 'game-member-new' },
-        ],
+        rows: [{ id: 'game-member-new' }],
       });
       expect(mockMemberCreate).toHaveBeenCalledWith(
         expect.objectContaining({
