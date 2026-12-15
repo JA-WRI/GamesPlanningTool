@@ -2,8 +2,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import Page from '@/app/(application)/[gameId]/[nsoId]/dashboard/page';
-import { TaskStatus } from '@/generated/prisma/enums';
-import { prisma } from '@/lib/prisma';
+import { STEPS } from '@/lib/dashboard-data';
+
+const { findPairing } = vi.hoisted(() => ({ findPairing: vi.fn() }));
 
 vi.mock('@/server/queries/nsos', () => ({
   getNsoCategories: vi.fn().mockResolvedValue([]),
@@ -11,9 +12,7 @@ vi.mock('@/server/queries/nsos', () => ({
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    gameNso: { findUnique: vi.fn().mockResolvedValue(null) },
-    task: { findMany: vi.fn().mockResolvedValue([]) },
-    announcement: { findMany: vi.fn().mockResolvedValue([]) },
+    gameNso: { findUnique: findPairing },
     resource: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
@@ -22,21 +21,24 @@ describe('NSO Dashboard Page', () => {
   it('counts every TaskStatus, shows required actions, and excludes complete tasks from deadlines', async () => {
     const deadline = new Date();
     deadline.setUTCDate(deadline.getUTCDate() + 1);
-    const tasks = Object.values(TaskStatus).map((status) => ({
-      id: status,
-      gameNsoId: 'pair-1',
-      stepKey: status,
-      title: `Task ${status}`,
-      description: null,
-      status,
-      deadline,
-    }));
-    vi.mocked(prisma.gameNso.findUnique).mockResolvedValueOnce({
-      id: 'pair-1',
-      gameId: 1,
-      nsoId: '00000000-0000-0000-0000-000000000001',
+    findPairing.mockResolvedValueOnce({
+      announcements: [],
+      game: {
+        season: 'Summer',
+        stepDeadlines: STEPS.map(({ key }) => ({ stepKey: key, deadline })),
+      },
+      nso: { name: 'Swimming Canada' },
+      tasks: [
+        { stepKey: 'contactInfo', status: 'COMPLETE' },
+        { stepKey: 'teamSize', status: 'SUBMITTED' },
+        {
+          stepKey: 'accreditation',
+          status: 'ACTION_REQUIRED',
+          note: 'Confirm the team roster.',
+        },
+        { stepKey: 'estimatedCosts', status: 'IN_PROGRESS' },
+      ],
     });
-    vi.mocked(prisma.task.findMany).mockResolvedValueOnce(tasks);
 
     render(
       await Page({
@@ -59,13 +61,101 @@ describe('NSO Dashboard Page', () => {
       screen.getAllByRole('region', { name: 'Actions Required' }).at(-1)!,
     );
     expect(actions.getAllByRole('listitem')).toHaveLength(1);
-    expect(actions.getByText('Task ACTION_REQUIRED')).toBeInTheDocument();
+    expect(actions.getByText('Accreditation')).toBeInTheDocument();
+    expect(actions.getByText('Confirm the team roster.')).toBeInTheDocument();
     const deadlines = within(
       screen.getAllByRole('region', { name: 'Deadlines Ahead' }).at(-1)!,
     );
     expect(deadlines.getAllByRole('listitem')).toHaveLength(4);
-    expect(deadlines.queryByText('Task COMPLETE')).not.toBeInTheDocument();
+    expect(deadlines.getByText('Review and Completion')).toBeInTheDocument();
+    expect(deadlines.queryByText('Contact Info')).not.toBeInTheDocument();
   });
+
+  it('orders action items by deadline, then title, with undated steps last', async () => {
+    findPairing.mockResolvedValueOnce({
+      announcements: [],
+      nso: { name: 'Swimming Canada' },
+      tasks: STEPS.map(({ key }) => ({
+        stepKey: key,
+        status: 'ACTION_REQUIRED',
+      })),
+      game: {
+        season: 'Summer',
+        stepDeadlines: [
+          { stepKey: 'estimatedCosts', deadline: new Date('2028-01-01') },
+          { stepKey: 'teamSize', deadline: new Date('2028-01-01') },
+          { stepKey: 'accreditation', deadline: new Date('2028-01-02') },
+        ],
+      },
+    });
+    render(
+      await Page({
+        params: Promise.resolve({
+          gameId: '1',
+          nsoId: '00000000-0000-0000-0000-000000000001',
+        }),
+      }),
+    );
+    const actions = screen
+      .getAllByRole('region', { name: 'Actions Required' })
+      .at(-1)!;
+    expect(
+      within(actions)
+        .getAllByRole('heading', { level: 3 })
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Estimated Costs',
+      'Team Size',
+      'Accreditation',
+      'Contact Info',
+      'Review and Completion',
+    ]);
+  });
+
+  it.each([
+    [1, 'contactInfo', 'Contact Info'],
+    [2, 'teamSize', 'Team Size'],
+  ] as const)(
+    'loads shared deadlines for a new NSO from game %i',
+    async (gameId, stepKey, title) => {
+      const nsoId = '00000000-0000-0000-0000-000000000002';
+      findPairing.mockResolvedValueOnce({
+        nso: { name: 'New NSO' },
+        tasks: [],
+        announcements: [],
+        game: {
+          season: 'Summer',
+          stepDeadlines: [{ stepKey, deadline: new Date() }],
+        },
+      });
+      render(
+        await Page({
+          params: Promise.resolve({ gameId: String(gameId), nsoId }),
+        }),
+      );
+      expect(findPairing).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { gameId_nsoId: { gameId, nsoId } },
+          select: expect.objectContaining({
+            game: {
+              select: {
+                season: true,
+                stepDeadlines: { select: { stepKey: true, deadline: true } },
+              },
+            },
+          }),
+        }),
+      );
+      const reminders = within(
+        screen.getAllByRole('region', { name: 'Deadlines Ahead' }).at(-1)!,
+      );
+      expect(reminders.getAllByRole('listitem')).toHaveLength(1);
+      expect(reminders.getByText(title)).toBeInTheDocument();
+      expect(
+        screen.getByRole('img', { name: /Not Started: 5/ }),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('renders correctly', async () => {
     const page = await Page({

@@ -72,7 +72,7 @@ export default function TeamJourneyStepper({
                     <span
                       className={`text-sm font-semibold ${state === 'current' ? 'text-warning' : 'text-foreground'}`}
                     >
-                      {step.label}
+                      {step.title}
                     </span>
                   </span>
                 </button>
