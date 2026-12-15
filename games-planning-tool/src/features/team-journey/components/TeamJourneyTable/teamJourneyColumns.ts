@@ -2,7 +2,7 @@
 import { ColumnDefinition } from '@/components/commons/Grid';
 import { TeamJourneyRow } from './types';
 
-export const sharedColumns: ColumnDefinition<TeamJourneyRow>[] = [
+const identityColumns: ColumnDefinition<TeamJourneyRow>[] = [
   { field: 'firstName', label: 'First Name', textOnly: true, required: true },
   { field: 'lastName', label: 'Last Name', textOnly: true, required: true },
   {
@@ -17,6 +17,9 @@ export const sharedColumns: ColumnDefinition<TeamJourneyRow>[] = [
       { label: 'TBD', value: 'TBD' },
     ],
   },
+];
+
+const logisticsColumns: ColumnDefinition<TeamJourneyRow>[] = [
   {
     field: 'fundedBy',
     label: 'Funded by',
@@ -34,7 +37,7 @@ export const sharedColumns: ColumnDefinition<TeamJourneyRow>[] = [
 ];
 
 export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
-  ...sharedColumns.slice(0, 3),
+  ...identityColumns,
   {
     field: 'gamesRole',
     label: 'Games Role',
@@ -72,11 +75,11 @@ export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
   },
   { field: 'roleDisciplineDetails', label: 'Role/Discipline Details' },
   { field: 'rank', label: 'Rank', type: 'number', min: 1, max: 25, step: 1 },
-  ...sharedColumns.slice(3),
+  ...logisticsColumns,
 ];
 
 export const athleteColumns: ColumnDefinition<TeamJourneyRow>[] = [
-  ...sharedColumns.slice(0, 3),
+  ...identityColumns,
   { field: 'eventsDiscipline', label: 'Events/Discipline' },
   { field: 'details', label: 'Details' },
   {
@@ -90,5 +93,5 @@ export const athleteColumns: ColumnDefinition<TeamJourneyRow>[] = [
       { label: 'NONE', value: 'NONE' },
     ],
   },
-  ...sharedColumns.slice(3),
+  ...logisticsColumns,
 ];
