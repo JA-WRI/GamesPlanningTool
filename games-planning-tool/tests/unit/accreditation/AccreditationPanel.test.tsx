@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -106,6 +106,22 @@ describe('AccreditationPanel', () => {
     await user.clear(start);
     await user.type(start, '2030-06-24');
     expect(add).toBeEnabled();
+  });
+
+  it('still saves an existing period that runs outside the week', () => {
+    renderPanel({
+      memberId: 'member-1',
+      period: {
+        id: 'period-x',
+        gameMemberId: 'member-1',
+        propertyId: 'hotel-a',
+        startDate: '2030-06-20',
+        endDate: '2030-06-22',
+        status: 'CONFIRMED',
+      },
+    });
+
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   });
 
   it('shows the dates and the inclusive duration', async () => {

@@ -103,6 +103,7 @@ function renderClient() {
       saved={SAVED}
       stepStatuses={{}}
       timeline={null}
+      canEdit
       draftKeys={{
         estimate: 'estimate',
         disciplines: 'disciplines',

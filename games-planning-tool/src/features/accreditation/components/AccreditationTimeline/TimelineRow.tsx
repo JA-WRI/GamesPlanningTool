@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import type { CSSProperties } from 'react';
 import {
   NAME_WIDTH,

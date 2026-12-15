@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -55,9 +55,14 @@ const TIMELINE: TimelineData = {
 
 const bar = (name: string) => screen.getByRole('button', { name });
 
-function renderTimeline(timeline: TimelineData = TIMELINE) {
+function renderTimeline(timeline: TimelineData = TIMELINE, canEdit = true) {
   render(
-    <AccreditationTimeline timeline={timeline} gameId="1" nsoId="nso-1" />,
+    <AccreditationTimeline
+      timeline={timeline}
+      gameId="1"
+      nsoId="nso-1"
+      canEdit={canEdit}
+    />,
   );
   return userEvent.setup();
 }
@@ -118,6 +123,18 @@ describe('AccreditationTimeline', () => {
     ).toBeVisible();
     expect(screen.getByLabelText('Start Date')).toHaveValue('2030-07-01');
     expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
+  });
+
+  it('hides the editing affordances when the user cannot edit this NSO', () => {
+    renderTimeline(TIMELINE, false);
+
+    expect(
+      screen.queryByRole('button', { name: '+ Add Accreditation' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /UNA Mediterraneo, 2030-07-02/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByText('UNA Mediterraneo').length).toBeGreaterThan(0);
   });
 
   it('adds day columns for a period outside the Games days', () => {

@@ -18,6 +18,7 @@ import type { DisciplineGridRow } from '@/features/team-size/lib/disciplineGridL
 import { getMedalRows } from '@/server/queries/medalPotentialDb';
 import { getJourneyStepStatuses } from '@/server/queries/journeyStepsDb';
 import { getAccreditationTimeline } from '@/server/queries/accreditationTimelineDb';
+import { canEditNso } from '@/server/auth/permissions';
 
 type TeamJourneyPageProps = {
   params: Promise<{ gameId: string; nsoId: string }>;
@@ -28,12 +29,14 @@ export default async function TeamJourneyPage({
   params,
 }: TeamJourneyPageProps) {
   const { gameId, nsoId } = await params;
-  const [teamSize, medalRows, stepStatuses, timeline] = await Promise.all([
-    getTeamSize(gameId, nsoId),
-    getMedalRows(gameId, nsoId),
-    getJourneyStepStatuses(gameId, nsoId),
-    getAccreditationTimeline(gameId, nsoId),
-  ]);
+  const [teamSize, medalRows, stepStatuses, timeline, canEdit] =
+    await Promise.all([
+      getTeamSize(gameId, nsoId),
+      getMedalRows(gameId, nsoId),
+      getJourneyStepStatuses(gameId, nsoId),
+      getAccreditationTimeline(gameId, nsoId),
+      canEditNso(nsoId),
+    ]);
   // the layouts already check the ids, this is just in case
   if (!teamSize || !medalRows) notFound();
 
@@ -65,6 +68,7 @@ export default async function TeamJourneyPage({
       saved={{ ...teamSize, medalRows }}
       stepStatuses={stepStatuses}
       timeline={timeline}
+      canEdit={canEdit}
       draftKeys={keys}
       initialDrafts={{
         estimate: asDraftRows<TeamSizeRow>(estimateDraft),

@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import { NAME_WIDTH, ROW_HEIGHT, dayLabel } from '../../lib/timelineLogic';
 
 type TimelineHeaderProps = {

@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import { describe, expect, it } from 'vitest';
 import {
   STATUSES,
@@ -255,6 +255,18 @@ describe('hotelStyles', () => {
       color: '#238db2',
     });
     expect(hotelStyles(HOTELS)).toEqual(styles);
+  });
+
+  it('gives a ninth hotel a colour of its own', () => {
+    const hotels = Array.from({ length: 9 }, (_, index) => ({
+      id: `hotel-${index}`,
+      name: `Hotel ${index}`,
+    }));
+    const colors = Object.values(hotelStyles(hotels)).map(
+      (style) => style.color,
+    );
+
+    expect(new Set(colors).size).toBe(9);
   });
 });
 

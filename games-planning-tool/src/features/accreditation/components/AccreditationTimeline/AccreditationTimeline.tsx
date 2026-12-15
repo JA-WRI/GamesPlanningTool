@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 'use client';
 
 import { useState } from 'react';
@@ -21,6 +21,7 @@ type AccreditationTimelineProps = {
   timeline: TimelineData | null;
   gameId: string;
   nsoId: string;
+  canEdit: boolean;
 };
 
 type TimelineGridProps = {
@@ -28,7 +29,7 @@ type TimelineGridProps = {
   range: { start: string; end: string };
   days: string[];
   hotels: Record<string, { name: string; color: string }>;
-  onSelect: (period: TimelinePeriod) => void;
+  onSelect?: (period: TimelinePeriod) => void;
 };
 
 function TimelineGrid({
@@ -70,6 +71,7 @@ export default function AccreditationTimeline({
   timeline,
   gameId,
   nsoId,
+  canEdit,
 }: AccreditationTimelineProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -104,16 +106,18 @@ export default function AccreditationTimeline({
         <h2 className="text-base font-semibold text-foreground">
           Accreditation timeline
         </h2>
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(null);
-            setOpen(true);
-          }}
-          className="rounded-lg bg-[#B5650D] px-4 py-2 text-sm font-semibold text-white"
-        >
-          + Add Accreditation
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(null);
+              setOpen(true);
+            }}
+            className="rounded-lg bg-[#B5650D] px-4 py-2 text-sm font-semibold text-white"
+          >
+            + Add Accreditation
+          </button>
+        )}
       </div>
       <div className="mb-4">
         <TimelineLegend hotels={timeline.hotels} styles={hotels} />
@@ -128,10 +132,10 @@ export default function AccreditationTimeline({
           range={range}
           days={days}
           hotels={hotels}
-          onSelect={select}
+          onSelect={canEdit ? select : undefined}
         />
       )}
-      {open && (
+      {open && canEdit && (
         <AccreditationPanel
           key={editing?.period.id ?? 'new'}
           gameId={gameId}

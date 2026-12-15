@@ -35,6 +35,7 @@ type TeamJourneyClientProps = {
   saved: SavedTeamJourney;
   stepStatuses: JourneyStepStatuses;
   timeline: TimelineData | null;
+  canEdit: boolean;
   draftKeys: {
     estimate: string;
     disciplines: string;
@@ -59,6 +60,7 @@ export default function TeamJourneyClient({
   saved,
   stepStatuses,
   timeline,
+  canEdit,
   draftKeys,
   initialDrafts,
 }: TeamJourneyClientProps) {
@@ -153,6 +155,7 @@ export default function TeamJourneyClient({
       {currentStep === 2 && (
         <AccreditationTimeline
           timeline={timeline}
+          canEdit={canEdit}
           gameId={gameId}
           nsoId={nsoId}
         />

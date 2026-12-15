@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import type { CSSProperties } from 'react';
 import type { AccreditationStatus } from '@/generated/prisma/enums';
 import { MAX_DAYS_OUTSIDE } from './accreditationPeriodLogic';
@@ -169,7 +169,12 @@ export function hotelStyles(
   return Object.fromEntries(
     hotels.map((hotel, index) => [
       hotel.id,
-      { name: hotel.name, color: HOTEL_COLORS[index % HOTEL_COLORS.length] },
+      {
+        name: hotel.name,
+        color:
+          HOTEL_COLORS[index] ??
+          `hsl(${Math.round((index * 137.508) % 360)} 55% 35%)`,
+      },
     ]),
   );
 }

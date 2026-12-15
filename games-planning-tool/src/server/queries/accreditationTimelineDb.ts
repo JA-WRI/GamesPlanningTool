@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import 'server-only';
 import { prisma } from '@/lib/prisma';
 import { formatDay } from '@/features/accreditation/lib/accreditationPeriodLogic';

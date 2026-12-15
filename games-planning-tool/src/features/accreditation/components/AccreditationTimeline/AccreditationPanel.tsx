@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 'use client';
 
 import { useState, useTransition, type FormEvent } from 'react';
@@ -147,23 +147,28 @@ export default function AccreditationPanel({
 
   const minDate = addDays(timeline.start, -MAX_DAYS_OUTSIDE);
   const maxDate = addDays(timeline.end, MAX_DAYS_OUTSIDE);
+  const unchanged =
+    editing !== null &&
+    startDate === editing.period.startDate &&
+    endDate === editing.period.endDate;
+  const inWindow = startDate >= minDate && endDate <= maxDate;
   const ready = Boolean(
-    memberId &&
-    propertyId &&
-    startDate >= minDate &&
-    endDate <= maxDate &&
-    startDate <= endDate,
+    memberId && propertyId && startDate <= endDate && (inWindow || unchanged),
   );
   const member = timeline.members.find((row) => row.id === memberId);
   const run = (save: () => Promise<{ ok: boolean; error?: string }>) => {
     startTransition(async () => {
-      const result = await save();
-      if (!result.ok) {
-        setError(result.error ?? 'The period could not be saved.');
-        return;
+      try {
+        const result = await save();
+        if (!result.ok) {
+          setError(result.error ?? 'The period could not be saved.');
+          return;
+        }
+        onSaved();
+        onClose();
+      } catch {
+        setError('The change could not be saved. Please try again.');
       }
-      onSaved();
-      onClose();
     });
   };
 

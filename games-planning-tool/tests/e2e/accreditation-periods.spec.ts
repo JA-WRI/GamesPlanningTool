@@ -1,4 +1,4 @@
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import crypto from 'crypto';
 import { expect, test, type Page } from '@playwright/test';
 import {

@@ -1,5 +1,5 @@
 // @vitest-environment node
-// AI contribution: 50% or more AI-generated
+// AI contribution: 50% or more AI-generated.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { prismaMock } = vi.hoisted(() => ({
