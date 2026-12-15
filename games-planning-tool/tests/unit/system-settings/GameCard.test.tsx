@@ -1,8 +1,10 @@
 // 50% or more AI generated code
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { GameSummary } from '@/lib/types';
+
+afterEach(() => vi.unstubAllEnvs());
 
 vi.mock('@/features/system-settings/actions/setGameActive', () => ({
   setGameActive: vi.fn(),
@@ -97,17 +99,20 @@ describe('GameCard', () => {
     });
 
     it('shows the formatted date ranges when dates exist', () => {
+      vi.stubEnv('TZ', 'America/Toronto');
       setup({
         startDate: '2028-07-14T00:00:00.000Z',
         endDate: '2028-07-30T00:00:00.000Z',
-        planningPeriodStart: '2027-06-01T00:00:00.000Z',
-        planningPeriodEnd: '2028-05-01T00:00:00.000Z',
+        planningPeriodStart: '2027-01-12T00:15:00.000Z',
+        planningPeriodEnd: '2027-06-16T21:00:00.000Z',
       });
 
       expect(
         screen.getByText('Jul 14, 2028 – Jul 30, 2028'),
       ).toBeInTheDocument();
-      expect(screen.getByText('Jun 1, 2027 – May 1, 2028')).toBeInTheDocument();
+      expect(
+        screen.getByText('Jan 11, 2027, 19:15 EST – Jun 16, 2027, 17:00 EDT'),
+      ).toBeInTheDocument();
       expect(screen.queryByText('Not set')).not.toBeInTheDocument();
     });
 
