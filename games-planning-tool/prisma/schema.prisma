@@ -71,6 +71,7 @@ model Nso {
   name      String
   sport     String
   isActive  Boolean  @default(true) @map("is_active")
+  seasons   Season[] @default([])
   createdAt DateTime @default(now()) @map("created_at")
 
   users     User[]

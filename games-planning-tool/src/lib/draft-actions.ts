@@ -41,15 +41,27 @@ export async function getDraftDocument(
   draftKey: string,
   schemaVersion = 1,
 ): Promise<unknown | null> {
+  const result = await getDraftDocumentState(draftKey, schemaVersion);
+  return result.status === 'found' ? result.payload : null;
+}
+
+export async function getDraftDocumentState(
+  draftKey: string,
+  schemaVersion = 1,
+): Promise<
+  | { status: 'missing' }
+  | { status: 'unsupported' }
+  | { status: 'found'; payload: unknown }
+> {
   const scopeKey = await getScopedKey(draftKey);
   const draft = await prisma.draft.findUnique({ where: { scopeKey } });
-  if (!draft) return null;
+  if (!draft) return { status: 'missing' };
 
   if (draft.schemaVersion !== schemaVersion) {
-    return null;
+    return { status: 'unsupported' };
   }
 
-  return draft.payload;
+  return { status: 'found', payload: draft.payload };
 }
 
 export async function saveDraftDocument(

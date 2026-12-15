@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import AccreditationTypesForm from '@/features/system-settings/components/accreditation-types/AccreditationTypesForm';
+import AddAccreditationTypeForm from '@/features/system-settings/components/accreditation-types/AddAccreditationTypesForm';
 import { createAccreditationType } from '@/features/system-settings/actions/createAccreditationType';
 import { saveAccreditationTypes } from '@/features/system-settings/actions/saveAccreditationTypes';
 
@@ -87,6 +88,33 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('AccreditationTypesForm', () => {
+  it('ignores submitted forms with empty input or while busy', () => {
+    const add = vi.fn();
+    const { rerender } = render(
+      <AddAccreditationTypeForm
+        isBusy={false}
+        isAdding={false}
+        onAdd={add}
+        onCancel={vi.fn()}
+      />,
+    );
+    const form = screen.getByRole('textbox').closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: 'Medical' },
+    });
+    rerender(
+      <AddAccreditationTypeForm
+        isBusy
+        isAdding
+        onAdd={add}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.submit(form);
+    expect(add).not.toHaveBeenCalled();
+  });
+
   it('renders the saved switch states and enabled count', () => {
     renderForm();
 
@@ -150,6 +178,41 @@ describe('AccreditationTypesForm', () => {
     );
     expect(coach).toBeChecked();
     expect(saveButton).toBeEnabled();
+  });
+
+  it('keeps unsaved selection when the server rejects the save', async () => {
+    saveTypes.mockResolvedValueOnce({
+      ok: false,
+      error: 'Game no longer exists.',
+    });
+    renderForm();
+    const coach = screen.getByRole('switch', { name: 'Coach accreditation' });
+    fireEvent.click(coach);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Game no longer exists.',
+    );
+    expect(coach).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('rejects a duplicate type locally without contacting the server', async () => {
+    renderForm();
+    submitAddForm('  aTHLETE  ');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This accreditation type already exists.',
+    );
+    expect(createType).not.toHaveBeenCalled();
+  });
+
+  it('keeps the input after an unexpected creation failure', async () => {
+    createType.mockRejectedValueOnce(new Error('Database unavailable'));
+    renderForm();
+    const input = submitAddForm('Medical Staff');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Failed to add accreditation type.',
+    );
+    expect(input).toHaveValue('Medical Staff');
   });
 
   it('disables Add type for a whitespace-only name', () => {

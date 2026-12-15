@@ -95,7 +95,12 @@ function useAddAccreditationType(
     setIsOpen(false);
   }
 
-  async function submit(name: string) {
+  async function submit(inputName: string) {
+    const name = inputName.trim();
+    if (!name) {
+      setError('Please enter an accreditation type name.');
+      return;
+    }
     const normalizedName = name.toLowerCase();
     if (
       types.some((type) => type.name.trim().toLowerCase() === normalizedName)

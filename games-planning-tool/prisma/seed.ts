@@ -1177,13 +1177,28 @@ async function main() {
   // NSOs (all active)
   const nsos = {
     aquatics: await prisma.nso.create({
-      data: { name: 'Swimming Canada', sport: 'Swimming', isActive: true },
+      data: {
+        name: 'Swimming Canada',
+        sport: 'Swimming',
+        isActive: true,
+        seasons: [Season.Summer],
+      },
     }),
     badminton: await prisma.nso.create({
-      data: { name: 'Badminton Canada', sport: 'Badminton', isActive: true },
+      data: {
+        name: 'Badminton Canada',
+        sport: 'Badminton',
+        isActive: true,
+        seasons: [Season.Summer],
+      },
     }),
     athletics: await prisma.nso.create({
-      data: { name: 'Athletics Canada', sport: 'Athletics', isActive: true },
+      data: {
+        name: 'Athletics Canada',
+        sport: 'Athletics',
+        isActive: true,
+        seasons: [Season.Summer],
+      },
     }),
   };
 
