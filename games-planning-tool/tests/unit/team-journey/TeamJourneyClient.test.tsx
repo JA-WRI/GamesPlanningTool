@@ -7,7 +7,8 @@ import TeamJourneyClient from '@/app/(application)/[gameId]/[nsoId]/team-journey
 import type TeamSizeStep from '@/features/team-size/components/TeamSizeStep';
 import { saveTeamSize } from '@/features/team-size/actions/teamSizeActions';
 import { saveMedalRows } from '@/features/team-size/actions/medalPotentialActions';
-import { MOCK_DISCIPLINES, MOCK_TEAM_SIZE } from './fixtures';
+import { MOCK_DISCIPLINES, MOCK_TEAM_SIZE, MOCK_MEMBERS } from './fixtures';
+import { saveTeamJourneyMembers } from '@/features/team-journey/actions/teamJourneyActions';
 
 const { saveRejected } = vi.hoisted(() => ({ saveRejected: vi.fn() }));
 
@@ -72,6 +73,9 @@ vi.mock('@/features/team-size/components/TeamSizeStep', () => ({
     </div>
   ),
 }));
+vi.mock('@/features/team-journey/actions/teamJourneyActions', () => ({
+  saveTeamJourneyMembers: vi.fn(),
+}));
 
 const GAME_ID = '1';
 const NSO_ID = 'b9f0193f-2e62-4141-bffb-ffa3c7f9e9d7';
@@ -106,6 +110,7 @@ function renderClient() {
         disciplineNotes: 'discipline-notes',
       }}
       initialDrafts={{}}
+      members={MOCK_MEMBERS}
     />,
   );
   return userEvent.setup();
@@ -115,6 +120,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(saveTeamSize).mockResolvedValue({ ok: true });
   vi.mocked(saveMedalRows).mockResolvedValue({ ok: true });
+  vi.mocked(saveTeamJourneyMembers).mockResolvedValue({
+    ok: true,
+    rows: [],
+  });
 });
 
 describe('TeamJourneyClient', () => {
@@ -258,4 +267,24 @@ describe('TeamJourneyClient', () => {
       );
     },
   );
+
+  it('shows only the toolbar error when saving members fails', async () => {
+    vi.mocked(saveTeamJourneyMembers).mockResolvedValueOnce({ ok: false });
+
+    const user = renderClient();
+    await user.click(
+      screen.getByRole('button', { name: /step 2 accreditation/i }),
+    );
+
+    await user.click(screen.getByRole('button', { name: /^edit$/i }));
+    await user.click(screen.getByRole('button', { name: /save/i }));
+
+    const errors = await screen.findAllByText(
+      'Unable to save your changes. Please try again.',
+    );
+    expect(errors).toHaveLength(1);
+    expect(
+      screen.queryByText('Your last change was not saved. Please try again.'),
+    ).not.toBeInTheDocument();
+  });
 });
