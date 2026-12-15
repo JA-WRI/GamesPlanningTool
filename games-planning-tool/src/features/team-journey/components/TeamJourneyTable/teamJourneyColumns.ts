@@ -3,8 +3,8 @@ import { ColumnDefinition } from '@/components/commons/Grid';
 import { TeamJourneyRow } from './types';
 
 export const sharedColumns: ColumnDefinition<TeamJourneyRow>[] = [
-  { field: 'firstName', label: 'First Name' },
-  { field: 'lastName', label: 'Last Name' },
+  { field: 'firstName', label: 'First Name', textOnly: true, required: true },
+  { field: 'lastName', label: 'Last Name', textOnly: true, required: true },
   {
     field: 'gender',
     label: 'Gender',

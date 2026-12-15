@@ -326,5 +326,37 @@ describe('saveTeamJourneyMembers', () => {
       expect(mockCanEditNso).not.toHaveBeenCalled();
       expect(mockTransaction).not.toHaveBeenCalled();
     });
+
+    it.each([
+      [123, 456],
+      ['123', '456'],
+    ])('rejects numeric first and last names', async (firstName, lastName) => {
+      const row = {
+        ...staffRow,
+        firstName,
+        lastName,
+      } as unknown as TeamJourneyRow;
+
+      const result = await saveTeamJourneyMembers('1', 'nso-1', [row]);
+
+      expect(result).toEqual({ ok: false });
+      expect(mockCanEditNso).not.toHaveBeenCalled();
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['firstName', ''],
+      ['firstName', '   '],
+      ['lastName', ''],
+      ['lastName', '   '],
+    ])('rejects an empty %s value', async (field, value) => {
+      const row = { ...staffRow, [field]: value } as TeamJourneyRow;
+
+      const result = await saveTeamJourneyMembers('1', 'nso-1', [row]);
+
+      expect(result).toEqual({ ok: false });
+      expect(mockCanEditNso).not.toHaveBeenCalled();
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
   });
 });

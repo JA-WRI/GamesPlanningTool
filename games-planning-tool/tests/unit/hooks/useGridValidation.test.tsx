@@ -86,4 +86,39 @@ describe('useGridValidation Hook', () => {
     rerender({ rows: [{ score: 99 }] });
     expect(mockOnValidationChange).toHaveBeenCalledWith(true);
   });
+
+  it('should reject numeric names in text-only columns', () => {
+    const nameColumn: ColumnDefinition<Record<string, unknown>> = {
+      field: 'firstName',
+      label: 'First Name',
+      textOnly: true,
+      required: true,
+    };
+
+    const rows = [{ firstName: '123' }];
+    const { result } = renderHook(() => useGridValidation(rows, [nameColumn]));
+
+    expect(result.current.hasErrors).toBe(true);
+    expect(result.current.getCellError(nameColumn, '123')).toBe(
+      'Names must contain letters',
+    );
+  });
+
+  it('should require text-only name columns', () => {
+    const nameColumn: ColumnDefinition<Record<string, unknown>> = {
+      field: 'firstName',
+      label: 'First Name',
+      textOnly: true,
+      required: true,
+    };
+
+    const { result } = renderHook(() =>
+      useGridValidation([{ firstName: '' }], [nameColumn]),
+    );
+
+    expect(result.current.hasErrors).toBe(true);
+    expect(result.current.getCellError(nameColumn, '')).toBe(
+      'This field is required',
+    );
+  });
 });

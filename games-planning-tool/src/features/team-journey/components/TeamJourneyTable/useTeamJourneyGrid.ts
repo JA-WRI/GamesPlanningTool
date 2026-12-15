@@ -29,7 +29,7 @@ export function useTeamJourneyGrid(
   const handleSave = async () => {
     setSaveError(null);
     if (staffHasValidationError || athleteHasValidationError) {
-      setSaveError('Please fix invalid rank values before saving.');
+      setSaveError('Please fix invalid values before saving.');
       return;
     }
 

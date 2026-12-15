@@ -69,6 +69,8 @@ export interface ColumnDefinition<T> {
   formatValue?: (val: number) => string;
   allowedTextValues?: string[];
   digitsOnly?: boolean;
+  textOnly?: boolean;
+  required?: boolean;
   readOnly?: boolean;
 }
 
@@ -367,6 +369,7 @@ export default function Grid<T extends Record<string, unknown>>({
                                   item.toUpperCase() === val.toUpperCase(),
                               );
                               const parsedValue =
+                                col.textOnly ||
                                 col.digitsOnly ||
                                 isAllowedText ||
                                 Number.isNaN(Number(val)) ||

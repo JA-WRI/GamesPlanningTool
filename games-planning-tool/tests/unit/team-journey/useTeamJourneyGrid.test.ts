@@ -241,7 +241,7 @@ describe('useTeamJourneyGrid', () => {
 
     expect(mockGrid.handleSave).not.toHaveBeenCalled();
     expect(result.current.saveError).toBe(
-      'Please fix invalid rank values before saving.',
+      'Please fix invalid values before saving.',
     );
   });
 });

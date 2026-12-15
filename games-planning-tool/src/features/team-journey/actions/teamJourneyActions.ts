@@ -74,8 +74,8 @@ function updateMember(row: TeamJourneyRow, memberId: string) {
   return prisma.member.update({
     where: { id: memberId },
     data: {
-      firstName: row.firstName.trim(),
-      lastName: row.lastName.trim(),
+      firstName: String(row.firstName).trim(),
+      lastName: String(row.lastName).trim(),
       gender: row.gender,
       ...(row.memberType === 'staff'
         ? { discipline: toNullableString(row.roleDisciplineDetails) }
@@ -126,6 +126,24 @@ function hasValidDates(rows: TeamJourneyRow[]): boolean {
   });
 }
 
+function hasValidNames(rows: TeamJourneyRow[]): boolean {
+  return rows.every((row) => {
+    if (typeof row.firstName !== 'string' || typeof row.lastName !== 'string') {
+      return false;
+    }
+
+    const firstName = row.firstName.trim();
+    const lastName = row.lastName.trim();
+
+    return (
+      firstName !== '' &&
+      lastName !== '' &&
+      Number.isNaN(Number(firstName)) &&
+      Number.isNaN(Number(lastName))
+    );
+  });
+}
+
 export async function saveTeamJourneyMembers(
   gameId: string,
   nsoId: string,
@@ -136,6 +154,7 @@ export async function saveTeamJourneyMembers(
   if (
     !Number.isInteger(parsedGameId) ||
     !Array.isArray(rows) ||
+    !hasValidNames(rows) ||
     !hasValidRanks(rows) ||
     !hasValidDates(rows) ||
     !(await canSaveMembers(parsedGameId, nsoId, rows))
