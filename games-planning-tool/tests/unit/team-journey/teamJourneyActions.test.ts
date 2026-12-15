@@ -1,5 +1,9 @@
 // AI contribution: less than 50% AI-generated
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { prisma } from '@/lib/prisma';
+import { canEditNso } from '@/server/auth/permissions';
+import { saveTeamJourneyMembers } from '@/features/team-journey/actions/teamJourneyActions';
+import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
 
 vi.mock('server-only', () => ({}));
 
@@ -20,14 +24,9 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
-vi.mock('@/features/team-size/actions/canEditNso', () => ({
+vi.mock('@/server/auth/permissions', () => ({
   canEditNso: vi.fn(),
 }));
-
-import { prisma } from '@/lib/prisma';
-import { canEditNso } from '@/features/team-size/actions/canEditNso';
-import { saveTeamJourneyMembers } from '@/features/team-journey/actions/teamJourneyActions';
-import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
 
 const mockCanEditNso = vi.mocked(canEditNso);
 const mockGameNsoFindUnique = vi.mocked(prisma.gameNso.findUnique);

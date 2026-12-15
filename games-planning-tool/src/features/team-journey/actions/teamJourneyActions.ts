@@ -2,7 +2,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
-import { canEditNso } from '@/features/team-size/actions/canEditNso';
+import { canEditNso } from '@/server/auth/permissions';
 import type { TeamJourneyRow } from '../components/TeamJourneyTable/types';
 
 function toDate(value: string): Date | null {

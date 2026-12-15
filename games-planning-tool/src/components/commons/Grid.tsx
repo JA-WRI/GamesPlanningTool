@@ -72,6 +72,7 @@ export interface ColumnDefinition<T> {
   digitsOnly?: boolean;
   textOnly?: boolean;
   required?: boolean;
+  showValidationErrorsOnChange?: boolean;
   readOnly?: boolean;
 }
 
@@ -118,6 +119,9 @@ export default function Grid<T extends Record<string, unknown>>({
   const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(
     null,
   );
+  const [changedCells, setChangedCells] = useState<Set<string>>(
+    () => new Set(),
+  );
   const { getCellError } = useGridValidation(rows, columns, onValidationChange);
 
   const handleCellChange = (
@@ -125,6 +129,11 @@ export default function Grid<T extends Record<string, unknown>>({
     field: keyof T,
     value: unknown,
   ) => {
+    const row = rows[rowIndex];
+    const rowKey = String(row.clientId ?? row.id ?? rowIndex);
+    const cellKey = `${rowKey}:${String(field)}`;
+    setChangedCells((current) => new Set(current).add(cellKey));
+
     const updatedRows = [...rows];
     updatedRows[rowIndex] = {
       ...updatedRows[rowIndex],
@@ -294,7 +303,13 @@ export default function Grid<T extends Record<string, unknown>>({
                   const rawComputed = col.formula
                     ? calculateValue(row, col.formula)
                     : (row[col.field] ?? '');
+                  const cellKey = `${String(row.clientId ?? row.id ?? rowIndex)}:${String(col.field)}`;
                   const errorMsg = getCellError(col, rawComputed);
+                  const visibleErrorMsg =
+                    col.showValidationErrorsOnChange &&
+                    !changedCells.has(cellKey)
+                      ? null
+                      : errorMsg;
                   const displayVal =
                     col.formula &&
                     typeof rawComputed === 'number' &&
@@ -385,8 +400,8 @@ export default function Grid<T extends Record<string, unknown>>({
                                 : (rawComputed as string | number)
                             }
                             placeholder={col.placeholder || col.label}
-                            error={Boolean(errorMsg)}
-                            helperText={errorMsg}
+                            error={Boolean(visibleErrorMsg)}
+                            helperText={visibleErrorMsg}
                             onChange={(e) => {
                               const val = e.target.value;
                               const isAllowedText = col.allowedTextValues?.some(

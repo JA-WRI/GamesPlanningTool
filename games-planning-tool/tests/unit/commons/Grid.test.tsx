@@ -91,6 +91,38 @@ describe('Grid Component', () => {
     expect(mockOnAddRow).toHaveBeenCalledTimes(1);
   });
 
+  it('shows opted-in validation feedback only after editing the cell', () => {
+    const rankColumns: ColumnDefinition<SampleRow>[] = [
+      {
+        field: 'quantity',
+        label: 'Rank',
+        type: 'number',
+        min: 1,
+        max: 25,
+        showValidationErrorsOnChange: true,
+      },
+    ];
+    const onValidationChange = vi.fn();
+
+    render(
+      <Grid
+        columns={rankColumns}
+        rows={[{ ...rows[0], quantity: 99 }]}
+        isEditing
+        onRowsChange={mockOnRowsChange}
+        onValidationChange={onValidationChange}
+      />,
+    );
+
+    const rankInput = screen.getByDisplayValue('99');
+    expect(screen.queryByText('Must be at most 25')).not.toBeInTheDocument();
+    expect(onValidationChange).toHaveBeenCalledWith(true);
+
+    fireEvent.change(rankInput, { target: { value: '100' } });
+
+    expect(screen.getByText('Must be at most 25')).toBeInTheDocument();
+  });
+
   it('opens confirmation dialog when delete button is clicked and deletes row upon confirmation', () => {
     render(
       <Grid

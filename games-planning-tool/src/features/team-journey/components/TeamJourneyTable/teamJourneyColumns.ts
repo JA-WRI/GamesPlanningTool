@@ -74,7 +74,15 @@ export const staffColumns: ColumnDefinition<TeamJourneyRow>[] = [
     ],
   },
   { field: 'disciplineDetails', label: 'Role/Discipline Details' },
-  { field: 'rank', label: 'Rank', type: 'number', min: 1, max: 25, step: 1 },
+  {
+    field: 'rank',
+    label: 'Rank',
+    type: 'number',
+    min: 1,
+    max: 25,
+    step: 1,
+    showValidationErrorsOnChange: true,
+  },
   ...logisticsColumns,
 ];
 
