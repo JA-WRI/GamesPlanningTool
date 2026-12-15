@@ -3,10 +3,9 @@ import type { CSSProperties } from 'react';
 import type { AccreditationStatus } from '@/generated/prisma/enums';
 import { MAX_DAYS_OUTSIDE } from './accreditationPeriodLogic';
 
-export const MIN_DAY_WIDTH = 28;
+export const DAY_WIDTH = 52;
 export { MAX_DAYS_OUTSIDE } from './accreditationPeriodLogic';
-export const ROW_HEIGHT = 44;
-export const NAME_WIDTH = 176;
+export const ROW_HEIGHT = 64;
 
 export type TimelineHotel = { id: string; name: string };
 

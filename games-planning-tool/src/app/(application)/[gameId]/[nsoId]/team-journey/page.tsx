@@ -19,6 +19,7 @@ import { getMedalRows } from '@/server/queries/medalPotentialDb';
 import { getJourneyStepStatuses } from '@/server/queries/journeyStepsDb';
 import { getAccreditationTimeline } from '@/server/queries/accreditationTimelineDb';
 import { canEditNso } from '@/server/auth/permissions';
+import { getTeamJourneyMembers } from '@/server/queries/teamjourneyDb';
 
 type TeamJourneyPageProps = {
   params: Promise<{ gameId: string; nsoId: string }>;
@@ -29,11 +30,12 @@ export default async function TeamJourneyPage({
   params,
 }: TeamJourneyPageProps) {
   const { gameId, nsoId } = await params;
-  const [teamSize, medalRows, stepStatuses, timeline, canEdit] =
+  const [teamSize, medalRows, stepStatuses, members, timeline, canEdit] =
     await Promise.all([
       getTeamSize(gameId, nsoId),
       getMedalRows(gameId, nsoId),
       getJourneyStepStatuses(gameId, nsoId),
+      getTeamJourneyMembers(gameId, nsoId),
       getAccreditationTimeline(gameId, nsoId),
       canEditNso(nsoId),
     ]);
@@ -78,6 +80,7 @@ export default async function TeamJourneyPage({
         estimateNotes: asDraftNotes(estimateNotesDraft),
         disciplineNotes: asDraftNotes(disciplineNotesDraft),
       }}
+      members={members}
     />
   );
 }

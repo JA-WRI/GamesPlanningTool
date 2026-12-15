@@ -1,9 +1,10 @@
 // AI contribution: 50% or more AI-generated.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import AccreditationTimeline from '@/features/accreditation/components/AccreditationTimeline/AccreditationTimeline';
+import TeamJourneyMembersStep from '@/app/(application)/[gameId]/[nsoId]/team-journey/_components/TeamJourneyMembersStep';
 import type { TimelineData } from '@/features/accreditation/lib/timelineLogic';
+import type { TeamJourneyMembers } from '@/server/queries/teamjourneyDb';
 
 vi.mock('@/features/accreditation/actions/accreditationPeriodActions', () => ({
   createAccreditationPeriod: vi.fn(),
@@ -53,15 +54,62 @@ const TIMELINE: TimelineData = {
   ],
 };
 
+const MEMBERS = {
+  staff: [
+    {
+      id: 'gm-1',
+      gamesRole: null,
+      rank: null,
+      fundedBy: null,
+      outfittingBag: null,
+      gameArrival: null,
+      gameDeparture: null,
+      requestRoomNotes: null,
+      clothing: null,
+      member: {
+        firstName: 'Dana',
+        lastName: 'Kowalski',
+        gender: 'F',
+        discipline: '',
+      },
+    },
+  ],
+  athletes: [
+    {
+      id: 'gm-2',
+      event: null,
+      medal: null,
+      fundedBy: null,
+      outfittingBag: null,
+      gameArrival: null,
+      gameDeparture: null,
+      requestRoomNotes: null,
+      clothing: null,
+      member: {
+        firstName: 'Tomás',
+        lastName: 'Herrera',
+        gender: 'M',
+        discipline: '',
+      },
+    },
+  ],
+} as unknown as TeamJourneyMembers;
+
 const bar = (name: string) => screen.getByRole('button', { name });
 
-function renderTimeline(timeline: TimelineData = TIMELINE, canEdit = true) {
+function renderTimeline(
+  timeline: TimelineData | null = TIMELINE,
+  canEdit = true,
+  members: TeamJourneyMembers = MEMBERS,
+) {
   render(
-    <AccreditationTimeline
+    <TeamJourneyMembersStep
+      members={members}
+      onSave={vi.fn()}
       timeline={timeline}
+      canEdit={canEdit}
       gameId="1"
       nsoId="nso-1"
-      canEdit={canEdit}
     />,
   );
   return userEvent.setup();
@@ -75,8 +123,8 @@ describe('AccreditationTimeline', () => {
   it('draws a column per day and the hotel legend', () => {
     renderTimeline();
 
-    expect(screen.getByText('1-Jul')).toBeVisible();
-    expect(screen.getByText('15-Jul')).toBeVisible();
+    expect(screen.getAllByText('1-Jul').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('15-Jul').length).toBeGreaterThan(0);
     expect(screen.getAllByText('UNA Mediterraneo').length).toBeGreaterThan(0);
   });
 
@@ -158,13 +206,37 @@ describe('AccreditationTimeline', () => {
       ],
     });
 
-    expect(screen.getByText('30-Jun')).toBeVisible();
-    expect(screen.getByText('1-Jul')).toBeVisible();
+    expect(screen.getAllByText('30-Jun').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('1-Jul').length).toBeGreaterThan(0);
   });
 
   it('keeps a member with no periods as an empty row', () => {
     renderTimeline();
 
-    expect(screen.getByText('Tomás Herrera')).toBeVisible();
+    const row = screen.getByText('Herrera').closest('tr');
+    expect(row).not.toBeNull();
+    expect(within(row!).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('renders the legend inside the timeline header so it scrolls with the table', () => {
+    renderTimeline();
+
+    const statusItems = screen.getAllByText('Confirmed');
+    expect(statusItems.length).toBeGreaterThan(0);
+    for (const item of statusItems) {
+      expect(item.closest('thead')).not.toBeNull();
+    }
+  });
+
+  it('shows a message instead of a timeline when the game has no dates', () => {
+    renderTimeline(null);
+
+    expect(
+      screen.getByText('This game has no start and end date yet.'),
+    ).toBeVisible();
+    expect(screen.queryByText('1-Jul')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '+ Add Accreditation' }),
+    ).not.toBeInTheDocument();
   });
 });

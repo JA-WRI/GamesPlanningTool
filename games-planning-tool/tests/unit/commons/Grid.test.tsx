@@ -15,6 +15,14 @@ interface SampleRow extends Record<string, unknown> {
   tax?: number;
 }
 
+const newRow: SampleRow = {
+  id: '',
+  clientId: '',
+  name: 'New member',
+  quantity: 0,
+  price: 0,
+};
+
 describe('Grid Component', () => {
   const columns: ColumnDefinition<SampleRow>[] = [
     { field: 'name', label: 'Name', type: 'text' },
@@ -81,6 +89,38 @@ describe('Grid Component', () => {
 
     fireEvent.click(addButton);
     expect(mockOnAddRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows opted-in validation feedback only after editing the cell', () => {
+    const rankColumns: ColumnDefinition<SampleRow>[] = [
+      {
+        field: 'quantity',
+        label: 'Rank',
+        type: 'number',
+        min: 1,
+        max: 25,
+        showValidationErrorsOnChange: true,
+      },
+    ];
+    const onValidationChange = vi.fn();
+
+    render(
+      <Grid
+        columns={rankColumns}
+        rows={[{ ...rows[0], quantity: 99 }]}
+        isEditing
+        onRowsChange={mockOnRowsChange}
+        onValidationChange={onValidationChange}
+      />,
+    );
+
+    const rankInput = screen.getByDisplayValue('99');
+    expect(screen.queryByText('Must be at most 25')).not.toBeInTheDocument();
+    expect(onValidationChange).toHaveBeenCalledWith(true);
+
+    fireEvent.change(rankInput, { target: { value: '100' } });
+
+    expect(screen.getByText('Must be at most 25')).toBeInTheDocument();
   });
 
   it('opens confirmation dialog when delete button is clicked and deletes row upon confirmation', () => {
@@ -216,5 +256,135 @@ describe('Grid Component', () => {
 
     // 4 * 5 = 20
     expect(screen.getByText('20')).toBeInTheDocument();
+  });
+
+  it('applies the specified fixed height to every row and its cells', () => {
+    const multipleRows = [
+      ...rows,
+      { id: '2', name: 'Orange', quantity: 3, price: 2.0 },
+    ];
+
+    const { container } = render(
+      <Grid
+        columns={columns}
+        rows={multipleRows}
+        isEditing={false}
+        onRowsChange={mockOnRowsChange}
+        rowHeight={60}
+      />,
+    );
+
+    const tableRows = container.querySelectorAll('tbody tr');
+
+    expect(tableRows).toHaveLength(2);
+
+    tableRows.forEach((row) => {
+      expect(row).toHaveStyle({ height: '60px' });
+
+      row.querySelectorAll('td').forEach((cell) => {
+        expect(cell).toHaveStyle({
+          height: '60px',
+          maxHeight: '60px',
+          overflow: 'hidden',
+        });
+      });
+    });
+  });
+
+  it('renders custom content passed through its slots', () => {
+    render(
+      <Grid
+        columns={columns}
+        rows={rows}
+        isEditing={false}
+        onRowsChange={mockOnRowsChange}
+        toolbarActions={<button>Custom Action</button>}
+        timelineHeader={<span>Timeline</span>}
+        renderRowTimeline={(row) => <span>{`Timeline for ${row.name}`}</span>}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Custom Action' }),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText('Timeline')).toBeInTheDocument();
+
+    expect(screen.getByText('Timeline for Apple')).toBeInTheDocument();
+  });
+
+  it('shows the remove button only for new rows in edit mode', () => {
+    const onRemoveRow = vi.fn();
+
+    render(
+      <Grid
+        columns={columns}
+        rows={[rows[0], newRow]}
+        isEditing
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={onRemoveRow}
+      />,
+    );
+
+    const removeButtons = screen.getAllByRole('button', {
+      name: 'Remove new member',
+    });
+
+    expect(removeButtons).toHaveLength(1);
+  });
+
+  it('calls onRemoveRow with the selected row', () => {
+    const onRemoveRow = vi.fn();
+
+    render(
+      <Grid
+        columns={columns}
+        rows={[newRow]}
+        isEditing
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={onRemoveRow}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove new member' }));
+
+    expect(onRemoveRow).toHaveBeenCalledWith(newRow);
+  });
+
+  it('does not show remove buttons outside edit mode', () => {
+    render(
+      <Grid
+        columns={columns}
+        rows={[newRow]}
+        isEditing={false}
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Remove new member' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders the remove column for every row when enabled', () => {
+    const { container } = render(
+      <Grid
+        columns={columns}
+        rows={[rows[0], newRow]}
+        isEditing
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={vi.fn()}
+      />,
+    );
+
+    const headerCells = container.querySelectorAll('thead tr th');
+    const bodyRows = container.querySelectorAll('tbody tr');
+
+    expect(bodyRows).toHaveLength(2);
+
+    bodyRows.forEach((row) => {
+      expect(row.querySelectorAll('td')).toHaveLength(headerCells.length);
+    });
   });
 });

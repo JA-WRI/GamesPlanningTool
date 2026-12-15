@@ -1,7 +1,7 @@
 // AI contribution: 50% or more AI-generated.
 import type { CSSProperties } from 'react';
 import {
-  NAME_WIDTH,
+  DAY_WIDTH,
   ROW_HEIGHT,
   STATUS_LABELS,
   mergePeriods,
@@ -21,7 +21,7 @@ type TimelineBarProps = {
 };
 
 const BAR =
-  'my-1.5 truncate rounded-sm border px-1 text-[10px] font-medium leading-[30px]';
+  'my-2.5 truncate rounded-sm border px-2 text-sm font-medium leading-[42px]';
 
 function TimelineBar({
   period,
@@ -70,42 +70,36 @@ export default function TimelineRow({
 }: TimelineRowProps) {
   return (
     <div
-      className="flex border-b border-gray-100"
-      style={{ height: ROW_HEIGHT }}
+      className="grid"
+      style={{
+        width: dayCount * DAY_WIDTH,
+        height: ROW_HEIGHT,
+        gridTemplateColumns: `repeat(${dayCount}, ${DAY_WIDTH}px)`,
+        gridTemplateRows: '1fr',
+        backgroundImage:
+          'linear-gradient(to right, transparent calc(100% - 1px), #e5e7eb calc(100% - 1px))',
+        backgroundSize: `${DAY_WIDTH}px 100%`,
+      }}
     >
-      <div
-        className="shrink-0 truncate px-3 text-sm leading-[44px] text-foreground"
-        style={{ width: NAME_WIDTH }}
-      >
-        {member.name}
-      </div>
-      <div
-        className="grid flex-1"
-        style={{
-          gridTemplateColumns: `repeat(${dayCount}, minmax(0, 1fr))`,
-          gridTemplateRows: '1fr',
-        }}
-      >
-        {mergePeriods(member.periods).map((bar) => {
-          const span = periodSpan(bar, start, end);
-          if (!span) return null;
-          const hotel = hotels[bar.period.propertyId];
-          return (
-            <TimelineBar
-              key={bar.period.id}
-              period={bar.period}
-              startDate={bar.startDate}
-              endDate={bar.endDate}
-              hotel={hotel}
-              onSelect={onSelect}
-              style={{
-                gridColumn: `${span.left + 1} / span ${span.width}`,
-                ...statusStyle(bar.period.status, hotel?.color ?? '#6f666b'),
-              }}
-            />
-          );
-        })}
-      </div>
+      {mergePeriods(member.periods).map((bar) => {
+        const span = periodSpan(bar, start, end);
+        if (!span) return null;
+        const hotel = hotels[bar.period.propertyId];
+        return (
+          <TimelineBar
+            key={bar.period.id}
+            period={bar.period}
+            startDate={bar.startDate}
+            endDate={bar.endDate}
+            hotel={hotel}
+            onSelect={onSelect}
+            style={{
+              gridColumn: `${span.left + 1} / span ${span.width}`,
+              ...statusStyle(bar.period.status, hotel?.color ?? '#6f666b'),
+            }}
+          />
+        );
+      })}
     </div>
   );
 }
