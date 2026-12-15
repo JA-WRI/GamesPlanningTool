@@ -37,6 +37,7 @@ describe('TeamJourneySections', () => {
         isEditing={false}
         onStaffRowsChange={onStaffRowsChange}
         onAthleteRowsChange={onAthleteRowsChange}
+        onRemoveRow={vi.fn()}
       />,
     );
 
@@ -52,6 +53,7 @@ describe('TeamJourneySections', () => {
         isEditing={true}
         onStaffRowsChange={onStaffRowsChange}
         onAthleteRowsChange={onAthleteRowsChange}
+        onRemoveRow={vi.fn()}
       />,
     );
 
@@ -84,6 +86,7 @@ describe('TeamJourneySections', () => {
         isEditing={false}
         onStaffRowsChange={onStaffRowsChange}
         onAthleteRowsChange={onAthleteRowsChange}
+        onRemoveRow={vi.fn()}
       />,
     );
 
