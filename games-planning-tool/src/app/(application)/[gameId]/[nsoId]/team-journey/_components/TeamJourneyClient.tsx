@@ -71,8 +71,14 @@ export default function TeamJourneyClient({
       )}
       <div hidden={currentStep !== 1}>
         <TeamSizeStepContainer
-          {...state}
-          {...saves}
+          teamSize={state.teamSize}
+          setTeamSize={state.setTeamSize}
+          disciplines={state.disciplines}
+          setDisciplines={state.setDisciplines}
+          medalRows={state.medalRows}
+          setMedalRows={state.setMedalRows}
+          saveToDb={saves.saveToDb}
+          saveMedals={saves.saveMedals}
           draftKeys={draftKeys}
           initialDrafts={initialDrafts}
         />

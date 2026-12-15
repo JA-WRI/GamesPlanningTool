@@ -7,6 +7,7 @@ import type {
   DisciplineBreakdown,
   MedalRow,
   TeamSizeRow,
+  MedalObjectiveRow,
 } from '@/features/team-size/lib/teamSizeGridLogic';
 import type { DisciplineGridRow } from '@/features/team-size/lib/disciplineGridLogic';
 
@@ -33,7 +34,7 @@ type Props = {
   initialDrafts: {
     estimate?: TeamSizeRow[];
     disciplines?: DisciplineGridRow[];
-    performance?: import('@/features/team-size/lib/teamSizeGridLogic').MedalObjectiveRow[];
+    performance?: MedalObjectiveRow[];
     medalPotential?: MedalRow[];
     estimateNotes?: string;
     disciplineNotes?: string;
