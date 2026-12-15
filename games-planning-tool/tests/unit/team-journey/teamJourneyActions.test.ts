@@ -212,7 +212,13 @@ describe('saveTeamJourneyMembers', () => {
         athleteRow,
       ]);
 
-      expect(result).toEqual({ ok: true });
+      expect(result).toMatchObject({
+        ok: true,
+        rows: [
+          { id: 'staff-1' },
+          { id: 'athlete-1' },
+        ],
+      });
 
       expect(mockTransaction).toHaveBeenCalledTimes(1);
       expect(mockMemberUpdate).toHaveBeenCalledTimes(2);
@@ -386,7 +392,12 @@ describe('saveTeamJourneyMembers', () => {
 
       const result = await saveTeamJourneyMembers('1', 'nso-1', [newRow]);
 
-      expect(result).toEqual({ ok: true });
+      expect(result).toMatchObject({
+        ok: true,
+        rows: [
+          { id: 'game-member-new' },
+        ],
+      });
       expect(mockMemberCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           data: expect.objectContaining({
@@ -398,7 +409,14 @@ describe('saveTeamJourneyMembers', () => {
         }),
       );
       expect(mockTransaction).toHaveBeenCalledTimes(1);
-      expect(newRow.id).toBe('game-member-new');
+      expect(result).toMatchObject({
+        ok: true,
+        rows: [
+          {
+            id: 'game-member-new',
+          },
+        ],
+      });
     });
   });
 });

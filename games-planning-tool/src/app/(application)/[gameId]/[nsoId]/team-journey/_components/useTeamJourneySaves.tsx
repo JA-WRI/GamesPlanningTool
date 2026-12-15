@@ -15,28 +15,42 @@ import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJour
 export function useTeamJourneySaves(gameId: string, nsoId: string) {
   const [saveFailed, setSaveFailed] = useState(false);
 
-  const handleSave = async (save: () => Promise<{ ok: boolean }>) => {
+  const handleSave = async <T extends { ok: boolean }>(
+    save: () => Promise<T>,
+  ): Promise<T> => {
     try {
       const result = await save();
 
       if (!result.ok) throw new Error('Save was rejected.');
 
       setSaveFailed(false);
+      return result;
     } catch (error) {
       setSaveFailed(true);
       throw error;
     }
   };
 
-  const saveToDb = (teamSize: TeamSize, disciplines: DisciplineBreakdown) =>
-    handleSave(() => saveTeamSize(gameId, nsoId, teamSize, disciplines));
+  const saveToDb = async (
+    teamSize: TeamSize,
+    disciplines: DisciplineBreakdown,
+  ): Promise<void> => {
+    await handleSave(() => saveTeamSize(gameId, nsoId, teamSize, disciplines));
+  };
 
-  const saveMedals = (rows: MedalRow[]) =>
-    handleSave(() => saveMedalRows(gameId, nsoId, rows));
+  const saveMedals = async (rows: MedalRow[]): Promise<void> => {
+    await handleSave(() => saveMedalRows(gameId, nsoId, rows));
+  };
 
   const saveMembers = async (rows: TeamJourneyRow[]) => {
     const result = await saveTeamJourneyMembers(gameId, nsoId, rows);
-    if (!result.ok) throw new Error('Save was rejected.');
+
+    if (!result.ok) {
+      throw new Error('Save was rejected.');
+    }
+
+    setSaveFailed(false);
+    return result.rows;
   };
 
   return { saveFailed, saveToDb, saveMedals, saveMembers };

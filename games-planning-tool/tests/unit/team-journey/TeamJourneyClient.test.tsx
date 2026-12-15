@@ -120,7 +120,10 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(saveTeamSize).mockResolvedValue({ ok: true });
   vi.mocked(saveMedalRows).mockResolvedValue({ ok: true });
-  vi.mocked(saveTeamJourneyMembers).mockResolvedValue({ ok: true });
+  vi.mocked(saveTeamJourneyMembers).mockResolvedValue({
+    ok: true,
+    rows: [],
+  });
 });
 
 describe('TeamJourneyClient', () => {
