@@ -86,4 +86,60 @@ describe('useGridValidation Hook', () => {
     rerender({ rows: [{ score: 99 }] });
     expect(mockOnValidationChange).toHaveBeenCalledWith(true);
   });
+
+  it('should reject numeric names in text-only columns', () => {
+    const nameColumn: ColumnDefinition<Record<string, unknown>> = {
+      field: 'firstName',
+      label: 'First Name',
+      textOnly: true,
+      required: true,
+    };
+
+    const rows = [{ firstName: '123' }];
+    const { result } = renderHook(() => useGridValidation(rows, [nameColumn]));
+
+    expect(result.current.hasErrors).toBe(true);
+    expect(result.current.getCellError(nameColumn, '123')).toBe(
+      'Enter a valid name using letters only',
+    );
+  });
+
+  it('should require text-only name columns', () => {
+    const nameColumn: ColumnDefinition<Record<string, unknown>> = {
+      field: 'firstName',
+      label: 'First Name',
+      textOnly: true,
+      required: true,
+    };
+
+    const { result } = renderHook(() =>
+      useGridValidation([{ firstName: '' }], [nameColumn]),
+    );
+
+    expect(result.current.hasErrors).toBe(true);
+    expect(result.current.getCellError(nameColumn, '')).toBe(
+      'This field is required',
+    );
+  });
+
+  it.each(['$$$', 'Jo@hn', 'Smith!'])(
+    'should reject symbols in text-only names: %s',
+    (name) => {
+      const nameColumn: ColumnDefinition<Record<string, unknown>> = {
+        field: 'firstName',
+        label: 'First Name',
+        textOnly: true,
+        required: true,
+      };
+
+      const { result } = renderHook(() =>
+        useGridValidation([{ firstName: name }], [nameColumn]),
+      );
+
+      expect(result.current.hasErrors).toBe(true);
+      expect(result.current.getCellError(nameColumn, name)).toBe(
+        'Enter a valid name using letters only',
+      );
+    },
+  );
 });

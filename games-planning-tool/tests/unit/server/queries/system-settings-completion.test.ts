@@ -7,7 +7,11 @@ vi.mock('server-only', () => ({}));
 
 // No database connection in unit tests.
 vi.mock('@/lib/prisma', () => ({
-  prisma: { game: { findUnique: vi.fn() } },
+  prisma: {
+    game: { findUnique: vi.fn() },
+    gameNso: { count: vi.fn().mockResolvedValue(0) },
+    gameAccreditationType: { count: vi.fn().mockResolvedValue(0) },
+  },
 }));
 
 import { prisma } from '@/lib/prisma';
@@ -15,6 +19,13 @@ import { SETTINGS_SECTIONS } from '@/lib/system-settings-sections';
 import { getSectionCompletion } from '@/server/queries/system-settings-completion';
 
 const findUnique = vi.mocked(prisma.game.findUnique);
+const count = vi.mocked(prisma.gameAccreditationType.count);
+const nsoCount = vi.mocked(prisma.gameNso.count);
+
+beforeEach(() => {
+  nsoCount.mockReset();
+  nsoCount.mockResolvedValue(0);
+});
 
 // A Game that passes the example check.
 const validGame = {
@@ -58,7 +69,6 @@ describe('getSectionCompletion', () => {
     expect(result['participating-nsos']).toBe(false);
     expect(result.properties).toBe(false);
     expect(result['planning-deadlines']).toBe(false);
-    expect(result['accreditation-types']).toBe(false);
     expect(result['estimated-costs']).toBe(false);
   });
 
@@ -68,6 +78,27 @@ describe('getSectionCompletion', () => {
       expect.objectContaining({ where: { id: 3 } }),
     );
   });
+});
+
+describe('participating NSOs completion check', () => {
+  beforeEach(() => {
+    mockGame({});
+    nsoCount.mockReset();
+  });
+
+  it.each([
+    [0, false],
+    [1, true],
+    [3, true],
+  ])(
+    'returns %s participants as %s for the requested Game',
+    async (count, expected) => {
+      nsoCount.mockResolvedValueOnce(count);
+      const result = await getSectionCompletion(42);
+      expect(result['participating-nsos']).toBe(expected);
+      expect(nsoCount).toHaveBeenCalledWith({ where: { gameId: 42 } });
+    },
+  );
 });
 
 // The example check, which shows the pattern for #117–#122.
@@ -123,6 +154,41 @@ describe('example completion check', () => {
       planningPeriodEnd: null,
     });
     expect((await getSectionCompletion(16))['example-setup']).toBe(false);
+  });
+});
+
+describe('accreditation types completion check', () => {
+  beforeEach(() => {
+    findUnique.mockReset();
+    mockGame({});
+    count.mockReset();
+    count.mockResolvedValue(0);
+  });
+
+  it.each([1, 4, 6])(
+    'is complete when %i accreditation types are enabled',
+    async (enabledCount) => {
+      count.mockResolvedValueOnce(enabledCount);
+
+      const result = await getSectionCompletion(20);
+
+      expect(result['accreditation-types']).toBe(true);
+    },
+  );
+
+  it('is incomplete when no accreditation types are enabled', async () => {
+    const result = await getSectionCompletion(21);
+
+    expect(result['accreditation-types']).toBe(false);
+  });
+
+  it('only counts accreditation types for the requested Game', async () => {
+    count.mockResolvedValueOnce(1);
+    const result = await getSectionCompletion(22);
+    expect(result['accreditation-types']).toBe(true);
+    expect(count).toHaveBeenCalledWith({
+      where: { gameId: 22 },
+    });
   });
 });
 

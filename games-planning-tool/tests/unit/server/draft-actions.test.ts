@@ -19,6 +19,7 @@ vi.mock('@/server/auth/session', () => ({ getSession: getSessionMock }));
 import {
   deleteDraftDocument,
   getDraftDocument,
+  getDraftDocumentState,
   saveDraftDocument,
 } from '@/lib/draft-actions';
 
@@ -57,6 +58,26 @@ describe('draft actions', () => {
       where: { scopeKey: 'admin:user_1:all:calculator:1:travelers' },
     });
     expect(prismaMock.draft.delete).not.toHaveBeenCalled();
+    expect(prismaMock.draft.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes missing and unsupported drafts without exposing or deleting their payload', async () => {
+    prismaMock.draft.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        schemaVersion: 2,
+        payload: { rows: ['future data'] },
+      });
+    await expect(
+      getDraftDocumentState('admin:participating-nsos:8'),
+    ).resolves.toEqual({
+      status: 'missing',
+    });
+    await expect(
+      getDraftDocumentState('admin:participating-nsos:8'),
+    ).resolves.toEqual({
+      status: 'unsupported',
+    });
     expect(prismaMock.draft.deleteMany).not.toHaveBeenCalled();
   });
 

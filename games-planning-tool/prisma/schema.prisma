@@ -51,15 +51,17 @@ model Game {
   endDate             DateTime? @map("end_date") @db.Date
   planningPeriodStart DateTime? @map("planning_period_start")
   planningPeriodEnd   DateTime? @map("planning_period_end")
-  isActive            Boolean  @default(true) @map("is_active")
-  createdAt           DateTime @default(now()) @map("created_at")
+  isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at")
 
-  gameNsos        GameNso[]
-  gameMembers     GameMember[]
-  travelers       Traveler[]
-  contacts        Contact[]
-  pgtcDisciplines PgtcDiscipline[]
-  gameProperties GameProperty[]
+  stepDeadlines          GameStepDeadline[]
+  gameNsos               GameNso[]
+  gameMembers            GameMember[]
+  travelers              Traveler[]
+  contacts               Contact[]
+  pgtcDisciplines        PgtcDiscipline[]
+  gameProperties         GameProperty[]
+  gameAccreditationTypes GameAccreditationType[]
 
   @@map("games")
 }
@@ -69,6 +71,7 @@ model Nso {
   name      String
   sport     String
   isActive  Boolean  @default(true) @map("is_active")
+  seasons   Season[] @default([])
   createdAt DateTime @default(now()) @map("created_at")
 
   users     User[]
@@ -92,8 +95,6 @@ model GameNso {
   tasks            Task[]
   announcements    Announcement[]
   teamSizeEstimate TeamSizeEstimate?
-
-  progressTracking ProgressTracking?
 
   @@unique([gameId, nsoId])
   @@index([nsoId])
@@ -156,12 +157,40 @@ model GameMember {
   medal      String?
   medalNotes String? @map("medal_notes")
 
-  game   Game   @relation(fields: [gameId], references: [id])
-  member Member @relation(fields: [memberId], references: [id])
+  game                 Game                  @relation(fields: [gameId], references: [id])
+  member               Member                @relation(fields: [memberId], references: [id])
+  accreditationPeriods AccreditationPeriod[]
 
   @@unique([gameId, memberId])
   @@index([memberId])
   @@map("game_members")
+}
+
+enum AccreditationStatus {
+  CONFIRMED
+  TENTATIVE
+  DEVIATION
+}
+
+// The days one person is accredited and the hotel they stay at.
+// A person can have several periods, a new one starts when they change hotel.
+model AccreditationPeriod {
+  id             String              @id @default(uuid()) @db.Uuid
+  gameMemberId   String              @map("game_member_id") @db.Uuid
+  // the hotel linked to this Game, not just any hotel
+  gamePropertyId String              @map("game_property_id") @db.Uuid
+  startDate      DateTime            @map("start_date") @db.Date
+  endDate        DateTime            @map("end_date") @db.Date
+  status         AccreditationStatus @default(CONFIRMED)
+
+  // the migration also adds a db check: end_date >= start_date
+  // periods are removed with the person, a hotel can't leave the Game while a period uses it
+  gameMember   GameMember   @relation(fields: [gameMemberId], references: [id], onDelete: Cascade)
+  gameProperty GameProperty @relation(fields: [gamePropertyId], references: [id])
+
+  @@index([gameMemberId])
+  @@index([gamePropertyId])
+  @@map("accreditation_periods")
 }
 
 // Team size of one NSO for one game
@@ -298,19 +327,36 @@ enum TaskStatus {
   NOT_STARTED
 }
 
+enum PlanningStepKey {
+  contactInfo
+  teamSize
+  accreditation
+  estimatedCosts
+  reviewAndCompletion
+}
+
 model Task {
-  id          String     @id @default(uuid()) @db.Uuid
-  gameNsoId   String     @map("game_nso_id") @db.Uuid
-  stepKey     String     @map("step_key")
-  title       String
-  description String?
-  status      TaskStatus @default(NOT_STARTED)
-  deadline    DateTime?  @db.Date
+  gameNsoId String          @map("game_nso_id") @db.Uuid
+  stepKey   PlanningStepKey @map("step_key")
+  status    TaskStatus      @default(NOT_STARTED)
+  note      String?
+  updatedAt DateTime        @updatedAt @map("updated_at")
 
-  gameNso GameNso @relation(fields: [gameNsoId], references: [id])
+  gameNso GameNso @relation(fields: [gameNsoId], references: [id], onDelete: Cascade)
 
-  @@index([gameNsoId])
+  @@id([gameNsoId, stepKey])
   @@map("tasks")
+}
+
+model GameStepDeadline {
+  gameId   Int             @map("game_id")
+  stepKey  PlanningStepKey @map("step_key")
+  deadline DateTime        @db.Date
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, stepKey])
+  @@map("game_step_deadlines")
 }
 
 model Announcement {
@@ -383,28 +429,13 @@ model GameProperty {
   game     Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
   property Property @relation(fields: [propertyId], references: [id])
 
+  accreditationPeriods AccreditationPeriod[]
+
   @@unique([gameId, propertyId])
   @@index([propertyId])
   @@map("game_properties")
 }
 
-
-// 1 per gameNso, separate for each game an NSO participates in
-model ProgressTracking {
-  id        String   @id @default(uuid()) @db.Uuid
-  gameNsoId String   @unique @map("game_nso_id") @db.Uuid
-  lastUpdated DateTime @updatedAt @map("last_updated")
-
-  contactInfo         TaskStatus @default(NOT_STARTED) @map("contact_info")
-  teamSize            TaskStatus @default(NOT_STARTED) @map("team_size")
-  accreditation       TaskStatus @default(NOT_STARTED)
-  estimatedCosts      TaskStatus @default(NOT_STARTED) @map("estimated_costs")
-  reviewAndCompletion TaskStatus @default(NOT_STARTED) @map("review_and_completion")
-
-  gameNso GameNso @relation(fields: [gameNsoId], references: [id], onDelete: Cascade)
-
-  @@map("progress_tracking")
-}
 
 // Calculator tables
 model Traveler {
@@ -467,4 +498,24 @@ model ConversionRate {
 
   @@unique([fromCurrency, toCurrency])
   @@map("conversion_rates")
+}
+
+model AccreditationType {
+  id                     Int                     @id @default(autoincrement())
+  name                   String                  @unique
+  gameAccreditationTypes GameAccreditationType[]
+
+  @@map("accreditation_types")
+}
+
+model GameAccreditationType {
+  gameId              Int @map("game_id")
+  accreditationTypeId Int @map("accreditation_type_id")
+
+  game              Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  accreditationType AccreditationType @relation(fields: [accreditationTypeId], references: [id])
+
+  @@id([gameId, accreditationTypeId])
+  @@index([accreditationTypeId])
+  @@map("game_accreditation_types")
 }

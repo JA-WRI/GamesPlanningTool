@@ -3,6 +3,7 @@
 'use server';
 
 import { prisma } from '@/lib/prisma';
+import { savePlanningStep } from '@/server/queries/stepStatus';
 import type { Prisma } from '@/generated/prisma/client';
 import {
   hasUniqueRowIds,
@@ -52,7 +53,8 @@ export async function saveDisciplines(
     map: (draft) => pgtcDisciplinesToDb(nsoId, scope.gameId, draft),
     persist: async (mappedRows) => {
       await replaceCollection(
-        (operation) => prisma.$transaction(operation),
+        (operation) =>
+          savePlanningStep(scope.gameId, nsoId, 'contactInfo', operation),
         (tx: Prisma.TransactionClient) => tx.pgtcDiscipline,
         scope,
         mappedRows,

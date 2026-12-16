@@ -26,3 +26,9 @@ export type GameSummary = Game & {
   planningPeriodStart: string | null;
   planningPeriodEnd: string | null;
 };
+
+export type AccreditationTypeOption = {
+  id: number;
+  name: string;
+  isEnabled: boolean;
+};
