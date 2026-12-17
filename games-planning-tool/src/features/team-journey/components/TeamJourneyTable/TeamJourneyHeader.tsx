@@ -12,6 +12,7 @@ interface Props {
   onCancel: () => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
+  columnsMenu?: ReactNode;
   toolbarActions?: ReactNode;
 }
 
@@ -23,6 +24,7 @@ export default function TeamJourneyHeader({
   onCancel,
   searchQuery,
   onSearchChange,
+  columnsMenu,
   toolbarActions,
 }: Props) {
   return (
@@ -42,6 +44,7 @@ export default function TeamJourneyHeader({
         searchQuery={searchQuery}
         saveError={grid.saveError}
         onSearchChange={onSearchChange}
+        columnsMenu={columnsMenu}
         actions={toolbarActions}
       />
     </>

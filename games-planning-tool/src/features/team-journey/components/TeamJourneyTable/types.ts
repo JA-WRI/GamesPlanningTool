@@ -43,4 +43,5 @@ export interface TeamJourneySectionProps {
   onRemoveRow: (row: TeamJourneyRow) => void;
   timelineHeader?: ReactNode;
   renderRowTimeline?: (row: TeamJourneyRow) => ReactNode;
+  pinnedFields?: string[];
 }

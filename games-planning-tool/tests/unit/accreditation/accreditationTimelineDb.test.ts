@@ -6,6 +6,7 @@ const { prismaMock } = vi.hoisted(() => ({
   prismaMock: {
     game: { findUnique: vi.fn() },
     gameProperty: { findMany: vi.fn() },
+    gameAccreditationType: { findMany: vi.fn() },
     gameMember: { findMany: vi.fn() },
   },
 }));
@@ -26,6 +27,9 @@ beforeEach(() => {
   });
   prismaMock.gameProperty.findMany.mockResolvedValue([
     { propertyId: 'hotel-1', property: { name: 'UNA Mediterraneo' } },
+  ]);
+  prismaMock.gameAccreditationType.findMany.mockResolvedValue([
+    { accreditationType: { id: 1, name: 'Ao' } },
   ]);
   prismaMock.gameMember.findMany.mockResolvedValue([]);
 });
@@ -51,6 +55,9 @@ describe('getAccreditationTimeline', () => {
     expect(prismaMock.gameProperty.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { gameId: 1 } }),
     );
+    expect(prismaMock.gameAccreditationType.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { gameId: 1 } }),
+    );
     expect(prismaMock.gameMember.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { gameId: 1, member: { nsoId: NSO_ID } },
@@ -69,6 +76,7 @@ describe('getAccreditationTimeline', () => {
             startDate: day('2030-07-02'),
             endDate: day('2030-07-05'),
             status: 'CONFIRMED',
+            accreditationTypeId: 1,
             gameProperty: { propertyId: 'hotel-1' },
           },
         ],
@@ -79,6 +87,7 @@ describe('getAccreditationTimeline', () => {
       start: '2030-07-01',
       end: '2030-07-15',
       hotels: [{ id: 'hotel-1', name: 'UNA Mediterraneo' }],
+      types: [{ id: 1, name: 'Ao' }],
       members: [
         {
           id: 'game-member-1',
@@ -88,6 +97,7 @@ describe('getAccreditationTimeline', () => {
               id: 'period-1',
               gameMemberId: 'game-member-1',
               propertyId: 'hotel-1',
+              accreditationTypeId: 1,
               startDate: '2030-07-02',
               endDate: '2030-07-05',
               status: 'CONFIRMED',

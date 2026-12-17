@@ -26,6 +26,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import PlusIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import GridTextBox from '@/components/commons/GridTextBox';
+import { usePinnedOffsets } from '@/components/commons/usePinnedOffsets';
 import { useGridValidation } from '@/hooks/useGridValidation';
 import type { ReactNode } from 'react';
 
@@ -95,6 +96,7 @@ interface GridProps<T extends Record<string, unknown>> {
   toolbarActions?: ReactNode;
   rowHeight?: number;
   onRemoveRow?: (row: T) => void;
+  pinnedFields?: string[];
 }
 
 export default function Grid<T extends Record<string, unknown>>({
@@ -115,6 +117,7 @@ export default function Grid<T extends Record<string, unknown>>({
   toolbarActions,
   rowHeight,
   onRemoveRow,
+  pinnedFields = [],
 }: GridProps<T>) {
   const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(
     null,
@@ -123,6 +126,7 @@ export default function Grid<T extends Record<string, unknown>>({
     () => new Set(),
   );
   const { getCellError } = useGridValidation(rows, columns, onValidationChange);
+  const { offsets, register } = usePinnedOffsets(columns, pinnedFields);
 
   const handleCellChange = (
     rowIndex: number,
@@ -180,6 +184,20 @@ export default function Grid<T extends Record<string, unknown>>({
   const hasTimelineColumn =
     timelineHeader !== undefined || renderRowTimeline !== undefined;
 
+  const stickyStyle = (field: keyof T, header: boolean) => {
+    const key = String(field);
+    if (!pinnedFields.includes(key)) return {};
+    const leading = showInputs && onRemoveRow ? 50 : 0;
+    return {
+      position: 'sticky' as const,
+      left: leading + (offsets[key] ?? 0),
+      zIndex: header ? 3 : 2,
+      backgroundColor: header
+        ? 'var(--color-background, #f8f5f0)'
+        : 'var(--color-surface, #ffffff)',
+    };
+  };
+
   return (
     <div className="w-full space-y-4">
       {toolbarActions && (
@@ -209,9 +227,11 @@ export default function Grid<T extends Record<string, unknown>>({
               {columns.map((col) => (
                 <TableCell
                   key={String(col.field)}
+                  ref={register(String(col.field))}
                   align={col.align || 'left'}
                   style={{ width: col.width }}
                   sx={{
+                    ...stickyStyle(col.field, true),
                     borderBottom: '1px solid #E5E7EB',
                     py: 1.5,
                     verticalAlign: 'top',
@@ -321,7 +341,11 @@ export default function Grid<T extends Record<string, unknown>>({
                     <TableCell
                       key={String(col.field)}
                       align={col.align || 'left'}
-                      sx={{ py: 1.5, px: 1.5 }}
+                      sx={{
+                        ...stickyStyle(col.field, false),
+                        py: 1.5,
+                        px: 1.5,
+                      }}
                     >
                       {showInputs && !col.formula && !col.readOnly ? (
                         col.type === 'select' ? (

@@ -7,18 +7,18 @@ import {
   dayLabel,
   durationLabel,
   gameDays,
-  hotelStyles,
+  typeStyles,
   mergePeriods,
   periodSpan,
   statusStyle,
   timelineRange,
-  type TimelineHotel,
+  type TimelineType,
   type TimelinePeriod,
 } from '@/features/accreditation/lib/timelineLogic';
 
-const HOTELS: TimelineHotel[] = [
-  { id: 'hotel-a', name: 'NH Milano Congress Centre' },
-  { id: 'hotel-b', name: 'UNA Mediterraneo' },
+const TYPES: TimelineType[] = [
+  { id: 1, name: 'Ao' },
+  { id: 2, name: 'Aa' },
 ];
 
 const GAMES = { start: '2028-07-14', end: '2028-07-30' };
@@ -64,10 +64,12 @@ describe('mergePeriods', () => {
     endDate: string,
     propertyId = 'hotel-a',
     status: TimelinePeriod['status'] = 'CONFIRMED',
+    accreditationTypeId = 1,
   ): TimelinePeriod => ({
     id,
     gameMemberId: 'member-1',
     propertyId,
+    accreditationTypeId,
     startDate,
     endDate,
     status,
@@ -121,6 +123,15 @@ describe('mergePeriods', () => {
       mergePeriods([
         period('a', '2028-07-14', '2028-07-16'),
         period('b', '2028-07-17', '2028-07-20', 'hotel-a', 'TENTATIVE'),
+      ]),
+    ).toHaveLength(2);
+  });
+
+  it('leaves an accreditation type change apart', () => {
+    expect(
+      mergePeriods([
+        period('a', '2028-07-14', '2028-07-16'),
+        period('b', '2028-07-17', '2028-07-20', 'hotel-a', 'CONFIRMED', 2),
       ]),
     ).toHaveLength(2);
   });
@@ -242,36 +253,28 @@ describe('periodSpan', () => {
   });
 });
 
-describe('hotelStyles', () => {
-  it('keeps the same colour for a hotel and gives each hotel its own', () => {
-    const styles = hotelStyles(HOTELS);
+describe('typeStyles', () => {
+  it('keeps the same colour for a type and gives each type its own', () => {
+    const styles = typeStyles(TYPES);
 
-    expect(styles['hotel-a']).toEqual({
-      name: HOTELS[0].name,
-      color: '#8a181a',
-    });
-    expect(styles['hotel-b']).toEqual({
-      name: HOTELS[1].name,
-      color: '#238db2',
-    });
-    expect(hotelStyles(HOTELS)).toEqual(styles);
+    expect(styles[1]).toEqual({ name: TYPES[0].name, color: '#8a181a' });
+    expect(styles[2]).toEqual({ name: TYPES[1].name, color: '#238db2' });
+    expect(typeStyles(TYPES)).toEqual(styles);
   });
 
-  it('gives a ninth hotel a colour of its own', () => {
-    const hotels = Array.from({ length: 9 }, (_, index) => ({
-      id: `hotel-${index}`,
-      name: `Hotel ${index}`,
+  it('gives a ninth type a colour of its own', () => {
+    const types = Array.from({ length: 9 }, (_, index) => ({
+      id: index + 1,
+      name: `Type ${index}`,
     }));
-    const colors = Object.values(hotelStyles(hotels)).map(
-      (style) => style.color,
-    );
+    const colors = Object.values(typeStyles(types)).map((style) => style.color);
 
     expect(new Set(colors).size).toBe(9);
   });
 });
 
 describe('statusStyle', () => {
-  it('fills a confirmed bar with the hotel colour', () => {
+  it('fills a confirmed bar with the type colour', () => {
     expect(statusStyle('CONFIRMED', '#8a181a')).toEqual({
       backgroundColor: '#8a181a',
       borderStyle: 'solid',

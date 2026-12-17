@@ -13,13 +13,23 @@ type Fixture = {
   memberId: string;
   clusterId: string;
   propertyId: string;
+  typeId: number;
+  typeName: string;
 };
 
-async function addPeriod(page: Page, start: string, end: string) {
+async function addPeriod(
+  page: Page,
+  start: string,
+  end: string,
+  typeName: string,
+) {
   await page.getByRole('button', { name: '+ Add Accreditation' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Person').selectOption({ label: 'Dana Kowalski' });
+  await dialog
+    .getByLabel('Accreditation Type')
+    .selectOption({ label: typeName });
   await dialog.getByLabel('Hotel').selectOption({ label: 'E2E Hotel' });
   await dialog.getByLabel('Start Date').fill(start);
   await dialog.getByLabel('End Date').fill(end);
@@ -34,14 +44,27 @@ test.describe('Accreditation periods', () => {
 
   test.beforeAll(async () => {
     const game = await createTestGameWithNso();
+    const suffix = crypto.randomUUID().slice(0, 8);
     fixture = {
       ...game,
       memberId: crypto.randomUUID(),
       clusterId: crypto.randomUUID(),
       propertyId: crypto.randomUUID(),
+      typeId: 0,
+      typeName: `E2E Type ${suffix}`,
     };
 
     await withClient(async (db) => {
+      const { rows } = await db.query<{ id: number }>(
+        `INSERT INTO accreditation_types (name) VALUES ($1) RETURNING id`,
+        [fixture.typeName],
+      );
+      fixture.typeId = rows[0].id;
+      await db.query(
+        `INSERT INTO game_accreditation_types (game_id, accreditation_type_id)
+         VALUES ($1, $2)`,
+        [Number(fixture.gameId), fixture.typeId],
+      );
       await db.query(
         `INSERT INTO members (id, first_name, last_name, gender, type, nso_id)
          VALUES ($1, 'Dana', 'Kowalski', 'F', 'Athlete', $2)`,
@@ -94,6 +117,13 @@ test.describe('Accreditation periods', () => {
       await db.query(`DELETE FROM property_clusters WHERE id = $1`, [
         fixture.clusterId,
       ]);
+      await db.query(
+        `DELETE FROM game_accreditation_types WHERE game_id = $1 AND accreditation_type_id = $2`,
+        [Number(fixture.gameId), fixture.typeId],
+      );
+      await db.query(`DELETE FROM accreditation_types WHERE id = $1`, [
+        fixture.typeId,
+      ]);
     });
     await deleteTestGameWithNso(fixture);
   });
@@ -103,7 +133,7 @@ test.describe('Accreditation periods', () => {
   }) => {
     await page.goto(`/${fixture.gameId}/${fixture.nsoId}/team-journey?step=2`);
 
-    await addPeriod(page, '2030-07-02', '2030-07-05');
+    await addPeriod(page, '2030-07-02', '2030-07-05', fixture.typeName);
 
     const bar = page.getByRole('button', {
       name: /E2E Hotel, 2030-07-02 to 2030-07-05/,
@@ -117,7 +147,7 @@ test.describe('Accreditation periods', () => {
   test('shows a period that starts before the Games days', async ({ page }) => {
     await page.goto(`/${fixture.gameId}/${fixture.nsoId}/team-journey?step=2`);
 
-    await addPeriod(page, '2030-06-30', '2030-07-01');
+    await addPeriod(page, '2030-06-30', '2030-07-01', fixture.typeName);
 
     await expect(page.getByText('30-Jun', { exact: true })).toBeVisible();
     await expect(
@@ -132,11 +162,11 @@ test.describe('Accreditation periods', () => {
   }) => {
     await page.goto(`/${fixture.gameId}/${fixture.nsoId}/team-journey?step=2`);
 
-    await addPeriod(page, '2030-07-06', '2030-07-07');
+    await addPeriod(page, '2030-07-06', '2030-07-07', fixture.typeName);
     await expect(
       page.getByRole('button', { name: /E2E Hotel, 2030-07-06 to 2030-07-07/ }),
     ).toBeVisible();
-    await addPeriod(page, '2030-07-08', '2030-07-09');
+    await addPeriod(page, '2030-07-08', '2030-07-09', fixture.typeName);
 
     await expect(
       page.getByRole('button', {

@@ -25,6 +25,7 @@ function findMembers(gameId: number, nsoId: string) {
           startDate: true,
           endDate: true,
           status: true,
+          accreditationTypeId: true,
           gameProperty: { select: { propertyId: true } },
         },
       },
@@ -42,6 +43,7 @@ function toMember(
       id: period.id,
       gameMemberId: member.id,
       propertyId: period.gameProperty.propertyId,
+      accreditationTypeId: period.accreditationTypeId,
       startDate: formatDay(period.startDate),
       endDate: formatDay(period.endDate),
       status: period.status,
@@ -57,7 +59,7 @@ export async function getAccreditationTimeline(
   const ids = toDbIds(gameId, nsoId);
   if (!ids) return null;
 
-  const [game, hotels, members] = await Promise.all([
+  const [game, hotels, types, members] = await Promise.all([
     prisma.game.findUnique({
       where: { id: ids.gameId },
       select: { startDate: true, endDate: true },
@@ -66,6 +68,13 @@ export async function getAccreditationTimeline(
       where: { gameId: ids.gameId },
       orderBy: [{ displayOrder: 'asc' }, { property: { name: 'asc' } }],
       select: { propertyId: true, property: { select: { name: true } } },
+    }),
+    prisma.gameAccreditationType.findMany({
+      where: { gameId: ids.gameId },
+      orderBy: { accreditationTypeId: 'asc' },
+      select: {
+        accreditationType: { select: { id: true, name: true } },
+      },
     }),
     findMembers(ids.gameId, ids.nsoId),
   ]);
@@ -79,6 +88,7 @@ export async function getAccreditationTimeline(
       id: hotel.propertyId,
       name: hotel.property.name,
     })),
+    types: types.map((row) => row.accreditationType),
     members: members.map(toMember),
   };
 }

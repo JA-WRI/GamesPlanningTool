@@ -48,6 +48,7 @@ describe('parsePeriodInput', () => {
   const input = {
     gameMemberId: MEMBER_ID,
     propertyId: HOTEL_ID,
+    accreditationTypeId: 3,
     startDate: '2028-07-14',
     endDate: '2028-07-20',
     status: 'TENTATIVE',
@@ -57,6 +58,7 @@ describe('parsePeriodInput', () => {
     expect(parsePeriodInput(input)).toEqual({
       gameMemberId: MEMBER_ID,
       propertyId: HOTEL_ID,
+      accreditationTypeId: 3,
       start: day('2028-07-14'),
       end: day('2028-07-20'),
       status: 'TENTATIVE',
@@ -75,6 +77,10 @@ describe('parsePeriodInput', () => {
       'period',
       { ...input, gameMemberId: 'not-an-id' },
       { ...input, propertyId: undefined },
+      { ...input, accreditationTypeId: undefined },
+      { ...input, accreditationTypeId: '3' },
+      { ...input, accreditationTypeId: 0 },
+      { ...input, accreditationTypeId: 1.5 },
       { ...input, startDate: '2028-02-30' },
       { ...input, status: 'MAYBE' },
     ]) {

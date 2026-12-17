@@ -7,8 +7,8 @@ import TeamJourneyTable from '@/features/team-journey/components/TeamJourneyTabl
 import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
 import {
   gameDays,
-  hotelStyles,
   timelineRange,
+  typeStyles,
   type TimelineData,
   type TimelinePeriod,
 } from '../../lib/timelineLogic';
@@ -35,12 +35,16 @@ type TableProps = {
   onSelect: (period: TimelinePeriod) => void;
 };
 
+type TypeMap = Record<number, { name: string; color: string }>;
+type HotelMap = Record<string, { name: string }>;
+
 function makeRowRenderer(
   timeline: TimelineData,
   start: string,
   end: string,
   dayCount: number,
-  hotels: Record<string, { name: string; color: string }>,
+  hotels: HotelMap,
+  types: TypeMap,
   onSelect?: (period: TimelinePeriod) => void,
 ) {
   const byId = new Map(timeline.members.map((member) => [member.id, member]));
@@ -54,6 +58,7 @@ function makeRowRenderer(
         end={end}
         dayCount={dayCount}
         hotels={hotels}
+        types={types}
         onSelect={onSelect}
       />
     );
@@ -68,13 +73,13 @@ function TimelineTable({
   onAdd,
   onSelect,
 }: TableProps) {
-  const range = timelineRange(
-    timeline.start,
-    timeline.end,
-    timeline.members.flatMap((member) => member.periods),
-  );
+  const periods = timeline.members.flatMap((member) => member.periods);
+  const range = timelineRange(timeline.start, timeline.end, periods);
   const days = gameDays(range.start, range.end);
-  const hotels = hotelStyles(timeline.hotels);
+  const types = typeStyles(timeline.types);
+  const hotels = Object.fromEntries(
+    timeline.hotels.map((hotel) => [hotel.id, { name: hotel.name }]),
+  );
   const showTimeline = days.length > 0;
 
   return (
@@ -93,18 +98,13 @@ function TimelineTable({
         ) : undefined
       }
       timelineToolbar={
-        showTimeline ? undefined : (
+        showTimeline ? (
+          <TimelineLegend types={timeline.types} styles={types} />
+        ) : (
           <p className="text-sm text-muted">The game dates are not valid.</p>
         )
       }
-      timelineHeader={
-        showTimeline ? (
-          <TimelineHeader
-            days={days}
-            legend={<TimelineLegend hotels={timeline.hotels} styles={hotels} />}
-          />
-        ) : undefined
-      }
+      timelineHeader={showTimeline ? <TimelineHeader days={days} /> : undefined}
       renderRowTimeline={
         showTimeline
           ? makeRowRenderer(
@@ -113,6 +113,7 @@ function TimelineTable({
               range.end,
               days.length,
               hotels,
+              types,
               canEdit ? onSelect : undefined,
             )
           : undefined

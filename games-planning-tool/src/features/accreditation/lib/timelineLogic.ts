@@ -3,16 +3,18 @@ import type { CSSProperties } from 'react';
 import type { AccreditationStatus } from '@/generated/prisma/enums';
 import { MAX_DAYS_OUTSIDE } from './accreditationPeriodLogic';
 
-export const DAY_WIDTH = 52;
+export const DAY_WIDTH = 40;
 export { MAX_DAYS_OUTSIDE } from './accreditationPeriodLogic';
-export const ROW_HEIGHT = 64;
+export const ROW_HEIGHT = 48;
 
 export type TimelineHotel = { id: string; name: string };
+export type TimelineType = { id: number; name: string };
 
 export type TimelinePeriod = {
   id: string;
   gameMemberId: string;
   propertyId: string;
+  accreditationTypeId: number;
   startDate: string;
   endDate: string;
   status: AccreditationStatus;
@@ -28,6 +30,7 @@ export type TimelineData = {
   start: string;
   end: string;
   hotels: TimelineHotel[];
+  types: TimelineType[];
   members: TimelineMember[];
 };
 
@@ -50,7 +53,7 @@ const MONTHS = [
   'Dec',
 ];
 
-const HOTEL_COLORS = [
+const TYPE_COLORS = [
   '#8a181a',
   '#238db2',
   '#0b7a60',
@@ -107,6 +110,7 @@ export function mergePeriods(periods: TimelinePeriod[]): TimelineBar[] {
     const joins =
       last !== undefined &&
       last.period.propertyId === period.propertyId &&
+      last.period.accreditationTypeId === period.accreditationTypeId &&
       last.period.status === period.status &&
       addDays(last.endDate, 1) === period.startDate;
     if (joins) last.endDate = period.endDate;
@@ -162,16 +166,16 @@ export function periodSpan(
   return { left: left - first, width: right - left + 1 };
 }
 
-export function hotelStyles(
-  hotels: TimelineHotel[],
-): Record<string, { name: string; color: string }> {
+export function typeStyles(
+  types: TimelineType[],
+): Record<number, { name: string; color: string }> {
   return Object.fromEntries(
-    hotels.map((hotel, index) => [
-      hotel.id,
+    types.map((type, index) => [
+      type.id,
       {
-        name: hotel.name,
+        name: type.name,
         color:
-          HOTEL_COLORS[index] ??
+          TYPE_COLORS[index] ??
           `hsl(${Math.round((index * 137.508) % 360)} 55% 35%)`,
       },
     ]),

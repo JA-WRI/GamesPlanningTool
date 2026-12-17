@@ -18,8 +18,10 @@ export default function TeamJourneySection({
   onRemoveRow,
   timelineHeader,
   renderRowTimeline,
+  pinnedFields,
 }: TeamJourneySectionProps) {
   const [isExpanded, setIsExpanded] = useState(true);
+  const Chevron = isExpanded ? ChevronDown : ChevronRight;
 
   return (
     <section className="space-y-3">
@@ -30,11 +32,7 @@ export default function TeamJourneySection({
         aria-expanded={isExpanded}
       >
         <span>
-          {isExpanded ? (
-            <ChevronDown size={22} strokeWidth={2} />
-          ) : (
-            <ChevronRight size={22} strokeWidth={2} />
-          )}
+          <Chevron size={22} strokeWidth={2} />
         </span>
         <span className="text-lg">{title}</span>
         <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">
@@ -57,6 +55,7 @@ export default function TeamJourneySection({
           onRemoveRow={onRemoveRow}
           timelineHeader={timelineHeader}
           renderRowTimeline={renderRowTimeline}
+          pinnedFields={pinnedFields}
         />
       )}
     </section>

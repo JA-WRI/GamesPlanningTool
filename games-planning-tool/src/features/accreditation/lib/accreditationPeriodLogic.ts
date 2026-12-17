@@ -8,6 +8,7 @@ export type DayRange = { start: Date; end: Date };
 export type PeriodData = DayRange & {
   gameMemberId: string;
   propertyId: string;
+  accreditationTypeId: number;
   // empty when not sent: a new period gets CONFIRMED, an edit keeps its status
   status?: AccreditationStatus;
 };
@@ -44,11 +45,15 @@ export function parsePeriodInput(input: unknown): PeriodData | null {
   const start = parseDay(raw.startDate);
   const end = parseDay(raw.endDate);
   const status = raw.status;
+  const typeId = raw.accreditationTypeId;
   const isValid =
     typeof raw.gameMemberId === 'string' &&
     UUID_PATTERN.test(raw.gameMemberId) &&
     typeof raw.propertyId === 'string' &&
     UUID_PATTERN.test(raw.propertyId) &&
+    typeof typeId === 'number' &&
+    Number.isInteger(typeId) &&
+    typeId > 0 &&
     start !== null &&
     end !== null &&
     (status === undefined ||
@@ -59,6 +64,7 @@ export function parsePeriodInput(input: unknown): PeriodData | null {
   return {
     gameMemberId: raw.gameMemberId as string,
     propertyId: raw.propertyId as string,
+    accreditationTypeId: typeId as number,
     start,
     end,
     status: status as AccreditationStatus | undefined,

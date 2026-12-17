@@ -17,6 +17,7 @@ interface TeamJourneySectionsProps {
   onRemoveRow: (row: TeamJourneyRow) => void;
   timelineHeader?: ReactNode;
   renderRowTimeline?: (row: TeamJourneyRow) => ReactNode;
+  pinnedFields?: string[];
 }
 
 export default function TeamJourneySections({
@@ -32,6 +33,7 @@ export default function TeamJourneySections({
   onRemoveRow,
   timelineHeader,
   renderRowTimeline,
+  pinnedFields,
 }: TeamJourneySectionsProps) {
   return (
     <>
@@ -47,6 +49,7 @@ export default function TeamJourneySections({
         addButtonLabel="Add Staff"
         timelineHeader={staffRows.length ? timelineHeader : undefined}
         renderRowTimeline={staffRows.length ? renderRowTimeline : undefined}
+        pinnedFields={pinnedFields}
       />
 
       <TeamJourneySection
@@ -61,6 +64,7 @@ export default function TeamJourneySections({
         addButtonLabel="Add Athlete"
         timelineHeader={athleteRows.length ? timelineHeader : undefined}
         renderRowTimeline={athleteRows.length ? renderRowTimeline : undefined}
+        pinnedFields={pinnedFields}
       />
     </>
   );

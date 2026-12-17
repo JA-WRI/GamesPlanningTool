@@ -19,6 +19,10 @@ const TIMELINE: TimelineData = {
   start: '2030-07-01',
   end: '2030-07-15',
   hotels: [{ id: 'hotel-1', name: 'UNA Mediterraneo' }],
+  types: [
+    { id: 1, name: 'Ao' },
+    { id: 2, name: 'Aa' },
+  ],
   members: [
     {
       id: 'gm-1',
@@ -28,6 +32,7 @@ const TIMELINE: TimelineData = {
           id: 'period-1',
           gameMemberId: 'gm-1',
           propertyId: 'hotel-1',
+          accreditationTypeId: 1,
           startDate: '2030-07-02',
           endDate: '2030-07-03',
           status: 'CONFIRMED',
@@ -36,6 +41,7 @@ const TIMELINE: TimelineData = {
           id: 'period-2',
           gameMemberId: 'gm-1',
           propertyId: 'hotel-1',
+          accreditationTypeId: 1,
           startDate: '2030-07-04',
           endDate: '2030-07-05',
           status: 'CONFIRMED',
@@ -44,6 +50,7 @@ const TIMELINE: TimelineData = {
           id: 'period-3',
           gameMemberId: 'gm-1',
           propertyId: 'hotel-1',
+          accreditationTypeId: 1,
           startDate: '2030-07-08',
           endDate: '2030-07-09',
           status: 'TENTATIVE',
@@ -120,27 +127,28 @@ beforeEach(() => {
 });
 
 describe('AccreditationTimeline', () => {
-  it('draws a column per day and the hotel legend', () => {
+  it('draws a column per day and the accreditation type legend', () => {
     renderTimeline();
 
     expect(screen.getAllByText('1-Jul').length).toBeGreaterThan(0);
     expect(screen.getAllByText('15-Jul').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('UNA Mediterraneo').length).toBeGreaterThan(0);
+    expect(screen.getByText('Event Type')).toBeVisible();
+    expect(screen.getByText('Aa')).toBeVisible();
   });
 
-  it('draws back-to-back periods of the same hotel as one bar', () => {
+  it('draws back-to-back periods of the same hotel and type as one bar', () => {
     renderTimeline();
 
     expect(
-      bar('UNA Mediterraneo, 2030-07-02 to 2030-07-05, Confirmed'),
+      bar('UNA Mediterraneo, 2030-07-02 to 2030-07-05, Confirmed, Ao'),
     ).toBeVisible();
     expect(
       screen.queryByRole('button', {
-        name: 'UNA Mediterraneo, 2030-07-02 to 2030-07-03, Confirmed',
+        name: 'UNA Mediterraneo, 2030-07-02 to 2030-07-03, Confirmed, Ao',
       }),
     ).not.toBeInTheDocument();
     expect(
-      bar('UNA Mediterraneo, 2030-07-08 to 2030-07-09, Tentative'),
+      bar('UNA Mediterraneo, 2030-07-08 to 2030-07-09, Tentative, Ao'),
     ).toBeVisible();
   });
 
@@ -148,7 +156,7 @@ describe('AccreditationTimeline', () => {
     const user = renderTimeline();
 
     await user.click(
-      bar('UNA Mediterraneo, 2030-07-02 to 2030-07-05, Confirmed'),
+      bar('UNA Mediterraneo, 2030-07-02 to 2030-07-05, Confirmed, Ao'),
     );
 
     expect(screen.getByRole('dialog')).toBeVisible();
@@ -182,7 +190,7 @@ describe('AccreditationTimeline', () => {
     expect(
       screen.queryByRole('button', { name: /UNA Mediterraneo, 2030-07-02/ }),
     ).not.toBeInTheDocument();
-    expect(screen.getAllByText('UNA Mediterraneo').length).toBeGreaterThan(0);
+    expect(screen.getAllByTitle('UNA Mediterraneo')).toHaveLength(2);
   });
 
   it('adds day columns for a period outside the Games days', () => {
@@ -197,6 +205,7 @@ describe('AccreditationTimeline', () => {
               id: 'period-4',
               gameMemberId: 'gm-2',
               propertyId: 'hotel-1',
+              accreditationTypeId: 1,
               startDate: '2030-06-30',
               endDate: '2030-07-01',
               status: 'CONFIRMED',
@@ -218,14 +227,14 @@ describe('AccreditationTimeline', () => {
     expect(within(row!).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('renders the legend inside the timeline header so it scrolls with the table', () => {
+  it('renders a single legend above the tables', () => {
     renderTimeline();
 
-    const statusItems = screen.getAllByText('Confirmed');
-    expect(statusItems.length).toBeGreaterThan(0);
-    for (const item of statusItems) {
-      expect(item.closest('thead')).not.toBeNull();
-    }
+    expect(screen.getAllByText('Event Type')).toHaveLength(1);
+    expect(screen.getAllByText('Status')).toHaveLength(1);
+    const confirmed = screen.getByText('Confirmed');
+    expect(confirmed.closest('thead')).toBeNull();
+    expect(screen.queryByText('Deviations')).toBeVisible();
   });
 
   it('shows a message instead of a timeline when the game has no dates', () => {
