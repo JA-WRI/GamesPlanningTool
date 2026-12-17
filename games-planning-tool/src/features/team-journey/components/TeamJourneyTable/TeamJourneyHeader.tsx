@@ -1,4 +1,5 @@
 // AI contribution: less than 50% AI-generated
+import type { ReactNode } from 'react';
 import GridHeaderPage from '@/components/commons/GridHeader';
 import TeamJourneyToolbar from './TeamJourneyToolbar';
 import type { useTeamJourneyGrid } from './useTeamJourneyGrid';
@@ -11,6 +12,8 @@ interface Props {
   onCancel: () => void;
   searchQuery: string;
   onSearchChange: (value: string) => void;
+  columnsMenu?: ReactNode;
+  toolbarActions?: ReactNode;
 }
 
 export default function TeamJourneyHeader({
@@ -21,6 +24,8 @@ export default function TeamJourneyHeader({
   onCancel,
   searchQuery,
   onSearchChange,
+  columnsMenu,
+  toolbarActions,
 }: Props) {
   return (
     <>
@@ -39,6 +44,8 @@ export default function TeamJourneyHeader({
         searchQuery={searchQuery}
         saveError={grid.saveError}
         onSearchChange={onSearchChange}
+        columnsMenu={columnsMenu}
+        actions={toolbarActions}
       />
     </>
   );

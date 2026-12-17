@@ -8,6 +8,7 @@ const { prismaMock, canEditNso } = vi.hoisted(() => {
     gameNso: { count: vi.fn() },
     gameMember: { findFirst: vi.fn() },
     gameProperty: { findUnique: vi.fn() },
+    gameAccreditationType: { findUnique: vi.fn() },
     game: { findUnique: vi.fn() },
     accreditationPeriod: {
       findMany: vi.fn(),
@@ -36,11 +37,13 @@ const HOTEL_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 // the id of the hotel linked to the game, what the period stores
 const GAME_HOTEL_ID = 'a1b2c3d4-1111-4222-8333-444455556666';
 const PERIOD_ID = '16fd2706-8baf-433b-82eb-8c7fada847da';
+const TYPE_ID = 3;
 const day = (value: string) => new Date(`${value}T00:00:00Z`);
 
 const INPUT = {
   gameMemberId: MEMBER_ID,
   propertyId: HOTEL_ID,
+  accreditationTypeId: 3,
   startDate: '2028-07-21',
   endDate: '2028-07-30',
   status: 'CONFIRMED',
@@ -59,6 +62,9 @@ beforeEach(() => {
     gameDeparture: null,
   });
   prismaMock.gameProperty.findUnique.mockResolvedValue({ id: GAME_HOTEL_ID });
+  prismaMock.gameAccreditationType.findUnique.mockResolvedValue({
+    accreditationTypeId: TYPE_ID,
+  });
   prismaMock.game.findUnique.mockResolvedValue({
     startDate: day('2028-07-14'),
     endDate: day('2028-07-30'),
@@ -95,6 +101,7 @@ describe('createAccreditationPeriod', () => {
       data: {
         gameMemberId: MEMBER_ID,
         gamePropertyId: GAME_HOTEL_ID,
+        accreditationTypeId: TYPE_ID,
         startDate: day('2028-07-21'),
         endDate: day('2028-07-30'),
         status: 'CONFIRMED',
@@ -174,6 +181,25 @@ describe('createAccreditationPeriod', () => {
     });
   });
 
+  it('refuses an accreditation type not enabled for the game', async () => {
+    prismaMock.gameAccreditationType.findUnique.mockResolvedValue(null);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: false,
+      error: 'This accreditation type is not available for this Game.',
+    });
+    expect(prismaMock.gameAccreditationType.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          gameId_accreditationTypeId: {
+            gameId: 1,
+            accreditationTypeId: TYPE_ID,
+          },
+        },
+      }),
+    );
+    expect(prismaMock.accreditationPeriod.create).not.toHaveBeenCalled();
+  });
+
   it('refuses an end date before the start date', async () => {
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
@@ -186,15 +212,24 @@ describe('createAccreditationPeriod', () => {
     });
   });
 
-  it('refuses dates outside the Games', async () => {
+  it('refuses dates more than a week outside the Games', async () => {
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
-      endDate: '2028-08-02',
+      endDate: '2028-08-07',
     });
     expect(result).toEqual({
       ok: false,
-      error: 'The dates must be between 2028-07-14 and 2028-07-30.',
+      error: 'The dates must be between 2028-07-07 and 2028-08-06.',
     });
+  });
+
+  it('allows a week either side of the Games days', async () => {
+    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
+      ...INPUT,
+      startDate: '2028-07-08',
+      endDate: '2028-08-05',
+    });
+    expect(result).toEqual({ ok: true });
   });
 
   it('refuses a period when the Games dates are not set yet', async () => {

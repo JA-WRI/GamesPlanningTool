@@ -8,11 +8,21 @@ export type DayRange = { start: Date; end: Date };
 export type PeriodData = DayRange & {
   gameMemberId: string;
   propertyId: string;
+  accreditationTypeId: number;
   // empty when not sent: a new period gets CONFIRMED, an edit keeps its status
   status?: AccreditationStatus;
 };
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+// a period may run up to one week before or after the Games days
+export const MAX_DAYS_OUTSIDE = 7;
+
+const DAY_MS = 86_400_000;
+
+export function shiftDays(day: Date, days: number): Date {
+  return new Date(day.getTime() + days * DAY_MS);
+}
 
 // 'YYYY-MM-DD' -> that day at midnight UTC, null for anything else like 2028-02-30
 export function parseDay(value: unknown): Date | null {
@@ -35,11 +45,15 @@ export function parsePeriodInput(input: unknown): PeriodData | null {
   const start = parseDay(raw.startDate);
   const end = parseDay(raw.endDate);
   const status = raw.status;
+  const typeId = raw.accreditationTypeId;
   const isValid =
     typeof raw.gameMemberId === 'string' &&
     UUID_PATTERN.test(raw.gameMemberId) &&
     typeof raw.propertyId === 'string' &&
     UUID_PATTERN.test(raw.propertyId) &&
+    typeof typeId === 'number' &&
+    Number.isInteger(typeId) &&
+    typeId > 0 &&
     start !== null &&
     end !== null &&
     (status === undefined ||
@@ -50,6 +64,7 @@ export function parsePeriodInput(input: unknown): PeriodData | null {
   return {
     gameMemberId: raw.gameMemberId as string,
     propertyId: raw.propertyId as string,
+    accreditationTypeId: typeId as number,
     start,
     end,
     status: status as AccreditationStatus | undefined,

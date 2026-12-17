@@ -9,9 +9,11 @@ import {
 } from '@/features/team-size/lib/teamSizeDbMapping';
 import { canEditNso } from '@/server/auth/permissions';
 import {
+  MAX_DAYS_OUTSIDE,
   allowedDays,
   findPeriodError,
   parsePeriodInput,
+  shiftDays,
   type PeriodData,
 } from '../lib/accreditationPeriodLogic';
 
@@ -103,7 +105,10 @@ async function findProblem(
   return findPeriodError(
     period,
     allowedDays(
-      { start: game.startDate, end: game.endDate },
+      {
+        start: shiftDays(game.startDate, -MAX_DAYS_OUTSIDE),
+        end: shiftDays(game.endDate, MAX_DAYS_OUTSIDE),
+      },
       person.gameArrival,
       person.gameDeparture,
     ),
@@ -145,6 +150,19 @@ async function checkAndSave(
           period.propertyId,
         );
         if (!gameHotelId) return fail('This hotel is not linked to this Game.');
+        const typeEnabled = await tx.gameAccreditationType.findUnique({
+          where: {
+            gameId_accreditationTypeId: {
+              gameId: ids.gameId,
+              accreditationTypeId: period.accreditationTypeId,
+            },
+          },
+          select: { accreditationTypeId: true },
+        });
+        if (!typeEnabled)
+          return fail(
+            'This accreditation type is not available for this Game.',
+          );
         await save(tx, gameHotelId);
         return { ok: true } as const;
       },
@@ -160,6 +178,7 @@ async function checkAndSave(
 const toDb = (period: PeriodData, gameHotelId: string) => ({
   gameMemberId: period.gameMemberId,
   gamePropertyId: gameHotelId,
+  accreditationTypeId: period.accreditationTypeId,
   startDate: period.start,
   endDate: period.end,
   status: period.status,

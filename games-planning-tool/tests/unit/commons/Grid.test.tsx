@@ -387,4 +387,47 @@ describe('Grid Component', () => {
       expect(row.querySelectorAll('td')).toHaveLength(headerCells.length);
     });
   });
+
+  it('keeps pinned columns sticky in the header and body', () => {
+    const pinnedColumns: ColumnDefinition<SampleRow>[] = [
+      { field: 'name', label: 'Name', width: 120 },
+      { field: 'quantity', label: 'Quantity', width: 100 },
+      { field: 'price', label: 'Price', width: 80 },
+    ];
+    render(
+      <Grid
+        columns={pinnedColumns}
+        rows={rows}
+        isEditing={false}
+        onRowsChange={mockOnRowsChange}
+        pinnedFields={['name', 'price']}
+      />,
+    );
+
+    const nameHeader = screen.getByText('Name').closest('th');
+    const priceHeader = screen.getByText('Price').closest('th');
+    const quantityHeader = screen.getByText('Quantity').closest('th');
+    const nameCell = screen.getByText('Apple').closest('td');
+
+    expect(nameHeader).toHaveStyle({ position: 'sticky', left: '0px' });
+    expect(priceHeader).toHaveStyle({ position: 'sticky', left: '120px' });
+    expect(quantityHeader).not.toHaveStyle({ position: 'sticky' });
+    expect(nameCell).toHaveStyle({ position: 'sticky', left: '0px' });
+  });
+
+  it('offsets pinned columns past the remove column in edit mode', () => {
+    render(
+      <Grid
+        columns={columns}
+        rows={rows}
+        isEditing={true}
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={vi.fn()}
+        pinnedFields={['name']}
+      />,
+    );
+
+    const nameHeader = screen.getByText('Name').closest('th');
+    expect(nameHeader).toHaveStyle({ position: 'sticky', left: '50px' });
+  });
 });
