@@ -4,6 +4,7 @@ import { cache } from 'react';
 import {
   formatGameDate,
   formatPlanningTimestamp,
+  storedPlanningZone,
   validateGameDetails,
 } from '@/features/system-settings/gameDetails';
 import { prisma } from '@/lib/prisma';
@@ -72,6 +73,7 @@ async function isGameDetailsComplete(gameId: number): Promise<boolean> {
     name: game.name,
     country: game.country,
     city: game.city,
+    timeZone: storedPlanningZone(game.timeZone),
     startDate: formatGameDate(game.startDate),
     endDate: formatGameDate(game.endDate),
     planningPeriodStart: formatPlanningTimestamp(game.planningPeriodStart),

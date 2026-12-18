@@ -1,4 +1,4 @@
-//No Substantial AI generated Code
+// Less than 50% AI generated code
 export type Role = 'nso' | 'coc' | 'admin';
 
 export type Game = {
@@ -23,6 +23,7 @@ export type GameSummary = Game & {
   isActive: boolean;
   startDate: string | null;
   endDate: string | null;
+  timeZone: string | null;
   planningPeriodStart: string | null;
   planningPeriodEnd: string | null;
 };

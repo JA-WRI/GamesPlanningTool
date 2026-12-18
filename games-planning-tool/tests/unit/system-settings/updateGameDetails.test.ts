@@ -13,6 +13,7 @@ import { updateGame } from '@/server/queries/games';
 import type { Role } from '@/lib/types';
 
 const input = {
+  timeZone: 'America/Toronto',
   name: '  LA 2028  ',
   country: 'United States',
   city: 'Los Angeles',
@@ -44,6 +45,7 @@ it.each([true, false])(
       values: { ...input, name: 'LA 2028' },
     });
     expect(updateGame).toHaveBeenCalledExactlyOnceWith(7, {
+      timeZone: input.timeZone,
       name: 'LA 2028',
       country: 'United States',
       city: 'Los Angeles',
@@ -93,7 +95,7 @@ it.each([
   [
     'planningPeriodStart',
     '2026-02-29',
-    'Enter a valid date and time in your time zone.',
+    'Enter a valid date and time in the planning time zone.',
   ],
   ['planningPeriodStart', '1999-12-31', GAME_DATE_RANGE_ERROR],
   ['planningPeriodEnd', '2101-01-01', GAME_DATE_RANGE_ERROR],
@@ -220,3 +222,11 @@ it('writes both repeated-hour instants with their original millisecond precision
     }),
   );
 });
+
+it.each(['Invalid/Zone', '+01:00', '', null, 42])(
+  'rejects invalid game zone %s',
+  async (timeZone) => {
+    expect((await updateGameDetails(7, { ...input, timeZone })).ok).toBe(false);
+    expect(updateGame).not.toHaveBeenCalled();
+  },
+);

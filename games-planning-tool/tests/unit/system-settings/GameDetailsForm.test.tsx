@@ -1,5 +1,6 @@
 // 50% or more AI generated code
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
 import { fireEvent, render, screen } from '@testing-library/react';
 import GameDetailsForm from '@/features/system-settings/components/GameDetailsForm';
 import { updateGameDetails } from '@/features/system-settings/actions/updateGameDetails';
@@ -10,11 +11,16 @@ vi.mock('@/features/system-settings/actions/updateGameDetails', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.stubEnv('TZ', 'America/Toronto');
+  vi.stubEnv('TZ', 'Asia/Tokyo');
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
+const zones = ['UTC', 'America/Toronto', 'America/Vancouver'];
 const initialValues = {
+  timeZone: 'America/Toronto',
   name: 'Games',
   city: 'Toronto',
   country: 'Canada',
@@ -29,12 +35,12 @@ it('edits local times, blocks reversed times and restores the last save', async 
   const end = '2027-06-16T17:00';
   const saved = {
     ...initialValues,
-    planningPeriodStart: new Date(start).toISOString(),
-    planningPeriodEnd: new Date(end).toISOString(),
+    planningPeriodStart: '2027-01-11T14:00:00.000Z',
+    planningPeriodEnd: '2027-06-16T21:00:00.000Z',
   };
   vi.mocked(updateGameDetails).mockResolvedValue({ ok: true, values: saved });
   const view = render(
-    <GameDetailsForm gameId={1} initialValues={initialValues} />,
+    <GameDetailsForm zones={zones} gameId={1} initialValues={initialValues} />,
   );
   const from = screen.getByLabelText(/Planning Period Start/);
   const to = screen.getByLabelText(/Planning Period End/);
@@ -51,7 +57,7 @@ it('edits local times, blocks reversed times and restores the last save', async 
     'date',
   );
   expect(from).toHaveAccessibleDescription(
-    expect.stringContaining(Intl.DateTimeFormat().resolvedOptions().timeZone),
+    expect.stringContaining('America/Toronto'),
   );
   fireEvent.change(from, { target: { value: start } });
   fireEvent.change(to, { target: { value: '2027-01-11T08:59' } });
@@ -65,22 +71,73 @@ it('edits local times, blocks reversed times and restores the last save', async 
   fireEvent.click(screen.getByText('Cancel'));
   expect(to).toHaveValue(end);
   view.unmount();
-  render(<GameDetailsForm gameId={1} initialValues={saved} />);
+  render(<GameDetailsForm zones={zones} gameId={1} initialValues={saved} />);
   expect(screen.getByLabelText(/Planning Period Start/)).toHaveValue(start);
   expect(screen.getByLabelText(/Planning Period End/)).toHaveValue(end);
 });
 
-it('preserves UTC midnight unless local midnight is explicitly selected', () => {
-  render(<GameDetailsForm gameId={1} initialValues={initialValues} />);
-  const from = screen.getByLabelText(/Planning Period Start/);
-  expect(from).toHaveValue('2027-01-10T19:00');
-  expect(screen.getByText('Save')).toBeDisabled();
-  fireEvent.click(screen.getByText('Use 2027-01-11 00:00 local'));
-  expect(from).toHaveValue('2027-01-11T00:00');
-  expect(screen.getByText('Save')).toBeEnabled();
-  fireEvent.click(screen.getByText('Cancel'));
-  expect(from).toHaveValue('2027-01-10T19:00');
-  expect(updateGameDetails).not.toHaveBeenCalled();
+it.each(['America/Toronto', 'America/Vancouver'])(
+  'renders unzoned legacy dates in UTC on first render in %s',
+  (viewer) => {
+    vi.stubEnv('TZ', viewer);
+    const values = { ...initialValues, timeZone: 'UTC' };
+    const form = (
+      <GameDetailsForm zones={zones} gameId={1} initialValues={values} />
+    );
+    const html = renderToString(form);
+    expect(html).toContain('value="2027-01-11T00:00"');
+    expect(html).toContain('value="2027-06-16T00:00"');
+    render(form);
+    const from = screen.getByLabelText(/Planning Period Start/);
+    expect(from).toHaveValue('2027-01-11T00:00');
+    const confirm = vi
+      .spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    const zone = screen.getByLabelText(/Planning time zone/);
+    fireEvent.change(zone, { target: { value: 'America/Toronto' } });
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('2027-01-11 00:00 → 2027-01-10 19:00'),
+    );
+    expect(confirm).toHaveBeenCalledWith(
+      expect.stringContaining('2027-06-16 00:00 → 2027-06-15 20:00'),
+    );
+    expect(zone).toHaveValue('UTC');
+    expect(from).toHaveValue('2027-01-11T00:00');
+    expect(screen.getByText('Save')).toBeDisabled();
+    fireEvent.change(zone, { target: { value: 'America/Toronto' } });
+    expect(from).toHaveValue('2027-01-10T19:00');
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(from).toHaveValue('2027-01-11T00:00');
+    expect(updateGameDetails).not.toHaveBeenCalled();
+  },
+);
+
+it('requires a zone before entering a new period and saves it with the UTC instants', async () => {
+  const values = {
+    ...initialValues,
+    timeZone: '',
+    planningPeriodStart: '',
+    planningPeriodEnd: '',
+  };
+  const saved = {
+    ...initialValues,
+    timeZone: 'America/Vancouver',
+    planningPeriodStart: '2026-04-01T06:59:00.000Z',
+    planningPeriodEnd: '2026-04-01T06:59:00.000Z',
+  };
+  vi.mocked(updateGameDetails).mockResolvedValue({ ok: true, values: saved });
+  render(<GameDetailsForm zones={zones} gameId={1} initialValues={values} />);
+  expect(screen.getByLabelText(/Planning Period Start/)).toBeDisabled();
+  fireEvent.change(screen.getByLabelText(/Planning time zone/), {
+    target: { value: 'America/Vancouver' },
+  });
+  for (const field of screen.getAllByLabelText(/Planning Period/)) {
+    fireEvent.change(field, { target: { value: '2026-03-31T23:59' } });
+  }
+  fireEvent.click(screen.getByText('Save'));
+  await screen.findByText('Game details saved.');
+  expect(updateGameDetails).toHaveBeenCalledExactlyOnceWith(1, saved);
 });
 
 it('preserves both occurrences of a repeated hour and sub-minute precision on a city edit', async () => {
@@ -91,7 +148,7 @@ it('preserves both occurrences of a repeated hour and sub-minute precision on a 
   };
   const saved = { ...values, city: 'Ottawa' };
   vi.mocked(updateGameDetails).mockResolvedValue({ ok: true, values: saved });
-  render(<GameDetailsForm gameId={1} initialValues={values} />);
+  render(<GameDetailsForm zones={zones} gameId={1} initialValues={values} />);
   expect(screen.getByLabelText(/Planning Period Start/)).toHaveValue(
     '2027-11-07T01:30',
   );
@@ -104,4 +161,20 @@ it('preserves both occurrences of a repeated hour and sub-minute precision on a 
   fireEvent.click(screen.getByText('Save'));
   await screen.findByText('Game details saved.');
   expect(updateGameDetails).toHaveBeenCalledExactlyOnceWith(1, saved);
+});
+
+it('saves only the new zone after confirming a calendar change', async () => {
+  const values = { ...initialValues, timeZone: 'UTC' };
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  vi.mocked(updateGameDetails).mockResolvedValue({
+    ok: true,
+    values: initialValues,
+  });
+  render(<GameDetailsForm zones={zones} gameId={1} initialValues={values} />);
+  fireEvent.change(screen.getByLabelText(/Planning time zone/), {
+    target: { value: 'America/Toronto' },
+  });
+  fireEvent.click(screen.getByText('Save'));
+  await screen.findByText('Game details saved.');
+  expect(updateGameDetails).toHaveBeenCalledExactlyOnceWith(1, initialValues);
 });

@@ -15,7 +15,8 @@ import SetupProgressBar from '@/components/system-settings/SetupProgressBar';
 import { setGameActive } from '@/features/system-settings/actions/setGameActive';
 import DeleteGameModal from './DeleteGameModal';
 
-import { useBrowserTimeZone } from '../localPlanningTime';
+import { storedPlanningZone } from '../gameDetails';
+import { localPlanningTime } from '../localPlanningTime';
 
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', {
@@ -35,20 +36,16 @@ function formatRange(
 }
 
 function GameDates({ game }: { game: GameSummary }) {
-  const timeZone = useBrowserTimeZone();
-  const formatPlanning = (iso: string) =>
-    timeZone
-      ? new Date(iso).toLocaleString('en-US', {
-          month: 'short',
-          day: 'numeric',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          hourCycle: 'h23',
-          timeZone,
-          timeZoneName: 'short',
-        })
-      : '…';
+  const timeZone = storedPlanningZone(game.timeZone);
+  const formatPlanning = (iso: string) => {
+    const [day, time] = localPlanningTime(iso, timeZone).split('T');
+    return day ? `${formatDate(day)}, ${time}` : 'TBD';
+  };
+  const range = formatRange(
+    game.planningPeriodStart,
+    game.planningPeriodEnd,
+    formatPlanning,
+  );
   return (
     <dl className="grid grid-cols-2 gap-6">
       <DateBlock
@@ -57,11 +54,7 @@ function GameDates({ game }: { game: GameSummary }) {
       />
       <DateBlock
         label="Planning period"
-        value={formatRange(
-          game.planningPeriodStart,
-          game.planningPeriodEnd,
-          formatPlanning,
-        )}
+        value={range && `${range} (${timeZone})`}
       />
     </dl>
   );

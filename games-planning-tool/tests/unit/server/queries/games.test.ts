@@ -133,6 +133,7 @@ describe('getGameById', () => {
       city: 'Paris',
       startDate: new Date('2024-07-26'),
       endDate: new Date('2024-08-11'),
+      timeZone: 'Europe/Paris',
       planningPeriodStart: null,
       planningPeriodEnd: null,
       isActive: false,
@@ -153,7 +154,11 @@ describe('getGameById', () => {
 });
 
 it('updates Game Details without sending an active status to Prisma', async () => {
-  const data = { name: 'Paris 2024', startDate: new Date('2024-07-26') };
+  const data = {
+    name: 'Paris 2024',
+    timeZone: 'Europe/Paris',
+    startDate: new Date('2024-07-26'),
+  };
   await updateGame(8, data);
 
   expect(prisma.game.update).toHaveBeenLastCalledWith({

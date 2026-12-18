@@ -16,13 +16,16 @@ import {
 } from '../gameDetails';
 
 import {
-  useBrowserTimeZone,
   localPlanningTime,
   planningTimeInput,
   planningTimeBounds,
 } from '../localPlanningTime';
 
-type FormProps = { gameId: number; initialValues: GameDetailsInput };
+type FormProps = {
+  zones: string[];
+  gameId: number;
+  initialValues: GameDetailsInput;
+};
 type Field = (typeof gameDetailFields)[number];
 
 function inputBounds(type: Field['type'], zone: string) {
@@ -30,40 +33,80 @@ function inputBounds(type: Field['type'], zone: string) {
   const htmlInput =
     type === 'datetime'
       ? zone
-        ? planningTimeBounds()
+        ? planningTimeBounds(zone)
         : undefined
       : { min: GAME_DATE_MIN, max: GAME_DATE_MAX };
   return { inputLabel: { shrink: true }, htmlInput };
 }
 
-function planningHint(
-  zone: string,
-  value: string,
-  error: string | undefined,
-  change: (value: string) => void,
-  disabled: boolean,
-) {
+function planningHint(zone: string, error?: string) {
   if (zone && error === GAME_DATE_RANGE_ERROR) {
-    const { min, max } = planningTimeBounds();
+    const { min, max } = planningTimeBounds(zone);
     return `${zone} · Enter a time between ${min.replace('T', ' ')} and ${max.replace('T', ' ')}.`;
   }
-  if (error) return [zone, error].join(' · ');
-  if (!zone || !value.endsWith('T00:00:00.000Z')) return zone;
-  const day = value.slice(0, 10);
-  const midnight = planningTimeInput(day + 'T00:00');
-  if (midnight === value) return zone;
+  return [zone, error].filter(Boolean).join(' · ');
+}
+
+type FormState = ReturnType<typeof useSettingsForm<GameDetailsInput>>;
+
+function changePlanningZone(form: FormState, next: string) {
+  const { timeZone, planningPeriodStart, planningPeriodEnd } = form.values;
+  const changes: string[] = [];
+  function checkDate(label: string, value: string) {
+    if (!timeZone || !value.endsWith('Z')) return;
+    const before = localPlanningTime(value, timeZone);
+    const after = localPlanningTime(value, next);
+    if (before.slice(0, 10) !== after.slice(0, 10)) {
+      changes.push(
+        `${label}  ${before.replace('T', ' ')} → ${after.replace('T', ' ')}`,
+      );
+    }
+  }
+  checkDate('Start', planningPeriodStart);
+  checkDate('End', planningPeriodEnd);
+  if (
+    changes.length &&
+    !window.confirm(
+      [
+        `Switch from ${timeZone} to ${next}?`,
+        'The schedule stays fixed, but these calendar dates change.',
+        ...changes,
+        'To keep the original dates, cancel or edit the planning fields before saving.',
+      ].join('\n'),
+    )
+  )
+    return;
+  form.change('timeZone', next);
+}
+
+function PlanningZone({ zones, form }: { zones: string[]; form: FormState }) {
   return (
-    <>
-      {zone} · {day} 00:00 UTC ·{' '}
-      <button
-        type="button"
-        className="underline"
-        disabled={disabled}
-        onClick={() => change(midnight)}
-      >
-        Use {day} 00:00 local
-      </button>
-    </>
+    <TextField
+      select
+      required
+      className="sm:col-span-2"
+      label="Planning time zone"
+      id="game-details-timeZone"
+      size="small"
+      value={form.values.timeZone}
+      disabled={form.isSaving}
+      onChange={(event) => changePlanningZone(form, event.target.value)}
+      slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+      error={Boolean(form.errors.timeZone)}
+      helperText={
+        form.errors.timeZone ??
+        'Changing the zone preserves saved instants. Repeated times use the first occurrence when entered.'
+      }
+    >
+      <option value="" disabled>
+        Choose a time zone
+      </option>
+      {zones.map((zone) => (
+        <option key={zone} value={zone}>
+          {zone}
+        </option>
+      ))}
+    </TextField>
   );
 }
 
@@ -72,38 +115,30 @@ function GameDetailsField({
   form,
 }: {
   field: Field;
-  form: ReturnType<typeof useSettingsForm<GameDetailsInput>>;
+  form: FormState;
 }) {
-  const zone = useBrowserTimeZone();
+  const zone = form.values.timeZone;
   const planning = type === 'datetime';
   const value = form.values[name];
-  const displayed = planning && zone ? localPlanningTime(value) : value;
+  const displayed = planning && zone ? localPlanningTime(value, zone) : value;
   return (
     <TextField
       id={`game-details-${name}`}
       className={name === 'name' ? 'sm:col-span-2' : undefined}
       label={label}
       type={planning ? 'datetime-local' : type}
-      value={planning && !zone ? '' : displayed}
+      value={displayed}
       required
-      disabled={form.isSaving}
+      disabled={form.isSaving || (planning && !zone)}
       size="small"
       error={Boolean(form.errors[name])}
       helperText={
-        planning
-          ? planningHint(
-              zone,
-              value,
-              form.errors[name],
-              (next) => form.change(name, next),
-              form.isSaving,
-            )
-          : form.errors[name]
+        planning ? planningHint(zone, form.errors[name]) : form.errors[name]
       }
       onChange={({ target }) =>
         form.change(
           name,
-          planning ? planningTimeInput(target.value) : target.value,
+          planning ? planningTimeInput(target.value, zone) : target.value,
         )
       }
       slotProps={inputBounds(type, zone)}
@@ -111,7 +146,11 @@ function GameDetailsField({
   );
 }
 
-export default function GameDetailsForm({ gameId, initialValues }: FormProps) {
+export default function GameDetailsForm({
+  gameId,
+  initialValues,
+  zones,
+}: FormProps) {
   const form = useSettingsForm({
     initialValues,
     validate: validateGameDetails,
@@ -138,9 +177,13 @@ export default function GameDetailsForm({ gameId, initialValues }: FormProps) {
         }}
         className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2"
       >
-        {gameDetailFields.map((field) => (
-          <GameDetailsField key={field.name} field={field} form={form} />
-        ))}
+        {gameDetailFields.map((field) =>
+          field.type === 'zone' ? (
+            <PlanningZone key={field.name} zones={zones} form={form} />
+          ) : (
+            <GameDetailsField key={field.name} field={field} form={form} />
+          ),
+        )}
         {form.message && (
           <Alert severity={form.message.severity} className="sm:col-span-2">
             {form.message.text}

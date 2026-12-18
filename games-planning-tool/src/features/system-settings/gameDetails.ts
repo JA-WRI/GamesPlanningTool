@@ -5,6 +5,7 @@ export const gameDetailFields = [
   { name: 'city', label: 'City', type: 'text' },
   { name: 'startDate', label: 'Games Start Date', type: 'date' },
   { name: 'endDate', label: 'Games End Date', type: 'date' },
+  { name: 'timeZone', label: 'Planning time zone', type: 'zone' },
   {
     name: 'planningPeriodStart',
     label: 'Planning Period Start',
@@ -71,6 +72,7 @@ function readValues(input: unknown): GameDetailsInput {
     name: read('name').trim(),
     country: read('country').trim(),
     city: read('city').trim(),
+    timeZone: read('timeZone'),
     startDate: read('startDate'),
     endDate: read('endDate'),
     planningPeriodStart: read('planningPeriodStart'),
@@ -96,6 +98,22 @@ function validateDateRanges(
   }
 }
 
+// UTC preserves the calendar day of unzoned records without guessing their origin.
+export function storedPlanningZone(zone: string | null) {
+  return zone ?? 'UTC';
+}
+
+function isPlanningZone(timeZone: string) {
+  if (timeZone === 'UTC') return true;
+  if (!/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)+$/.test(timeZone)) return false;
+  try {
+    new Intl.DateTimeFormat('en', { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function validateFields(values: GameDetailsInput) {
   const errors: Partial<Record<DetailField, string>> = {};
   const dates: Partial<Record<DateField, Date>> = {};
@@ -104,6 +122,9 @@ function validateFields(values: GameDetailsInput) {
     const value = values[name];
     if (!value.trim()) {
       errors[name] = `${label} is required.`;
+    } else if (type === 'zone') {
+      if (!isPlanningZone(value))
+        errors.timeZone = 'Choose a valid IANA time zone.';
     } else if (type !== 'text') {
       const date =
         type === 'date' ? parseDate(value) : parsePlanningTimestamp(value);
@@ -111,7 +132,7 @@ function validateFields(values: GameDetailsInput) {
         errors[name] =
           type === 'date'
             ? 'Enter a valid date in YYYY-MM-DD format.'
-            : 'Enter a valid date and time in your time zone.';
+            : 'Enter a valid date and time in the planning time zone.';
       else if (
         formatGameDate(date) < GAME_DATE_MIN ||
         formatGameDate(date) > GAME_DATE_MAX
