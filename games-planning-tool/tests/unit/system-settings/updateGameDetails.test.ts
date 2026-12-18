@@ -13,6 +13,7 @@ import { updateGame } from '@/server/queries/games';
 import type { Role } from '@/lib/types';
 
 const input = {
+  timeZone: 'America/Toronto',
   name: '  LA 2028  ',
   country: 'United States',
   city: 'Los Angeles',
@@ -44,6 +45,7 @@ it.each([true, false])(
       values: { ...input, name: 'LA 2028' },
     });
     expect(updateGame).toHaveBeenCalledExactlyOnceWith(7, {
+      timeZone: input.timeZone,
       name: 'LA 2028',
       country: 'United States',
       city: 'Los Angeles',
@@ -81,7 +83,7 @@ it.each([
   [
     'planningPeriodEnd',
     '2027-01-10',
-    'Planning Period End Date must be on or after Planning Period Start Date.',
+    'Planning Period End must be at or after Planning Period Start.',
   ],
   ['name', 123, 'Game Name is required.'],
   ['country', ['Canada'], 'Country is required.'],
@@ -93,7 +95,7 @@ it.each([
   [
     'planningPeriodStart',
     '2026-02-29',
-    'Enter a valid date in YYYY-MM-DD format.',
+    'Enter a valid date and time in the planning time zone.',
   ],
   ['planningPeriodStart', '1999-12-31', GAME_DATE_RANGE_ERROR],
   ['planningPeriodEnd', '2101-01-01', GAME_DATE_RANGE_ERROR],
@@ -163,3 +165,68 @@ it('handles a game that was deleted before saving', async () => {
   });
   expect(revalidatePath).not.toHaveBeenCalled();
 });
+
+it.each(['09:00', '17:00'])('writes the exact UTC end at %s', async (time) => {
+  const planningPeriodStart = '2027-01-11T09:00:00.000Z';
+  const planningPeriodEnd = `2027-01-11T${time}:00.000Z`;
+  const result = await updateGameDetails(7, {
+    ...input,
+    planningPeriodStart,
+    planningPeriodEnd,
+  });
+  expect(result.ok).toBe(true);
+  expect(updateGame).toHaveBeenCalledWith(7, {
+    ...input,
+    name: 'LA 2028',
+    startDate: new Date(input.startDate),
+    endDate: new Date(input.endDate),
+    planningPeriodStart: new Date(planningPeriodStart),
+    planningPeriodEnd: new Date(planningPeriodEnd),
+  });
+});
+
+it.each([
+  '2027-01-11T08:59:00.000Z',
+  '2027-02-29T12:00:00.000Z',
+  '2027-05-01T24:00:00.000Z',
+  '2027-05-01T12:60:00.000Z',
+  '2027-05-01T12:30',
+  'bad',
+  '2101-01-01T00:00:00.000Z',
+])('rejects %s without writing', async (planningPeriodEnd) => {
+  const result = await updateGameDetails(7, {
+    ...input,
+    planningPeriodStart: '2027-01-11T09:00:00.000Z',
+    planningPeriodEnd,
+  });
+  expect(result.ok).toBe(false);
+  expect(updateGame).not.toHaveBeenCalled();
+});
+
+it('writes both repeated-hour instants with their original millisecond precision', async () => {
+  const planningPeriodStart = '2027-11-07T05:30:45.123Z';
+  const planningPeriodEnd = '2027-11-07T06:30:10.987Z';
+  const result = await updateGameDetails(7, {
+    ...input,
+    city: 'Ottawa',
+    planningPeriodStart,
+    planningPeriodEnd,
+  });
+  expect(result.ok).toBe(true);
+  expect(updateGame).toHaveBeenCalledWith(
+    7,
+    expect.objectContaining({
+      city: 'Ottawa',
+      planningPeriodStart: new Date(planningPeriodStart),
+      planningPeriodEnd: new Date(planningPeriodEnd),
+    }),
+  );
+});
+
+it.each(['Invalid/Zone', '+01:00', '', null, 42])(
+  'rejects invalid game zone %s',
+  async (timeZone) => {
+    expect((await updateGameDetails(7, { ...input, timeZone })).ok).toBe(false);
+    expect(updateGame).not.toHaveBeenCalled();
+  },
+);

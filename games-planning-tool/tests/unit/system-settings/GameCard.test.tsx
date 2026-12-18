@@ -1,8 +1,11 @@
 // 50% or more AI generated code
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderToString } from 'react-dom/server';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { GameSummary } from '@/lib/types';
+
+afterEach(() => vi.unstubAllEnvs());
 
 vi.mock('@/features/system-settings/actions/setGameActive', () => ({
   setGameActive: vi.fn(),
@@ -45,6 +48,7 @@ const makeGame = (overrides: Partial<GameSummary> = {}): GameSummary => ({
   isActive: true,
   startDate: null,
   endDate: null,
+  timeZone: null,
   planningPeriodStart: null,
   planningPeriodEnd: null,
   ...overrides,
@@ -96,20 +100,44 @@ describe('GameCard', () => {
       expect(screen.getAllByText('Not set')).toHaveLength(2);
     });
 
-    it('shows the formatted date ranges when dates exist', () => {
-      setup({
-        startDate: '2028-07-14T00:00:00.000Z',
-        endDate: '2028-07-30T00:00:00.000Z',
-        planningPeriodStart: '2027-06-01T00:00:00.000Z',
-        planningPeriodEnd: '2028-05-01T00:00:00.000Z',
-      });
+    it.each(['America/Toronto', 'America/Vancouver'])(
+      'keeps unzoned dates at UTC midnight during SSR in %s',
+      (viewer) => {
+        vi.stubEnv('TZ', viewer);
+        const game = makeGame({
+          planningPeriodStart: '2027-01-01T00:00:00.000Z',
+          planningPeriodEnd: '2027-06-16T00:00:00.000Z',
+        });
+        const html = renderToString(<GameCard game={game} sectionsDone={0} />);
+        expect(html).toContain(
+          'Jan 1, 2027, 00:00 – Jun 16, 2027, 00:00 (UTC)',
+        );
+        expect(html).not.toContain('…');
+      },
+    );
+    it.each(['America/Vancouver', 'Asia/Tokyo'])(
+      'shows Toronto planning times to a viewer in %s',
+      (viewer) => {
+        vi.stubEnv('TZ', viewer);
+        setup({
+          startDate: '2028-07-14T00:00:00.000Z',
+          endDate: '2028-07-30T00:00:00.000Z',
+          timeZone: 'America/Toronto',
+          planningPeriodStart: '2027-01-12T00:00:00.000Z',
+          planningPeriodEnd: '2027-06-16T21:00:00.000Z',
+        });
 
-      expect(
-        screen.getByText('Jul 14, 2028 – Jul 30, 2028'),
-      ).toBeInTheDocument();
-      expect(screen.getByText('Jun 1, 2027 – May 1, 2028')).toBeInTheDocument();
-      expect(screen.queryByText('Not set')).not.toBeInTheDocument();
-    });
+        expect(
+          screen.getByText('Jul 14, 2028 – Jul 30, 2028'),
+        ).toBeInTheDocument();
+        expect(
+          screen.getByText(
+            'Jan 11, 2027, 19:00 – Jun 16, 2027, 17:00 (America/Toronto)',
+          ),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Not set')).not.toBeInTheDocument();
+      },
+    );
 
     it('shows TBD for a missing end of a range', () => {
       setup({ startDate: '2028-07-14T00:00:00.000Z' });

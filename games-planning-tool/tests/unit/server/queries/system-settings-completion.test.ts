@@ -29,6 +29,7 @@ beforeEach(() => {
 
 // A Game that passes the example check.
 const validGame = {
+  timeZone: 'Europe/Paris',
   name: 'Paris 2024',
   city: 'Paris',
   country: 'France',
@@ -195,6 +196,25 @@ describe('accreditation types completion check', () => {
 describe('Game Details completion check', () => {
   it.each([
     ['complete', {}, true],
+    ['legacy midnight without a zone', { timeZone: null }, true],
+    ['invalid zone', { timeZone: 'Invalid/Zone' }, false],
+    ['invalid timestamp', { planningPeriodStart: new Date(NaN) }, false],
+    [
+      'same day ordered',
+      {
+        planningPeriodStart: new Date('2024-06-30T09:00Z'),
+        planningPeriodEnd: new Date('2024-06-30T09:01Z'),
+      },
+      true,
+    ],
+    [
+      'same day reversed',
+      {
+        planningPeriodStart: new Date('2024-06-30T09:00Z'),
+        planningPeriodEnd: new Date('2024-06-30T08:59Z'),
+      },
+      false,
+    ],
     ['archived and complete', { isActive: false }, true],
     ['missing game', null, false],
     ['blank name', { name: '  ' }, false],

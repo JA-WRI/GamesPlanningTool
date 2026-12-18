@@ -1,4 +1,4 @@
-//50% or more AI generated
+// 50% or more AI generated code
 'use client';
 
 import { useState, useTransition } from 'react';
@@ -15,6 +15,9 @@ import SetupProgressBar from '@/components/system-settings/SetupProgressBar';
 import { setGameActive } from '@/features/system-settings/actions/setGameActive';
 import DeleteGameModal from './DeleteGameModal';
 
+import { storedPlanningZone } from '../gameDetails';
+import { localPlanningTime } from '../localPlanningTime';
+
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', {
     month: 'short',
@@ -23,9 +26,38 @@ const formatDate = (iso: string) =>
     timeZone: 'UTC',
   });
 
-function formatRange(start: string | null, end: string | null) {
+function formatRange(
+  start: string | null,
+  end: string | null,
+  format = formatDate,
+) {
   if (!start && !end) return null;
-  return `${start ? formatDate(start) : 'TBD'} – ${end ? formatDate(end) : 'TBD'}`;
+  return `${start ? format(start) : 'TBD'} – ${end ? format(end) : 'TBD'}`;
+}
+
+function GameDates({ game }: { game: GameSummary }) {
+  const timeZone = storedPlanningZone(game.timeZone);
+  const formatPlanning = (iso: string) => {
+    const [day, time] = localPlanningTime(iso, timeZone).split('T');
+    return day ? `${formatDate(day)}, ${time}` : 'TBD';
+  };
+  const range = formatRange(
+    game.planningPeriodStart,
+    game.planningPeriodEnd,
+    formatPlanning,
+  );
+  return (
+    <dl className="grid grid-cols-2 gap-6">
+      <DateBlock
+        label="Games"
+        value={formatRange(game.startDate, game.endDate)}
+      />
+      <DateBlock
+        label="Planning period"
+        value={range && `${range} (${timeZone})`}
+      />
+    </dl>
+  );
 }
 
 const labelClass =
@@ -97,16 +129,7 @@ export default function GameCard({
         </p>
       </div>
 
-      <dl className="grid grid-cols-2 gap-6">
-        <DateBlock
-          label="Games"
-          value={formatRange(game.startDate, game.endDate)}
-        />
-        <DateBlock
-          label="Planning period"
-          value={formatRange(game.planningPeriodStart, game.planningPeriodEnd)}
-        />
-      </dl>
+      <GameDates game={game} />
 
       <div>
         <div className="flex items-baseline justify-between gap-2">
