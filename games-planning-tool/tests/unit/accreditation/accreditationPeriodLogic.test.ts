@@ -1,7 +1,6 @@
 // AI contribution: 50% or more AI-generated
 import { describe, it, expect } from 'vitest';
 import {
-  allowedDays,
   findPeriodError,
   formatDay,
   parseDay,
@@ -106,24 +105,6 @@ describe('periodsOverlap', () => {
         range('2028-07-21', '2028-07-30'),
       ),
     ).toBe(false);
-  });
-});
-
-describe('allowedDays', () => {
-  it('uses the Games days when the person has no travel dates', () => {
-    expect(allowedDays(GAMES, null, null)).toEqual(GAMES);
-  });
-
-  it('starts earlier and ends later for early arrivals and late departures', () => {
-    expect(allowedDays(GAMES, day('2028-07-11'), day('2028-07-31'))).toEqual(
-      range('2028-07-11', '2028-07-31'),
-    );
-  });
-
-  it('never makes the Games days shorter', () => {
-    expect(allowedDays(GAMES, day('2028-07-16'), day('2028-07-25'))).toEqual(
-      GAMES,
-    );
   });
 });
 

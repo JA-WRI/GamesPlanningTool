@@ -10,7 +10,6 @@ import {
 import { canEditNso } from '@/server/auth/permissions';
 import {
   MAX_DAYS_OUTSIDE,
-  allowedDays,
   findPeriodError,
   parsePeriodInput,
   shiftDays,
@@ -80,7 +79,7 @@ async function findProblem(
       gameId: ids.gameId,
       member: { nsoId: ids.nsoId },
     },
-    select: { gameArrival: true, gameDeparture: true },
+    select: { id: true },
   });
   if (!person) return 'This person is not part of this NSO for this Game.';
 
@@ -104,14 +103,10 @@ async function findProblem(
 
   return findPeriodError(
     period,
-    allowedDays(
-      {
-        start: shiftDays(game.startDate, -MAX_DAYS_OUTSIDE),
-        end: shiftDays(game.endDate, MAX_DAYS_OUTSIDE),
-      },
-      person.gameArrival,
-      person.gameDeparture,
-    ),
+    {
+      start: shiftDays(game.startDate, -MAX_DAYS_OUTSIDE),
+      end: shiftDays(game.endDate, MAX_DAYS_OUTSIDE),
+    },
     otherPeriods.map((other) => ({
       start: other.startDate,
       end: other.endDate,
@@ -130,6 +125,62 @@ async function findGameHotelId(
     select: { id: true },
   });
   return hotel?.id ?? null;
+}
+
+const DAY_MS = 86_400_000;
+const addDay = (day: Date) => new Date(day.getTime() + DAY_MS);
+
+async function mergeAdjacentPeriods(
+  tx: Prisma.TransactionClient,
+  gameMemberId: string,
+) {
+  const periods = await tx.accreditationPeriod.findMany({
+    where: { gameMemberId },
+    orderBy: { startDate: 'asc' },
+    select: {
+      id: true,
+      gamePropertyId: true,
+      accreditationTypeId: true,
+      status: true,
+      startDate: true,
+      endDate: true,
+    },
+  });
+  const groups = new Map<string, typeof periods>();
+  for (const period of periods) {
+    const key = `${period.gamePropertyId}:${period.accreditationTypeId}:${period.status}`;
+    const group = groups.get(key);
+    if (group) group.push(period);
+    else groups.set(key, [period]);
+  }
+  for (const group of groups.values()) {
+    let first = 0;
+    while (first < group.length) {
+      let last = first;
+      let endDate = group[first].endDate;
+      while (
+        last + 1 < group.length &&
+        addDay(endDate).getTime() === group[last + 1].startDate.getTime()
+      ) {
+        last += 1;
+        if (group[last].endDate > endDate) endDate = group[last].endDate;
+      }
+      if (last > first) {
+        await tx.accreditationPeriod.update({
+          where: { id: group[first].id },
+          data: { endDate },
+        });
+        await tx.accreditationPeriod.deleteMany({
+          where: {
+            id: {
+              in: group.slice(first + 1, last + 1).map((period) => period.id),
+            },
+          },
+        });
+      }
+      first = last + 1;
+    }
+  }
 }
 
 // checks and saves in one transaction, so two saves at once can't overlap
@@ -164,6 +215,7 @@ async function checkAndSave(
             'This accreditation type is not available for this Game.',
           );
         await save(tx, gameHotelId);
+        await mergeAdjacentPeriods(tx, period.gameMemberId);
         return { ok: true } as const;
       },
       { isolationLevel: 'Serializable' },

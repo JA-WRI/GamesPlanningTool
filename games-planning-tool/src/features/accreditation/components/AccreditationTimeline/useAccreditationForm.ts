@@ -44,7 +44,6 @@ function isReady(
   values: FormValues,
   minDate: string,
   maxDate: string,
-  unchanged: boolean,
 ): boolean {
   const inWindow = values.startDate >= minDate && values.endDate <= maxDate;
   return Boolean(
@@ -52,7 +51,7 @@ function isReady(
     values.accreditationTypeId &&
     values.propertyId &&
     values.startDate <= values.endDate &&
-    (inWindow || unchanged),
+    inWindow,
   );
 }
 
@@ -67,11 +66,7 @@ export function useAccreditationForm(
     setValues((current) => ({ ...current, [key]: value }));
   const minDate = addDays(timeline.start, -MAX_DAYS_OUTSIDE);
   const maxDate = addDays(timeline.end, MAX_DAYS_OUTSIDE);
-  const unchanged =
-    editing !== null &&
-    values.startDate === editing.period.startDate &&
-    values.endDate === editing.period.endDate;
-  const ready = isReady(values, minDate, maxDate, unchanged);
+  const ready = isReady(values, minDate, maxDate);
   const member = timeline.members.find((row) => row.id === values.memberId);
   return { values, setValue, minDate, maxDate, ready, member };
 }

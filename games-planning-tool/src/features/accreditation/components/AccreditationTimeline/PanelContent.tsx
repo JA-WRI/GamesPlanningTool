@@ -1,4 +1,6 @@
 // AI contribution: 50% or more AI-generated.
+'use client';
+
 import type { TimelineData } from '../../lib/timelineLogic';
 import AccreditationForm from './AccreditationForm';
 import ExistingPeriods from './ExistingPeriods';
@@ -7,6 +9,7 @@ import type {
   useAccreditationForm,
   EditingPeriod,
 } from './useAccreditationForm';
+import { usePanelFocus } from './usePanelFocus';
 
 type PanelContentProps = {
   timeline: TimelineData;
@@ -25,11 +28,16 @@ export default function PanelContent({
   types,
   onClose,
 }: PanelContentProps) {
+  const { panelRef, onKeyDown } = usePanelFocus(onClose, actions.pending);
+
   return (
     <aside
+      ref={panelRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="accreditation-panel-title"
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
       className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col gap-4 overflow-y-auto bg-white p-6 shadow-2xl"
     >
       <h2

@@ -37,6 +37,7 @@ const HOTEL_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 // the id of the hotel linked to the game, what the period stores
 const GAME_HOTEL_ID = 'a1b2c3d4-1111-4222-8333-444455556666';
 const PERIOD_ID = '16fd2706-8baf-433b-82eb-8c7fada847da';
+const EARLIER_ID = '2a9f6f56-6c1a-4a7f-9f3d-4f2b1c0d9e8a';
 const TYPE_ID = 3;
 const day = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -246,6 +247,23 @@ describe('createAccreditationPeriod', () => {
     expect(result).toEqual({ ok: true });
   });
 
+  it('refuses dates beyond one week outside the Games even for an early arrival', async () => {
+    prismaMock.gameMember.findFirst.mockResolvedValue({
+      id: MEMBER_ID,
+      gameArrival: day('2028-07-01'),
+      gameDeparture: day('2028-08-10'),
+    });
+    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
+      ...INPUT,
+      startDate: '2028-07-01',
+      endDate: '2028-07-30',
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: 'The dates must be between 2028-07-07 and 2028-08-06.',
+    });
+  });
+
   it('refuses a period that overlaps another one of the same person', async () => {
     prismaMock.accreditationPeriod.findMany.mockResolvedValue([
       { startDate: day('2028-07-14'), endDate: day('2028-07-21') },
@@ -264,6 +282,97 @@ describe('createAccreditationPeriod', () => {
     expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
       ok: true,
     });
+  });
+
+  it('merges a contiguous identical period into the existing one', async () => {
+    const earlier = {
+      id: EARLIER_ID,
+      gamePropertyId: GAME_HOTEL_ID,
+      accreditationTypeId: TYPE_ID,
+      status: 'CONFIRMED',
+      startDate: day('2028-07-14'),
+      endDate: day('2028-07-20'),
+    };
+    const created = {
+      ...earlier,
+      id: PERIOD_ID,
+      startDate: day('2028-07-21'),
+      endDate: day('2028-07-30'),
+    };
+    prismaMock.accreditationPeriod.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([earlier, created]);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: true,
+    });
+    expect(prismaMock.accreditationPeriod.update).toHaveBeenCalledWith({
+      where: { id: EARLIER_ID },
+      data: { endDate: day('2028-07-30') },
+    });
+    expect(prismaMock.accreditationPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [PERIOD_ID] } },
+    });
+  });
+
+  it('merges a chain of contiguous identical periods', async () => {
+    const first = {
+      id: EARLIER_ID,
+      gamePropertyId: GAME_HOTEL_ID,
+      accreditationTypeId: TYPE_ID,
+      status: 'CONFIRMED',
+      startDate: day('2028-07-14'),
+      endDate: day('2028-07-16'),
+    };
+    const second = {
+      ...first,
+      id: '8b1f7b0e-30c4-4c2d-9b4e-1a2b3c4d5e6f',
+      startDate: day('2028-07-17'),
+      endDate: day('2028-07-20'),
+    };
+    const created = {
+      ...first,
+      id: PERIOD_ID,
+      startDate: day('2028-07-21'),
+      endDate: day('2028-07-30'),
+    };
+    prismaMock.accreditationPeriod.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([first, second, created]);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: true,
+    });
+    expect(prismaMock.accreditationPeriod.update).toHaveBeenCalledWith({
+      where: { id: EARLIER_ID },
+      data: { endDate: day('2028-07-30') },
+    });
+    expect(prismaMock.accreditationPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [second.id, PERIOD_ID] } },
+    });
+  });
+
+  it('leaves identical periods with a gap separate', async () => {
+    const earlier = {
+      id: EARLIER_ID,
+      gamePropertyId: GAME_HOTEL_ID,
+      accreditationTypeId: TYPE_ID,
+      status: 'CONFIRMED',
+      startDate: day('2028-07-14'),
+      endDate: day('2028-07-18'),
+    };
+    const created = {
+      ...earlier,
+      id: PERIOD_ID,
+      startDate: day('2028-07-21'),
+      endDate: day('2028-07-30'),
+    };
+    prismaMock.accreditationPeriod.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([earlier, created]);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: true,
+    });
+    expect(prismaMock.accreditationPeriod.update).not.toHaveBeenCalled();
+    expect(prismaMock.accreditationPeriod.deleteMany).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -339,6 +448,39 @@ describe('updateAccreditationPeriod', () => {
     await updateAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID, datesOnly);
     const { data } = prismaMock.accreditationPeriod.update.mock.calls[0][0];
     expect(data.status).toBeUndefined();
+  });
+
+  it('merges an updated period with a contiguous identical neighbour', async () => {
+    prismaMock.accreditationPeriod.count.mockResolvedValue(1);
+    const earlier = {
+      id: EARLIER_ID,
+      gamePropertyId: GAME_HOTEL_ID,
+      accreditationTypeId: TYPE_ID,
+      status: 'CONFIRMED',
+      startDate: day('2028-07-14'),
+      endDate: day('2028-07-20'),
+    };
+    const edited = {
+      ...earlier,
+      id: PERIOD_ID,
+      startDate: day('2028-07-21'),
+      endDate: day('2028-07-30'),
+    };
+    prismaMock.accreditationPeriod.findMany
+      .mockResolvedValueOnce([
+        { startDate: earlier.startDate, endDate: earlier.endDate },
+      ])
+      .mockResolvedValueOnce([earlier, edited]);
+    expect(
+      await updateAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID, INPUT),
+    ).toEqual({ ok: true });
+    expect(prismaMock.accreditationPeriod.update).toHaveBeenCalledWith({
+      where: { id: EARLIER_ID },
+      data: { endDate: day('2028-07-30') },
+    });
+    expect(prismaMock.accreditationPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [PERIOD_ID] } },
+    });
   });
 
   it('refuses an invalid period id', async () => {

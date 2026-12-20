@@ -28,8 +28,9 @@ export default function PanelActions({
       )}
       <button
         type="button"
+        disabled={pending}
         onClick={onClose}
-        className="ml-auto rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-foreground"
+        className="ml-auto rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-foreground disabled:opacity-60"
       >
         Cancel
       </button>

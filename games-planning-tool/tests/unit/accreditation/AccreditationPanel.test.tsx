@@ -118,7 +118,7 @@ describe('AccreditationPanel', () => {
     expect(add).toBeEnabled();
   });
 
-  it('still saves an existing period that runs outside the week', () => {
+  it('does not save an existing period that runs outside the week', () => {
     renderPanel({
       memberId: 'member-1',
       period: {
@@ -132,7 +132,7 @@ describe('AccreditationPanel', () => {
       },
     });
 
-    expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 
   it('shows the type and the inclusive duration', async () => {
@@ -258,5 +258,61 @@ describe('AccreditationPanel', () => {
     await user.selectOptions(screen.getByLabelText('Person'), 'member-2');
     expect(screen.queryByText('3 Jul to 5 Jul')).not.toBeInTheDocument();
     expect(screen.getByText('No periods for this person yet.')).toBeVisible();
+  });
+
+  it('disables Cancel, backdrop dismissal and Escape while saving', async () => {
+    vi.mocked(createAccreditationPeriod).mockReturnValue(new Promise(() => {}));
+    const { user, onClose } = renderPanel();
+
+    await fillForm(user);
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: 'Close panel' })).toBeDisabled();
+
+    await user.keyboard('{Escape}');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('traps focus, closes on Escape and restores focus to the trigger', async () => {
+    const trigger = document.createElement('button');
+    document.body.append(trigger);
+    trigger.focus();
+    const onClose = vi.fn();
+    const onSaved = vi.fn();
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <AccreditationPanel
+        gameId="7"
+        nsoId="nso-1"
+        timeline={TIMELINE}
+        editing={null}
+        onClose={onClose}
+        onSaved={onSaved}
+      />,
+    );
+
+    try {
+      expect(screen.getByRole('dialog')).toHaveFocus();
+
+      await user.tab();
+      expect(screen.getByLabelText('Person')).toHaveFocus();
+
+      await user.tab({ shift: true });
+      expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+
+      await user.tab();
+      expect(screen.getByLabelText('Person')).toHaveFocus();
+
+      await user.keyboard('{Escape}');
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      unmount();
+      expect(trigger).toHaveFocus();
+    } finally {
+      trigger.remove();
+    }
   });
 });

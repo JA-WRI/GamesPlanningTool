@@ -44,8 +44,9 @@ export default function AccreditationPanel({
       <button
         type="button"
         aria-label="Close panel"
+        disabled={actions.pending}
         onClick={onClose}
-        className="absolute inset-0 cursor-default"
+        className="absolute inset-0 cursor-default disabled:cursor-default"
       />
       <PanelContent
         timeline={timeline}

@@ -26,7 +26,9 @@ export default function DeleteConfirmDialog({
   return (
     <Dialog
       open={open}
-      onClose={onCancel}
+      onClose={() => {
+        if (!pending) onCancel();
+      }}
       aria-labelledby="delete-accreditation-title"
     >
       <DialogTitle id="delete-accreditation-title" sx={{ fontWeight: 600 }}>
@@ -41,6 +43,7 @@ export default function DeleteConfirmDialog({
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button
           onClick={onCancel}
+          disabled={pending}
           variant="outlined"
           sx={{
             textTransform: 'none',

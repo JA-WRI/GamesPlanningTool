@@ -76,18 +76,6 @@ export function periodsOverlap(a: DayRange, b: DayRange): boolean {
   return a.start <= b.end && b.start <= a.end;
 }
 
-// the Games days, made wider when the person arrives earlier or leaves later
-export function allowedDays(
-  games: DayRange,
-  arrival: Date | null,
-  departure: Date | null,
-): DayRange {
-  return {
-    start: arrival && arrival < games.start ? arrival : games.start,
-    end: departure && departure > games.end ? departure : games.end,
-  };
-}
-
 // the first problem with a period, or null when it is valid
 export function findPeriodError(
   period: DayRange,
