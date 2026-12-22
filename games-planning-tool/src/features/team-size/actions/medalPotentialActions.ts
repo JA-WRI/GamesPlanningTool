@@ -4,7 +4,7 @@
 import { setStepStatus } from '@/server/queries/stepStatus';
 import { prisma } from '@/lib/prisma';
 import type { MedalRow } from '../lib/teamSizeGridLogic';
-import { toDbIds } from '../lib/teamSizeDbMapping';
+import { toDbIds } from '@/lib/ids';
 import { hasMedalRowsShape, medalRowsToDb } from '../lib/medalDbMapping';
 import { canEditNso } from '@/server/auth/permissions';
 

@@ -11,8 +11,8 @@ import {
   hasTeamSizeShape,
   isTeamSizeSavable,
   teamSizeToDb,
-  toDbIds,
 } from '../lib/teamSizeDbMapping';
+import { toDbIds } from '@/lib/ids';
 import { canEditNso } from '@/server/auth/permissions';
 
 // saves one NSO team size for one game, creates the rows the first time and updates them after
