@@ -17,6 +17,8 @@ function findMembers(gameId: number, nsoId: string) {
     ],
     select: {
       id: true,
+      gameArrival: true,
+      gameDeparture: true,
       member: { select: { firstName: true, lastName: true } },
       accreditationPeriods: {
         orderBy: { startDate: 'asc' },
@@ -39,6 +41,8 @@ function toMember(
   return {
     id: member.id,
     name: `${member.member.firstName} ${member.member.lastName}`,
+    arrival: member.gameArrival ? formatDay(member.gameArrival) : null,
+    departure: member.gameDeparture ? formatDay(member.gameDeparture) : null,
     periods: member.accreditationPeriods.map((period) => ({
       id: period.id,
       gameMemberId: member.id,

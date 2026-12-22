@@ -9,10 +9,9 @@ import {
 } from '@/features/team-size/lib/teamSizeDbMapping';
 import { canEditNso } from '@/server/auth/permissions';
 import {
-  MAX_DAYS_OUTSIDE,
+  allowedDays,
   findPeriodError,
   parsePeriodInput,
-  shiftDays,
   type PeriodData,
 } from '../lib/accreditationPeriodLogic';
 
@@ -79,7 +78,7 @@ async function findProblem(
       gameId: ids.gameId,
       member: { nsoId: ids.nsoId },
     },
-    select: { id: true },
+    select: { gameArrival: true, gameDeparture: true },
   });
   if (!person) return 'This person is not part of this NSO for this Game.';
 
@@ -103,10 +102,11 @@ async function findProblem(
 
   return findPeriodError(
     period,
-    {
-      start: shiftDays(game.startDate, -MAX_DAYS_OUTSIDE),
-      end: shiftDays(game.endDate, MAX_DAYS_OUTSIDE),
-    },
+    allowedDays(
+      { start: game.startDate, end: game.endDate },
+      person.gameArrival,
+      person.gameDeparture,
+    ),
     otherPeriods.map((other) => ({
       start: other.startDate,
       end: other.endDate,

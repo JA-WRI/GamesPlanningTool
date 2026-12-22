@@ -3,8 +3,8 @@
 
 import { useState } from 'react';
 import type { AccreditationStatus } from '@/generated/prisma/enums';
+import { FALLBACK_DAYS_OUTSIDE } from '../../lib/accreditationPeriodLogic';
 import {
-  MAX_DAYS_OUTSIDE,
   addDays,
   type TimelineData,
   type TimelinePeriod,
@@ -64,9 +64,11 @@ export function useAccreditationForm(
   );
   const setValue = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
-  const minDate = addDays(timeline.start, -MAX_DAYS_OUTSIDE);
-  const maxDate = addDays(timeline.end, MAX_DAYS_OUTSIDE);
-  const ready = isReady(values, minDate, maxDate);
   const member = timeline.members.find((row) => row.id === values.memberId);
+  const minDate =
+    member?.arrival ?? addDays(timeline.start, -FALLBACK_DAYS_OUTSIDE);
+  const maxDate =
+    member?.departure ?? addDays(timeline.end, FALLBACK_DAYS_OUTSIDE);
+  const ready = isReady(values, minDate, maxDate);
   return { values, setValue, minDate, maxDate, ready, member };
 }

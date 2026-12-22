@@ -69,6 +69,8 @@ describe('getAccreditationTimeline', () => {
     prismaMock.gameMember.findMany.mockResolvedValue([
       {
         id: 'game-member-1',
+        gameArrival: day('2030-06-28'),
+        gameDeparture: null,
         member: { firstName: 'Dana', lastName: 'Kowalski' },
         accreditationPeriods: [
           {
@@ -92,6 +94,8 @@ describe('getAccreditationTimeline', () => {
         {
           id: 'game-member-1',
           name: 'Dana Kowalski',
+          arrival: '2030-06-28',
+          departure: null,
           periods: [
             {
               id: 'period-1',

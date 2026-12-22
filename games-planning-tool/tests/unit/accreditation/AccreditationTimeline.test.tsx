@@ -27,6 +27,8 @@ const TIMELINE: TimelineData = {
     {
       id: 'gm-1',
       name: 'Dana Kowalski',
+      arrival: null,
+      departure: null,
       periods: [
         {
           id: 'period-1',
@@ -57,7 +59,13 @@ const TIMELINE: TimelineData = {
         },
       ],
     },
-    { id: 'gm-2', name: 'Tomás Herrera', periods: [] },
+    {
+      id: 'gm-2',
+      name: 'Tomás Herrera',
+      arrival: null,
+      departure: null,
+      periods: [],
+    },
   ],
 };
 
@@ -200,6 +208,8 @@ describe('AccreditationTimeline', () => {
         {
           id: 'gm-2',
           name: 'Tomás Herrera',
+          arrival: null,
+          departure: null,
           periods: [
             {
               id: 'period-4',

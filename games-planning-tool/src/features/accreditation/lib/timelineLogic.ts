@@ -1,10 +1,8 @@
 // AI contribution: 50% or more AI-generated.
 import type { CSSProperties } from 'react';
 import type { AccreditationStatus } from '@/generated/prisma/enums';
-import { MAX_DAYS_OUTSIDE } from './accreditationPeriodLogic';
 
 export const DAY_WIDTH = 40;
-export { MAX_DAYS_OUTSIDE } from './accreditationPeriodLogic';
 export const ROW_HEIGHT = 48;
 
 export type TimelineHotel = { id: string; name: string };
@@ -23,6 +21,8 @@ export type TimelinePeriod = {
 export type TimelineMember = {
   id: string;
   name: string;
+  arrival: string | null;
+  departure: string | null;
   periods: TimelinePeriod[];
 };
 
@@ -129,8 +129,6 @@ export function timelineRange(
   end: string,
   periods: Pick<TimelinePeriod, 'startDate' | 'endDate'>[],
 ): { start: string; end: string } {
-  const earliest = addDays(start, -MAX_DAYS_OUTSIDE);
-  const latest = addDays(end, MAX_DAYS_OUTSIDE);
   const first = periods.reduce(
     (min, period) => (period.startDate < min ? period.startDate : min),
     start,
@@ -139,10 +137,7 @@ export function timelineRange(
     (max, period) => (period.endDate > max ? period.endDate : max),
     end,
   );
-  return {
-    start: first < earliest ? earliest : first,
-    end: last > latest ? latest : last,
-  };
+  return { start: first, end: last };
 }
 
 export function dayText(iso: string): string {

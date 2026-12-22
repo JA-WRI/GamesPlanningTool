@@ -154,12 +154,12 @@ describe('timelineRange', () => {
     ).toEqual({ start: '2028-07-10', end: '2028-08-02' });
   });
 
-  it('never grows more than one week past the Games days', () => {
+  it('grows to show periods far outside the Games days', () => {
     expect(
       timelineRange(GAMES.start, GAMES.end, [
         { startDate: '2028-06-01', endDate: '2028-09-01' },
       ]),
-    ).toEqual({ start: '2028-07-07', end: '2028-08-06' });
+    ).toEqual({ start: '2028-06-01', end: '2028-09-01' });
   });
 });
 

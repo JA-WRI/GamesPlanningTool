@@ -15,8 +15,8 @@ export type PeriodData = DayRange & {
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-// a period may run up to one week before or after the Games days
-export const MAX_DAYS_OUTSIDE = 7;
+// fallback when the person has no arrival or departure saved
+export const FALLBACK_DAYS_OUTSIDE = 30;
 
 const DAY_MS = 86_400_000;
 
@@ -68,6 +68,18 @@ export function parsePeriodInput(input: unknown): PeriodData | null {
     start,
     end,
     status: status as AccreditationStatus | undefined,
+  };
+}
+
+// the person's travel days, or 30 days around the Games when not set
+export function allowedDays(
+  games: DayRange,
+  arrival: Date | null,
+  departure: Date | null,
+): DayRange {
+  return {
+    start: arrival ?? shiftDays(games.start, -FALLBACK_DAYS_OUTSIDE),
+    end: departure ?? shiftDays(games.end, FALLBACK_DAYS_OUTSIDE),
   };
 }
 

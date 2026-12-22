@@ -193,22 +193,22 @@ describe('createAccreditationPeriod', () => {
     });
   });
 
-  it('refuses dates more than a week outside the Games', async () => {
+  it('refuses dates more than 30 days outside the Games', async () => {
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
-      endDate: '2028-08-07',
+      endDate: '2028-08-30',
     });
     expect(result).toEqual({
       ok: false,
-      error: 'The dates must be between 2028-07-07 and 2028-08-06.',
+      error: 'The dates must be between 2028-06-14 and 2028-08-29.',
     });
   });
 
-  it('allows a week either side of the Games days', async () => {
+  it('allows 30 days either side of the Games days', async () => {
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
-      startDate: '2028-07-08',
-      endDate: '2028-08-05',
+      startDate: '2028-06-14',
+      endDate: '2028-08-29',
     });
     expect(result).toEqual({ ok: true });
   });
@@ -234,34 +234,46 @@ describe('createAccreditationPeriod', () => {
     expect(prismaMock.accreditationPeriod.create).not.toHaveBeenCalled();
   });
 
-  it('allows days before the Games when the person arrives early', async () => {
+  it("allows the person's arrival and departure days", async () => {
     prismaMock.gameMember.findFirst.mockResolvedValue({
-      gameArrival: day('2028-07-11'),
-      gameDeparture: day('2028-07-31'),
-    });
-    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
-      ...INPUT,
-      startDate: '2028-07-11',
-      endDate: '2028-07-31',
-    });
-    expect(result).toEqual({ ok: true });
-  });
-
-  it('refuses dates beyond one week outside the Games even for an early arrival', async () => {
-    prismaMock.gameMember.findFirst.mockResolvedValue({
-      id: MEMBER_ID,
       gameArrival: day('2028-07-01'),
       gameDeparture: day('2028-08-10'),
     });
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
       startDate: '2028-07-01',
-      endDate: '2028-07-30',
+      endDate: '2028-08-10',
+    });
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("refuses dates outside the person's arrival and departure", async () => {
+    prismaMock.gameMember.findFirst.mockResolvedValue({
+      gameArrival: day('2028-07-01'),
+      gameDeparture: day('2028-08-10'),
+    });
+    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
+      ...INPUT,
+      startDate: '2028-06-30',
+      endDate: '2028-08-10',
     });
     expect(result).toEqual({
       ok: false,
-      error: 'The dates must be between 2028-07-07 and 2028-08-06.',
+      error: 'The dates must be between 2028-07-01 and 2028-08-10.',
     });
+  });
+
+  it('uses the 30-day fallback for a missing travel date', async () => {
+    prismaMock.gameMember.findFirst.mockResolvedValue({
+      gameArrival: day('2028-07-01'),
+      gameDeparture: null,
+    });
+    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
+      ...INPUT,
+      startDate: '2028-07-01',
+      endDate: '2028-08-29',
+    });
+    expect(result).toEqual({ ok: true });
   });
 
   it('refuses a period that overlaps another one of the same person', async () => {

@@ -38,8 +38,27 @@ const TIMELINE: TimelineData = {
     { id: 2, name: 'Aa' },
   ],
   members: [
-    { id: 'member-1', name: 'Dana Kowalski', periods: [PERIOD] },
-    { id: 'member-2', name: 'Tomás Herrera', periods: [] },
+    {
+      id: 'member-1',
+      name: 'Dana Kowalski',
+      arrival: null,
+      departure: null,
+      periods: [PERIOD],
+    },
+    {
+      id: 'member-2',
+      name: 'Tomás Herrera',
+      arrival: null,
+      departure: null,
+      periods: [],
+    },
+    {
+      id: 'member-3',
+      name: 'Rafa Silva',
+      arrival: '2030-06-15',
+      departure: '2030-07-25',
+      periods: [],
+    },
   ],
 };
 
@@ -99,26 +118,36 @@ describe('AccreditationPanel', () => {
     expect(add).toBeEnabled();
   });
 
-  it('allows one week outside the Games days and no more', async () => {
+  it('uses the selected person travel dates, with a 30-day fallback', async () => {
     const { user } = renderPanel();
     const add = screen.getByRole('button', { name: 'Add' });
     const start = screen.getByLabelText('Start Date');
+    const end = screen.getByLabelText('End Date');
 
     await user.selectOptions(screen.getByLabelText('Person'), 'member-2');
+    expect(start).toHaveAttribute('min', '2030-06-01');
+    expect(end).toHaveAttribute('max', '2030-08-14');
+
+    await user.selectOptions(screen.getByLabelText('Person'), 'member-3');
+    expect(start).toHaveAttribute('min', '2030-06-15');
+    expect(end).toHaveAttribute('max', '2030-07-25');
+
     await user.selectOptions(screen.getByLabelText('Accreditation Type'), '1');
     await user.selectOptions(screen.getByLabelText('Hotel'), 'hotel-b');
-    expect(add).toBeEnabled();
-
     await user.clear(start);
-    await user.type(start, '2030-06-20');
+    await user.type(start, '2030-06-14');
     expect(add).toBeDisabled();
 
     await user.clear(start);
-    await user.type(start, '2030-06-24');
+    await user.type(start, '2030-06-15');
     expect(add).toBeEnabled();
+
+    await user.clear(end);
+    await user.type(end, '2030-07-26');
+    expect(add).toBeDisabled();
   });
 
-  it('does not save an existing period that runs outside the week', () => {
+  it('does not save an existing period outside the allowed dates', () => {
     renderPanel({
       memberId: 'member-1',
       period: {
@@ -126,8 +155,8 @@ describe('AccreditationPanel', () => {
         gameMemberId: 'member-1',
         propertyId: 'hotel-a',
         accreditationTypeId: 1,
-        startDate: '2030-06-20',
-        endDate: '2030-06-22',
+        startDate: '2030-05-01',
+        endDate: '2030-05-02',
         status: 'CONFIRMED',
       },
     });
