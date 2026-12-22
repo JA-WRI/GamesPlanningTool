@@ -1,5 +1,6 @@
 // AI contribution: 50% or more AI-generated
-import { MAX_NOTES_LENGTH, UUID_PATTERN } from './teamSizeDbMapping';
+import { UUID_PATTERN } from '@/lib/ids';
+import { MAX_NOTES_LENGTH } from './teamSizeDbMapping';
 import {
   MEDAL_POTENTIAL_OPTIONS,
   MedalPotential,

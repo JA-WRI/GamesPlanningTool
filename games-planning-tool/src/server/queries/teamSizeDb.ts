@@ -5,8 +5,8 @@ import {
   SavedTeamSize,
   dbToDisciplines,
   dbToTeamSize,
-  toDbIds,
 } from '@/features/team-size/lib/teamSizeDbMapping';
+import { toDbIds } from '@/lib/ids';
 
 // one NSO's team size for one game, null when the url ids are not real db ids
 export async function getTeamSize(
