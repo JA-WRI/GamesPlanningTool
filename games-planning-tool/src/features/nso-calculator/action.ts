@@ -1,7 +1,7 @@
 // 70% ai generated code
 'use server';
 
-import { prisma } from '@/lib/prisma';
+import { savePlanningStep } from '@/server/queries/stepStatus';
 
 const uuidPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -59,13 +59,7 @@ export async function saveTravelers(
     throw new Error('Invalid calculator request');
   }
 
-  return prisma.$transaction(async (tx) => {
-    const gameNso = await tx.gameNso.findUnique({
-      where: { gameId_nsoId: { gameId, nsoId } },
-    });
-
-    if (!gameNso) throw new Error('Game or NSO not found');
-
+  return savePlanningStep(gameId, nsoId, 'estimatedCosts', async (tx) => {
     const categories = await tx.travelerCategory.findMany();
     const categoryIds = new Map(categories.map((c) => [c.name, c.id]));
 
@@ -186,88 +180,85 @@ export async function saveEstimatedCosts(
     throw new Error('Invalid calculator request');
   }
 
-  return prisma.$transaction(async (tx) => {
-    const gameNso = await tx.gameNso.findUnique({
-      where: { gameId_nsoId: { gameId, nsoId } },
-    });
+  return savePlanningStep(
+    gameId,
+    nsoId,
+    'estimatedCosts',
+    async (tx, gameNsoId) => {
+      const existing = await tx.estimatedCostItem.findMany({
+        where: { gameNsoId },
+        select: { id: true },
+      });
 
-    if (!gameNso) {
-      throw new Error('Invalid game or NSO');
-    }
+      const existingIds = new Set(existing.map((item) => item.id));
+      const savedIds = new Set<number>();
+      const submittedIds = new Set<string>();
 
-    const existing = await tx.estimatedCostItem.findMany({
-      where: { gameNsoId: gameNso.id },
-      select: { id: true },
-    });
-
-    const existingIds = new Set(existing.map((item) => item.id));
-    const savedIds = new Set<number>();
-    const submittedIds = new Set<string>();
-
-    for (const row of rows) {
-      if (
-        !row ||
-        typeof row.id !== 'string' ||
-        submittedIds.has(row.id.toLowerCase()) ||
-        typeof row.category !== 'string' ||
-        !row.category.trim() ||
-        row.category.length > 200 ||
-        typeof row.unitOfMeasure !== 'string' ||
-        !/^CAD(?:\/[a-zA-Z]+)?$/.test(row.unitOfMeasure) ||
-        typeof row.notes !== 'string' ||
-        row.notes.length > 2000
-      ) {
-        throw new Error('Invalid or duplicate cost item');
-      }
-
-      submittedIds.add(row.id.toLowerCase());
-
-      const data = {
-        name: row.category.trim(),
-        costInCents: costToCents(row.amount),
-        unitOfMeasure: row.unitOfMeasure,
-        notes: row.notes,
-      };
-
-      if (/^[1-9]\d*$/.test(row.id)) {
-        const id = Number(row.id);
-
-        if (!Number.isSafeInteger(id) || !existingIds.has(id)) {
-          throw new Error('Cost item does not belong to this calculator');
+      for (const row of rows) {
+        if (
+          !row ||
+          typeof row.id !== 'string' ||
+          submittedIds.has(row.id.toLowerCase()) ||
+          typeof row.category !== 'string' ||
+          !row.category.trim() ||
+          row.category.length > 200 ||
+          typeof row.unitOfMeasure !== 'string' ||
+          !/^CAD(?:\/[a-zA-Z]+)?$/.test(row.unitOfMeasure) ||
+          typeof row.notes !== 'string' ||
+          row.notes.length > 2000
+        ) {
+          throw new Error('Invalid or duplicate cost item');
         }
 
-        await tx.estimatedCostItem.update({
-          where: { id },
-          data,
-        });
+        submittedIds.add(row.id.toLowerCase());
 
-        savedIds.add(id);
-      } else {
-        if (!uuidPattern.test(row.id)) {
-          throw new Error('Invalid new cost item ID');
+        const data = {
+          name: row.category.trim(),
+          costInCents: costToCents(row.amount),
+          unitOfMeasure: row.unitOfMeasure,
+          notes: row.notes,
+        };
+
+        if (/^[1-9]\d*$/.test(row.id)) {
+          const id = Number(row.id);
+
+          if (!Number.isSafeInteger(id) || !existingIds.has(id)) {
+            throw new Error('Cost item does not belong to this calculator');
+          }
+
+          await tx.estimatedCostItem.update({
+            where: { id },
+            data,
+          });
+
+          savedIds.add(id);
+        } else {
+          if (!uuidPattern.test(row.id)) {
+            throw new Error('Invalid new cost item ID');
+          }
+
+          const created = await tx.estimatedCostItem.create({
+            data: {
+              ...data,
+              gameNsoId,
+            },
+          });
+
+          savedIds.add(created.id);
         }
-
-        const created = await tx.estimatedCostItem.create({
-          data: {
-            ...data,
-            gameNsoId: gameNso.id,
-          },
-        });
-
-        savedIds.add(created.id);
       }
-    }
 
-    await tx.estimatedCostItem.deleteMany({
-      where: {
-        gameNsoId: gameNso.id,
-        id: { notIn: [...savedIds] },
-      },
-    });
+      await tx.estimatedCostItem.deleteMany({
+        where: {
+          gameNsoId,
+          id: { notIn: [...savedIds] },
+        },
+      });
 
-    return tx.estimatedCostItem.findMany({
-      where: { gameNsoId: gameNso.id },
-      orderBy: { id: 'asc' },
-    });
-  });
+      return tx.estimatedCostItem.findMany({
+        where: { gameNsoId },
+        orderBy: { id: 'asc' },
+      });
+    },
+  );
 }

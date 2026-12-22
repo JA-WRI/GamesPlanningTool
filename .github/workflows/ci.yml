@@ -110,6 +110,9 @@ jobs:
       - name: Apply database migrations
         run: npm run db:migrate
 
+      - name: Run database integration tests
+        run: npm run test:db
+
       - name: Install Playwright browsers
         run: npm run e2e:install
 

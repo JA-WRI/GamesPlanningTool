@@ -1,6 +1,13 @@
 //No substantial AI generated Code
 import { getSession } from './session';
 
+export async function canEditNso(nsoId: string): Promise<boolean> {
+  const session = await getSession();
+  if (!session?.user) return false;
+  if (session.user.role === 'nso') return session.user.nsoId === nsoId;
+  return true;
+}
+
 export async function isAdmin(): Promise<boolean> {
   const session = await getSession();
   return session.user.role === 'admin';

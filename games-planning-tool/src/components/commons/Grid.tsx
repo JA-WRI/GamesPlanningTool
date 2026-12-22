@@ -1,5 +1,7 @@
 // AI contribution: Above 50% Al-generated
-// This file contains AI generated code used to define the table body of the grid template from MUI Library, and to support column types, formulas, header, subtexts, and a delete confirmation popup
+// This file contains AI generated code used to define the table body of the grid template from MUI Library,
+// and to support column types, formulas, header, subtexts, and a delete confirmation popup.
+// This file has 500+ lines and the Grid function has 50+ lines (which is above the limit of good coding practices).
 'use client';
 
 import { useState } from 'react';
@@ -22,10 +24,13 @@ import {
 } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PlusIcon from '@mui/icons-material/Add';
+import CloseIcon from '@mui/icons-material/Close';
 import GridTextBox from '@/components/commons/GridTextBox';
 import { useGridValidation } from '@/hooks/useGridValidation';
+import type { ReactNode } from 'react';
 
-export type ColumnType = 'text' | 'email' | 'tel' | 'number' | 'select';
+export type ColumnType =
+  'text' | 'email' | 'tel' | 'number' | 'select' | 'date';
 export type CalculationOperator = '+' | '-' | '*';
 
 export interface SelectOption {
@@ -65,6 +70,9 @@ export interface ColumnDefinition<T> {
   formatValue?: (val: number) => string;
   allowedTextValues?: string[];
   digitsOnly?: boolean;
+  textOnly?: boolean;
+  required?: boolean;
+  showValidationErrorsOnChange?: boolean;
   readOnly?: boolean;
 }
 
@@ -79,8 +87,14 @@ interface GridProps<T extends Record<string, unknown>> {
   onValidationChange?: (hasError: boolean) => void;
   allowDelete?: boolean;
   allowAddRow?: boolean;
-  minWidth?: number | string; // customizavle minWidth
+  minWidth?: number | string; // customizable minWidth
   fitWidth?: boolean; // option to fit table width
+  // For extension points for accreditation timeline -- Optional
+  timelineHeader?: ReactNode;
+  renderRowTimeline?: (row: T) => ReactNode;
+  toolbarActions?: ReactNode;
+  rowHeight?: number;
+  onRemoveRow?: (row: T) => void;
 }
 
 export default function Grid<T extends Record<string, unknown>>({
@@ -96,9 +110,17 @@ export default function Grid<T extends Record<string, unknown>>({
   allowAddRow = true,
   minWidth = 1000,
   fitWidth = false,
+  timelineHeader,
+  renderRowTimeline,
+  toolbarActions,
+  rowHeight,
+  onRemoveRow,
 }: GridProps<T>) {
   const [deleteTargetIndex, setDeleteTargetIndex] = useState<number | null>(
     null,
+  );
+  const [changedCells, setChangedCells] = useState<Set<string>>(
+    () => new Set(),
   );
   const { getCellError } = useGridValidation(rows, columns, onValidationChange);
 
@@ -107,6 +129,11 @@ export default function Grid<T extends Record<string, unknown>>({
     field: keyof T,
     value: unknown,
   ) => {
+    const row = rows[rowIndex];
+    const rowKey = String(row.clientId ?? row.id ?? rowIndex);
+    const cellKey = `${rowKey}:${String(field)}`;
+    setChangedCells((current) => new Set(current).add(cellKey));
+
     const updatedRows = [...rows];
     updatedRows[rowIndex] = {
       ...updatedRows[rowIndex],
@@ -150,8 +177,16 @@ export default function Grid<T extends Record<string, unknown>>({
   // editing vs preview
   const showInputs = isEditing && !isPreview;
 
+  const hasTimelineColumn =
+    timelineHeader !== undefined || renderRowTimeline !== undefined;
+
   return (
     <div className="w-full space-y-4">
+      {toolbarActions && (
+        <div className="flex items-center justify-end gap-2">
+          {toolbarActions}
+        </div>
+      )}
       <TableContainer
         component={Paper}
         elevation={0}
@@ -170,6 +205,7 @@ export default function Grid<T extends Record<string, unknown>>({
             sx={{ backgroundColor: 'var(--color-background, #f8f5f0)' }}
           >
             <TableRow>
+              {showInputs && onRemoveRow && <TableCell sx={{ width: 50 }} />}
               {columns.map((col) => (
                 <TableCell
                   key={String(col.field)}
@@ -193,6 +229,18 @@ export default function Grid<T extends Record<string, unknown>>({
                   </div>
                 </TableCell>
               ))}
+              {hasTimelineColumn && (
+                <TableCell
+                  sx={{
+                    borderBottom: '1px solid #E5E7EB',
+                    py: 1.5,
+                    px: 1.5,
+                    minWidth: 300,
+                  }}
+                >
+                  {timelineHeader}
+                </TableCell>
+              )}
               {showInputs && allowDelete && (
                 <TableCell
                   align="center"
@@ -213,8 +261,15 @@ export default function Grid<T extends Record<string, unknown>>({
           <TableBody>
             {rows.map((row, rowIndex) => (
               <TableRow
-                key={(row as { id?: string }).id || rowIndex}
+                key={String(row.clientId || row.id || rowIndex)}
                 sx={{
+                  height: rowHeight,
+                  '& > td': {
+                    height: rowHeight,
+                    maxHeight: rowHeight,
+                    boxSizing: 'border-box',
+                    overflow: 'hidden',
+                  },
                   '&:last-child td, &:last-child th': { border: 0 },
                   '&:hover': {
                     backgroundColor: isEditing
@@ -223,11 +278,38 @@ export default function Grid<T extends Record<string, unknown>>({
                   },
                 }}
               >
+                {showInputs && onRemoveRow && (
+                  <TableCell align="center" sx={{ py: 1.5, width: 50 }}>
+                    {row.id === '' && (
+                      <IconButton
+                        size="small"
+                        aria-label="Remove new member"
+                        onClick={() => onRemoveRow(row)}
+                        sx={{
+                          color: 'grey.500',
+                          padding: '2px',
+                          '&:hover': {
+                            color: 'grey.700',
+                            backgroundColor: 'transparent',
+                          },
+                        }}
+                      >
+                        <CloseIcon sx={{ fontSize: 16 }} />
+                      </IconButton>
+                    )}
+                  </TableCell>
+                )}
                 {columns.map((col) => {
                   const rawComputed = col.formula
                     ? calculateValue(row, col.formula)
                     : (row[col.field] ?? '');
+                  const cellKey = `${String(row.clientId ?? row.id ?? rowIndex)}:${String(col.field)}`;
                   const errorMsg = getCellError(col, rawComputed);
+                  const visibleErrorMsg =
+                    col.showValidationErrorsOnChange &&
+                    !changedCells.has(cellKey)
+                      ? null
+                      : errorMsg;
                   const displayVal =
                     col.formula &&
                     typeof rawComputed === 'number' &&
@@ -318,8 +400,8 @@ export default function Grid<T extends Record<string, unknown>>({
                                 : (rawComputed as string | number)
                             }
                             placeholder={col.placeholder || col.label}
-                            error={Boolean(errorMsg)}
-                            helperText={errorMsg}
+                            error={Boolean(visibleErrorMsg)}
+                            helperText={visibleErrorMsg}
                             onChange={(e) => {
                               const val = e.target.value;
                               const isAllowedText = col.allowedTextValues?.some(
@@ -327,6 +409,7 @@ export default function Grid<T extends Record<string, unknown>>({
                                   item.toUpperCase() === val.toUpperCase(),
                               );
                               const parsedValue =
+                                col.textOnly ||
                                 col.digitsOnly ||
                                 isAllowedText ||
                                 Number.isNaN(Number(val)) ||
@@ -375,6 +458,20 @@ export default function Grid<T extends Record<string, unknown>>({
                     </TableCell>
                   );
                 })}
+                {hasTimelineColumn && (
+                  <TableCell
+                    sx={{
+                      height: rowHeight,
+                      maxHeight: rowHeight,
+                      py: 0,
+                      px: 1.5,
+                      overflow: 'hidden',
+                      minWidth: 300,
+                    }}
+                  >
+                    {renderRowTimeline?.(row)}
+                  </TableCell>
+                )}
                 {showInputs && allowDelete && (
                   <TableCell align="center" sx={{ py: 1.5 }}>
                     {!isPreview ? (

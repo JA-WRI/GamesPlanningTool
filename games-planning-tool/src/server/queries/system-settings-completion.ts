@@ -78,9 +78,9 @@ async function isGameDetailsComplete(gameId: number): Promise<boolean> {
   }).ok;
 }
 
-// TODO(#118): Participating NSOs
 async function isParticipatingNsosComplete(gameId: number): Promise<boolean> {
-  return false;
+  const count = await prisma.gameNso.count({ where: { gameId } });
+  return count > 0;
 }
 
 // TODO(#119): Properties & Prices

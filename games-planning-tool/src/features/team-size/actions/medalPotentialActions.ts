@@ -1,11 +1,12 @@
 // AI contribution: 50% or more AI-generated
 'use server';
 
+import { setStepStatus } from '@/server/queries/stepStatus';
 import { prisma } from '@/lib/prisma';
 import type { MedalRow } from '../lib/teamSizeGridLogic';
 import { toDbIds } from '../lib/teamSizeDbMapping';
 import { hasMedalRowsShape, medalRowsToDb } from '../lib/medalDbMapping';
-import { canEditNso } from './canEditNso';
+import { canEditNso } from '@/server/auth/permissions';
 
 // saves event, medal and notes for the NSO athletes in one game
 export async function saveMedalRows(
@@ -17,6 +18,8 @@ export async function saveMedalRows(
   if (!ids || !hasMedalRowsShape(rows)) return { ok: false };
   // the user must be allowed to edit this NSO
   if (!(await canEditNso(nsoId))) return { ok: false };
+
+  if (rows.length === 0) return { ok: true };
 
   const data = medalRowsToDb(rows);
   const rowIds = data.map((row) => row.id);
@@ -33,12 +36,19 @@ export async function saveMedalRows(
   });
   if (ownAthletes !== rowIds.length) return { ok: false };
 
+  const pairing = await prisma.gameNso.findUnique({
+    where: { gameId_nsoId: ids },
+    select: { id: true },
+  });
+  if (!pairing) return { ok: false };
+
   // all or nothing, the names are never changed here
-  await prisma.$transaction(
-    data.map(({ id, ...columns }) =>
+  await prisma.$transaction([
+    setStepStatus(pairing.id, 'teamSize', 'start'),
+    ...data.map(({ id, ...columns }) =>
       prisma.gameMember.update({ where: { id }, data: columns }),
     ),
-  );
+  ]);
 
   return { ok: true };
 }
