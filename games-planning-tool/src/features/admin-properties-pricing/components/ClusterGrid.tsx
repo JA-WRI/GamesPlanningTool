@@ -16,6 +16,17 @@ type PriceRow = { id: string; name: string } & Record<string, unknown>;
 
 const priceField = (occupancyTypeId: string) => `price_${occupancyTypeId}`;
 
+const toRow = (
+  p: SavedProperty,
+  occupancyTypes: ClusterData['occupancyTypes'],
+): PriceRow => ({
+  id: p.id,
+  name: p.name,
+  ...Object.fromEntries(
+    occupancyTypes.map((t) => [priceField(t.id), p.prices[t.id] ?? '']),
+  ),
+});
+
 export default function ClusterGrid({
   cluster,
   gameId,
@@ -46,42 +57,47 @@ export default function ClusterGrid({
     [cluster.occupancyTypes],
   );
 
-  const toRow = (p: SavedProperty): PriceRow => ({
-    id: p.id,
-    name: p.name,
-    ...Object.fromEntries(
-      cluster.occupancyTypes.map((t) => [
-        priceField(t.id),
-        p.prices[t.id] ?? '',
-      ]),
-    ),
-  });
-
   const initialRows = useMemo<PriceRow[]>(
-    () => cluster.properties.map(toRow),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    () => cluster.properties.map((p) => toRow(p, cluster.occupancyTypes)),
     [cluster.properties, cluster.occupancyTypes],
   );
 
+  const gridKey = useMemo(
+    () =>
+      JSON.stringify([
+        cluster.id,
+        cluster.occupancyTypes.map((t) => t.id),
+        initialRows,
+      ]),
+    [cluster.id, cluster.occupancyTypes, initialRows],
+  );
+
   const handleSave = async (rows: PriceRow[]) => {
-    const result = await saveClusterProperties({
-      gameId,
-      clusterId: cluster.id,
-      rows: rows.map((r) => ({
-        id: r.id,
-        name: String(r.name ?? ''),
-        prices: Object.fromEntries(
-          cluster.occupancyTypes.map((t) => [t.id, r[priceField(t.id)]]),
-        ),
-      })),
-    });
+    let result: Awaited<ReturnType<typeof saveClusterProperties>>;
+    try {
+      result = await saveClusterProperties({
+        gameId,
+        clusterId: cluster.id,
+        rows: rows.map((r) => ({
+          id: r.id,
+          name: String(r.name ?? ''),
+          prices: Object.fromEntries(
+            cluster.occupancyTypes.map((t) => [t.id, r[priceField(t.id)]]),
+          ),
+        })),
+      });
+    } catch (err) {
+      console.error('saveClusterProperties failed:', err);
+      alert('Could not save. Please try again.');
+      throw err;
+    }
 
     if (!result.ok) {
       alert(result.error);
       throw new Error(result.error);
     }
 
-    return result.properties.map(toRow);
+    return result.properties.map((p) => toRow(p, cluster.occupancyTypes));
   };
 
   const handleDeleteCluster = async () => {
@@ -107,7 +123,7 @@ export default function ClusterGrid({
   return (
     <div>
       <BaseGridPage<PriceRow>
-        key={`${cluster.id}:${JSON.stringify(initialRows)}:${cluster.occupancyTypes.map((t) => t.id).join('|')}`}
+        key={gridKey}
         title={cluster.name}
         initialData={initialRows}
         columns={columns}

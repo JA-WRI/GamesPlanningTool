@@ -52,6 +52,6 @@ export async function deleteCluster(input: {
     };
   }
 
-  revalidatePath(`/admin/system-settings/${gameId}/properties`);
+  revalidatePath('/', 'layout');
   return { ok: true };
 }

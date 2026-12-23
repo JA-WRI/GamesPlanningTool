@@ -13,7 +13,9 @@ export default async function PropertiesPage({
 }) {
   const { gameId: rawGameId } = await params;
   const gameId = Number(rawGameId);
-  if (!Number.isInteger(gameId)) notFound();
+  if (!Number.isInteger(gameId) || gameId <= 0 || gameId > 2147483647) {
+    notFound();
+  }
 
   const [occupancyTypes, clusters] = await Promise.all([
     listOccupancyTypes(),

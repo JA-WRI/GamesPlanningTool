@@ -132,6 +132,17 @@ export async function saveClusterProperties(input: {
       await tx.property.deleteMany({ where: { id: { in: removedIds } } });
     }
 
+    // Free up all current names first, so hotels can take each other's names
+    // without tripping @@unique([clusterId, name]) midway through the save.
+    for (const row of rows) {
+      if (existingIds.has(row.id)) {
+        await tx.property.update({
+          where: { id: row.id },
+          data: { name: `__tmp__${row.id}` },
+        });
+      }
+    }
+
     for (const [index, row] of rows.entries()) {
       let propertyId: string;
       if (existingIds.has(row.id)) {
