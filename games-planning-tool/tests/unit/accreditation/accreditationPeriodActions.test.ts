@@ -270,7 +270,8 @@ describe('createAccreditationPeriod', () => {
     });
     expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
       ok: false,
-      error: "This person's arrival date must be on or before their departure date.",
+      error:
+        "This person's arrival date must be on or before their departure date.",
     });
   });
 
