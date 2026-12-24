@@ -1,6 +1,7 @@
 // AI contribution: 50% or more AI-generated
 import { describe, it, expect } from 'vitest';
 import {
+  allowedDays,
   findPeriodError,
   formatDay,
   parseDay,
@@ -88,6 +89,26 @@ describe('parsePeriodInput', () => {
   });
 });
 
+describe('allowedDays', () => {
+  it("uses the person's arrival and departure when set", () => {
+    expect(
+      allowedDays(GAMES, day('2028-07-01'), day('2028-08-10')),
+    ).toEqual(range('2028-07-01', '2028-08-10'));
+  });
+
+  it('falls back to 30 days around the Games when not set', () => {
+    expect(allowedDays(GAMES, null, null)).toEqual(
+      range('2028-06-14', '2028-08-29'),
+    );
+  });
+
+  it('keeps travel dates in the wrong order for validation to report', () => {
+    expect(
+      allowedDays(GAMES, day('2028-07-25'), day('2028-07-15')),
+    ).toEqual(range('2028-07-25', '2028-07-15'));
+  });
+});
+
 describe('periodsOverlap', () => {
   it('finds periods that share a day', () => {
     expect(
@@ -113,6 +134,16 @@ describe('findPeriodError', () => {
     expect(
       findPeriodError(range('2028-07-14', '2028-07-20'), GAMES, []),
     ).toBeNull();
+  });
+
+  it("explains when the person's arrival is after their departure", () => {
+    expect(
+      findPeriodError(
+        range('2028-07-21', '2028-07-30'),
+        range('2028-07-25', '2028-07-15'),
+        [],
+      ),
+    ).toBe("This person's arrival date must be on or before their departure date.");
   });
 
   it('accepts a one day period', () => {

@@ -263,6 +263,17 @@ describe('createAccreditationPeriod', () => {
     });
   });
 
+  it('explains when arrival and departure dates are in the wrong order', async () => {
+    prismaMock.gameMember.findFirst.mockResolvedValue({
+      gameArrival: day('2028-07-25'),
+      gameDeparture: day('2028-07-15'),
+    });
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: false,
+      error: "This person's arrival date must be on or before their departure date.",
+    });
+  });
+
   it('uses the 30-day fallback for a missing travel date', async () => {
     prismaMock.gameMember.findFirst.mockResolvedValue({
       gameArrival: day('2028-07-01'),

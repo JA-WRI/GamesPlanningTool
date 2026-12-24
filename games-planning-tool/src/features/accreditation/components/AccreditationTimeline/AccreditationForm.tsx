@@ -1,4 +1,5 @@
 // AI contribution: 50% or more AI-generated.
+import { TRAVEL_DATES_ERROR } from '../../lib/accreditationPeriodLogic';
 import type { TimelineData } from '../../lib/timelineLogic';
 import DateRangeFields from './DateRangeFields';
 import PanelActions from './PanelActions';
@@ -25,6 +26,13 @@ export default function AccreditationForm({
   onClose,
 }: Props) {
   const type = types[Number(form.values.accreditationTypeId)];
+  const dateError =
+    form.member?.arrival &&
+    form.member.departure &&
+    form.member.arrival > form.member.departure
+      ? TRAVEL_DATES_ERROR
+      : null;
+  const error = actions.error ?? dateError;
   return (
     <form onSubmit={actions.submit} className="flex flex-col gap-3">
       <PeriodSelects
@@ -44,9 +52,9 @@ export default function AccreditationForm({
         typeColor={type?.color}
         typeName={type?.name}
       />
-      {actions.error && (
+      {error && (
         <p role="alert" className="text-sm text-error">
-          {actions.error}
+          {error}
         </p>
       )}
       <PanelActions

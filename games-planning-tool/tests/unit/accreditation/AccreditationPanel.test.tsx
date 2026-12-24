@@ -59,6 +59,13 @@ const TIMELINE: TimelineData = {
       departure: '2030-07-25',
       periods: [],
     },
+    {
+      id: 'member-4',
+      name: 'Samir Haddad',
+      arrival: '2030-07-20',
+      departure: '2030-07-10',
+      periods: [],
+    },
   ],
 };
 
@@ -132,6 +139,16 @@ describe('AccreditationPanel', () => {
     expect(start).toHaveAttribute('min', '2030-06-15');
     expect(end).toHaveAttribute('max', '2030-07-25');
 
+    await user.selectOptions(screen.getByLabelText('Person'), 'member-4');
+    expect(start).toHaveAttribute('min', '2030-07-20');
+    expect(end).toHaveAttribute('max', '2030-07-10');
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "This person's arrival date must be on or before their departure date.",
+    );
+    expect(add).toBeDisabled();
+
+    await user.selectOptions(screen.getByLabelText('Person'), 'member-3');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Accreditation Type'), '1');
     await user.selectOptions(screen.getByLabelText('Hotel'), 'hotel-b');
     await user.clear(start);

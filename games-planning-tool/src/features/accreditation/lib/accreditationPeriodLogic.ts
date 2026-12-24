@@ -18,6 +18,9 @@ const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 // fallback when the person has no arrival or departure saved
 export const FALLBACK_DAYS_OUTSIDE = 30;
 
+export const TRAVEL_DATES_ERROR =
+  "This person's arrival date must be on or before their departure date.";
+
 const DAY_MS = 86_400_000;
 
 export function shiftDays(day: Date, days: number): Date {
@@ -94,6 +97,9 @@ export function findPeriodError(
   allowed: DayRange,
   otherPeriods: DayRange[],
 ): string | null {
+  if (allowed.end < allowed.start) {
+    return TRAVEL_DATES_ERROR;
+  }
   if (period.end < period.start) {
     return 'The end date must be on or after the start date.';
   }
