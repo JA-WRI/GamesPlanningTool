@@ -12,6 +12,7 @@ import {
   allowedDays,
   findPeriodError,
   parsePeriodInput,
+  shiftDays,
   type PeriodData,
 } from '../lib/accreditationPeriodLogic';
 
@@ -127,6 +128,59 @@ async function findGameHotelId(
   return hotel?.id ?? null;
 }
 
+async function mergeAdjacentPeriods(
+  tx: Prisma.TransactionClient,
+  gameMemberId: string,
+) {
+  const periods = await tx.accreditationPeriod.findMany({
+    where: { gameMemberId },
+    orderBy: { startDate: 'asc' },
+    select: {
+      id: true,
+      gamePropertyId: true,
+      accreditationTypeId: true,
+      status: true,
+      startDate: true,
+      endDate: true,
+    },
+  });
+  const groups = new Map<string, typeof periods>();
+  for (const period of periods) {
+    const key = `${period.gamePropertyId}:${period.accreditationTypeId}:${period.status}`;
+    const group = groups.get(key);
+    if (group) group.push(period);
+    else groups.set(key, [period]);
+  }
+  for (const group of groups.values()) {
+    let first = 0;
+    while (first < group.length) {
+      let last = first;
+      let endDate = group[first].endDate;
+      while (
+        last + 1 < group.length &&
+        shiftDays(endDate, 1).getTime() === group[last + 1].startDate.getTime()
+      ) {
+        last += 1;
+        if (group[last].endDate > endDate) endDate = group[last].endDate;
+      }
+      if (last > first) {
+        await tx.accreditationPeriod.update({
+          where: { id: group[first].id },
+          data: { endDate },
+        });
+        await tx.accreditationPeriod.deleteMany({
+          where: {
+            id: {
+              in: group.slice(first + 1, last + 1).map((period) => period.id),
+            },
+          },
+        });
+      }
+      first = last + 1;
+    }
+  }
+}
+
 // checks and saves in one transaction, so two saves at once can't overlap
 async function checkAndSave(
   ids: DbIds,
@@ -145,7 +199,21 @@ async function checkAndSave(
           period.propertyId,
         );
         if (!gameHotelId) return fail('This hotel is not linked to this Game.');
+        const typeEnabled = await tx.gameAccreditationType.findUnique({
+          where: {
+            gameId_accreditationTypeId: {
+              gameId: ids.gameId,
+              accreditationTypeId: period.accreditationTypeId,
+            },
+          },
+          select: { accreditationTypeId: true },
+        });
+        if (!typeEnabled)
+          return fail(
+            'This accreditation type is not available for this Game.',
+          );
         await save(tx, gameHotelId);
+        await mergeAdjacentPeriods(tx, period.gameMemberId);
         return { ok: true } as const;
       },
       { isolationLevel: 'Serializable' },
@@ -160,6 +228,7 @@ async function checkAndSave(
 const toDb = (period: PeriodData, gameHotelId: string) => ({
   gameMemberId: period.gameMemberId,
   gamePropertyId: gameHotelId,
+  accreditationTypeId: period.accreditationTypeId,
   startDate: period.start,
   endDate: period.end,
   status: period.status,

@@ -1,4 +1,5 @@
 // AI contribution: less than 50% AI-generated
+import type { ReactNode } from 'react';
 import type { TeamJourneyRow } from './types';
 import { staffColumns, athleteColumns } from './teamJourneyColumns';
 import TeamJourneySection from './TeamJourneySection';
@@ -14,6 +15,9 @@ interface TeamJourneySectionsProps {
   onAddStaff?: () => void;
   onAddAthlete?: () => void;
   onRemoveRow: (row: TeamJourneyRow) => void;
+  timelineHeader?: ReactNode;
+  renderRowTimeline?: (row: TeamJourneyRow) => ReactNode;
+  pinnedFields?: string[];
 }
 
 export default function TeamJourneySections({
@@ -27,6 +31,9 @@ export default function TeamJourneySections({
   onAddStaff,
   onAddAthlete,
   onRemoveRow,
+  timelineHeader,
+  renderRowTimeline,
+  pinnedFields,
 }: TeamJourneySectionsProps) {
   return (
     <>
@@ -40,6 +47,9 @@ export default function TeamJourneySections({
         onAddRow={onAddStaff}
         onRemoveRow={onRemoveRow}
         addButtonLabel="Add Staff"
+        timelineHeader={staffRows.length ? timelineHeader : undefined}
+        renderRowTimeline={staffRows.length ? renderRowTimeline : undefined}
+        pinnedFields={pinnedFields}
       />
 
       <TeamJourneySection
@@ -52,6 +62,9 @@ export default function TeamJourneySections({
         onAddRow={onAddAthlete}
         onRemoveRow={onRemoveRow}
         addButtonLabel="Add Athlete"
+        timelineHeader={athleteRows.length ? timelineHeader : undefined}
+        renderRowTimeline={athleteRows.length ? renderRowTimeline : undefined}
+        pinnedFields={pinnedFields}
       />
     </>
   );

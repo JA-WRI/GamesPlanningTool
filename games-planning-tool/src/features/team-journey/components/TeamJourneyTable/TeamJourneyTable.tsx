@@ -1,10 +1,11 @@
 // AI contribution: less than 50% AI-generated
 'use client';
 
-import { useState } from 'react';
 import type { TeamJourneyTableProps } from './types';
 import { filterTeamJourneyRows } from './teamJourneyHelpers';
 import { useTeamJourneyGrid } from './useTeamJourneyGrid';
+import { useTeamJourneyTableControls } from './useTeamJourneyTableControls';
+import PinnedColumnsMenu from './PinnedColumnsMenu';
 import TeamJourneyHeader from './TeamJourneyHeader';
 import TeamJourneySections from './TeamJourneySections';
 import Paper from '@mui/material/Paper';
@@ -12,23 +13,14 @@ import Paper from '@mui/material/Paper';
 export default function TeamJourneyTable({
   initialRows,
   onSave,
+  timelineHeader,
+  renderRowTimeline,
+  timelineInfo,
+  toolbarActions,
 }: TeamJourneyTableProps) {
   const grid = useTeamJourneyGrid(initialRows, onSave);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isPreview, setIsPreview] = useState(false);
-
-  const filteredRows = filterTeamJourneyRows(grid.rows, searchQuery);
-  const isTableEditing = grid.isEditing && !grid.isSaving && !isPreview;
-
-  const handleEditToggle = () => {
-    grid.setIsEditing(true);
-    setIsPreview(false);
-  };
-
-  const handleCancel = () => {
-    grid.handleCancel();
-    setIsPreview(false);
-  };
+  const controls = useTeamJourneyTableControls(grid);
+  const filteredRows = filterTeamJourneyRows(grid.rows, controls.searchQuery);
 
   return (
     <Paper
@@ -38,19 +30,27 @@ export default function TeamJourneyTable({
       <div className="p-4 space-y-4">
         <TeamJourneyHeader
           grid={grid}
-          isPreview={isPreview}
-          setIsPreview={setIsPreview}
-          onEdit={handleEditToggle}
-          onCancel={handleCancel}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
+          isPreview={controls.isPreview}
+          setIsPreview={controls.setIsPreview}
+          onEdit={controls.handleEdit}
+          onCancel={controls.handleCancel}
+          searchQuery={controls.searchQuery}
+          onSearchChange={controls.setSearchQuery}
+          columnsMenu={
+            <PinnedColumnsMenu
+              pinned={controls.pinnedFields}
+              onToggle={controls.togglePinned}
+            />
+          }
+          toolbarActions={toolbarActions}
         />
+        {timelineInfo}
         <TeamJourneySections
           staffRows={filteredRows.filter((row) => row.memberType === 'staff')}
           athleteRows={filteredRows.filter(
             (row) => row.memberType === 'athlete',
           )}
-          isEditing={isTableEditing}
+          isEditing={grid.isEditing && !grid.isSaving && !controls.isPreview}
           onStaffRowsChange={grid.updateStaffRows}
           onAthleteRowsChange={grid.updateAthleteRows}
           onAddStaff={grid.handleAddStaff}
@@ -58,6 +58,9 @@ export default function TeamJourneyTable({
           onStaffValidationChange={grid.setStaffHasValidationError}
           onAthleteValidationChange={grid.setAthleteHasValidationError}
           onRemoveRow={(row) => grid.handleRemoveRow(row.clientId)}
+          timelineHeader={timelineHeader}
+          renderRowTimeline={renderRowTimeline}
+          pinnedFields={controls.pinnedFields}
         />
       </div>
     </Paper>
