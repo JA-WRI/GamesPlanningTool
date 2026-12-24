@@ -1,13 +1,14 @@
 // AI contribution: 50% or more AI-generated.
 import {
-  dayText,
+  dayLabel,
   type TimelineData,
   type TimelinePeriod,
+  type TypeStyleMap,
 } from '../../lib/timelineLogic';
 
 type ExistingPeriodsProps = {
   timeline: TimelineData;
-  types: Record<number, { name: string; color: string }>;
+  types: TypeStyleMap;
   periods: TimelinePeriod[];
   editingId?: string;
 };
@@ -34,7 +35,8 @@ export default function ExistingPeriods({
         return (
           <li key={period.id} className="flex justify-between gap-3 py-1.5">
             <span>
-              {dayText(period.startDate)} to {dayText(period.endDate)}
+              {dayLabel(period.startDate, ' ')} to{' '}
+              {dayLabel(period.endDate, ' ')}
             </span>
             <span className="truncate text-muted">
               {[type, hotel].filter(Boolean).join(' · ')}

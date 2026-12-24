@@ -7,7 +7,7 @@ interface TeamJourneyToolbarProps {
   saveError: string | null;
   onSearchChange: (value: string) => void;
   columnsMenu?: ReactNode;
-  actions?: ReactNode;
+  toolbarActions?: ReactNode;
 }
 
 export default function TeamJourneyToolbar({
@@ -15,7 +15,7 @@ export default function TeamJourneyToolbar({
   saveError,
   onSearchChange,
   columnsMenu,
-  actions,
+  toolbarActions,
 }: TeamJourneyToolbarProps) {
   return (
     <div className="space-y-3">
@@ -31,8 +31,10 @@ export default function TeamJourneyToolbar({
           </div>
           {columnsMenu}
         </div>
-        {actions && (
-          <div className="flex shrink-0 items-center gap-2">{actions}</div>
+        {toolbarActions && (
+          <div className="flex shrink-0 items-center gap-2">
+            {toolbarActions}
+          </div>
         )}
       </div>
       {saveError && <p className="text-red-600">{saveError}</p>}

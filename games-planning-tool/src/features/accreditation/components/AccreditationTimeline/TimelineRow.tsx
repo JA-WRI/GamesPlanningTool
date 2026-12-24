@@ -9,6 +9,7 @@ import {
   statusStyle,
   type TimelineMember,
   type TimelinePeriod,
+  type TypeStyleMap,
 } from '../../lib/timelineLogic';
 
 type TimelineBarProps = {
@@ -60,7 +61,7 @@ type TimelineRowProps = {
   end: string;
   dayCount: number;
   hotels: Record<string, { name: string }>;
-  types: Record<number, { name: string; color: string }>;
+  types: TypeStyleMap;
   onSelect?: (period: TimelinePeriod) => void;
 };
 

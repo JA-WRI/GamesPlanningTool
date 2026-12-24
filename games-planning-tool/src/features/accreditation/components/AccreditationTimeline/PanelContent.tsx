@@ -1,7 +1,7 @@
 // AI contribution: 50% or more AI-generated.
 'use client';
 
-import type { TimelineData } from '../../lib/timelineLogic';
+import type { TimelineData, TypeStyleMap } from '../../lib/timelineLogic';
 import AccreditationForm from './AccreditationForm';
 import ExistingPeriods from './ExistingPeriods';
 import type { useAccreditationActions } from './useAccreditationActions';
@@ -16,7 +16,7 @@ type PanelContentProps = {
   editing: EditingPeriod;
   form: ReturnType<typeof useAccreditationForm>;
   actions: ReturnType<typeof useAccreditationActions>;
-  types: Record<number, { name: string; color: string }>;
+  types: TypeStyleMap;
   onClose: () => void;
 };
 

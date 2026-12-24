@@ -21,7 +21,7 @@ export const FALLBACK_DAYS_OUTSIDE = 30;
 export const TRAVEL_DATES_ERROR =
   "This person's arrival date must be on or before their departure date.";
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
 
 export function shiftDays(day: Date, days: number): Date {
   return new Date(day.getTime() + days * DAY_MS);

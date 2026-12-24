@@ -12,6 +12,7 @@ import {
   allowedDays,
   findPeriodError,
   parsePeriodInput,
+  shiftDays,
   type PeriodData,
 } from '../lib/accreditationPeriodLogic';
 
@@ -127,9 +128,6 @@ async function findGameHotelId(
   return hotel?.id ?? null;
 }
 
-const DAY_MS = 86_400_000;
-const addDay = (day: Date) => new Date(day.getTime() + DAY_MS);
-
 async function mergeAdjacentPeriods(
   tx: Prisma.TransactionClient,
   gameMemberId: string,
@@ -160,7 +158,7 @@ async function mergeAdjacentPeriods(
       let endDate = group[first].endDate;
       while (
         last + 1 < group.length &&
-        addDay(endDate).getTime() === group[last + 1].startDate.getTime()
+        shiftDays(endDate, 1).getTime() === group[last + 1].startDate.getTime()
       ) {
         last += 1;
         if (group[last].endDate > endDate) endDate = group[last].endDate;

@@ -430,4 +430,25 @@ describe('Grid Component', () => {
     const nameHeader = screen.getByText('Name').closest('th');
     expect(nameHeader).toHaveStyle({ position: 'sticky', left: '50px' });
   });
+
+  it('keeps the remove column sticky when columns are pinned in edit mode', () => {
+    const { container } = render(
+      <Grid
+        columns={columns}
+        rows={rows}
+        isEditing={true}
+        onRowsChange={mockOnRowsChange}
+        onRemoveRow={vi.fn()}
+        pinnedFields={['name']}
+      />,
+    );
+
+    const headerCells = container.querySelectorAll('thead tr th');
+    const bodyCells = container.querySelectorAll('tbody tr td');
+
+    expect(headerCells[0]).toHaveStyle({ position: 'sticky', left: '0px' });
+    expect(headerCells[1]).toHaveStyle({ position: 'sticky', left: '50px' });
+    expect(bodyCells[0]).toHaveStyle({ position: 'sticky', left: '0px' });
+    expect(bodyCells[1]).toHaveStyle({ position: 'sticky', left: '50px' });
+  });
 });

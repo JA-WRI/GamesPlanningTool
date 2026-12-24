@@ -45,7 +45,7 @@ export default function TeamJourneyHeader({
         saveError={grid.saveError}
         onSearchChange={onSearchChange}
         columnsMenu={columnsMenu}
-        actions={toolbarActions}
+        toolbarActions={toolbarActions}
       />
     </>
   );

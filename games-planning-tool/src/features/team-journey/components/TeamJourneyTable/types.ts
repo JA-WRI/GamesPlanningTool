@@ -27,7 +27,7 @@ export interface TeamJourneyTableProps {
   onSave: (rows: TeamJourneyRow[]) => void | Promise<unknown>;
   timelineHeader?: ReactNode;
   renderRowTimeline?: (row: TeamJourneyRow) => ReactNode;
-  timelineToolbar?: ReactNode;
+  timelineInfo?: ReactNode;
   toolbarActions?: ReactNode;
 }
 

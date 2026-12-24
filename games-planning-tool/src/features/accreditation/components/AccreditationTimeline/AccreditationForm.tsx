@@ -1,6 +1,6 @@
 // AI contribution: 50% or more AI-generated.
 import { TRAVEL_DATES_ERROR } from '../../lib/accreditationPeriodLogic';
-import type { TimelineData } from '../../lib/timelineLogic';
+import type { TimelineData, TypeStyleMap } from '../../lib/timelineLogic';
 import DateRangeFields from './DateRangeFields';
 import PanelActions from './PanelActions';
 import PeriodSelects from './PeriodSelects';
@@ -13,7 +13,7 @@ type Props = {
   editing: boolean;
   form: ReturnType<typeof useAccreditationForm>;
   actions: ReturnType<typeof useAccreditationActions>;
-  types: Record<number, { name: string; color: string }>;
+  types: TypeStyleMap;
   onClose: () => void;
 };
 

@@ -4,11 +4,12 @@ import {
   STATUS_LABELS,
   statusStyle,
   type TimelineType,
+  type TypeStyleMap,
 } from '../../lib/timelineLogic';
 
 type TimelineLegendProps = {
   types: TimelineType[];
-  styles: Record<number, { name: string; color: string }>;
+  styles: TypeStyleMap;
 };
 
 const SWATCH = 'inline-block h-2.5 w-2.5 rounded-sm';

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { AccreditationStatus } from '@/generated/prisma/enums';
 import { FALLBACK_DAYS_OUTSIDE } from '../../lib/accreditationPeriodLogic';
 import {
-  addDays,
+  shiftIsoDays,
   type TimelineData,
   type TimelinePeriod,
 } from '../../lib/timelineLogic';
@@ -20,7 +20,6 @@ export type FormValues = {
 };
 
 export type EditingPeriod = {
-  memberId: string;
   period: TimelinePeriod;
 } | null;
 
@@ -29,7 +28,7 @@ function initialValues(
   timeline: TimelineData,
 ): FormValues {
   return {
-    memberId: editing?.memberId ?? '',
+    memberId: editing?.period.gameMemberId ?? '',
     accreditationTypeId: editing
       ? String(editing.period.accreditationTypeId)
       : '',
@@ -66,9 +65,9 @@ export function useAccreditationForm(
     setValues((current) => ({ ...current, [key]: value }));
   const member = timeline.members.find((row) => row.id === values.memberId);
   const minDate =
-    member?.arrival ?? addDays(timeline.start, -FALLBACK_DAYS_OUTSIDE);
+    member?.arrival ?? shiftIsoDays(timeline.start, -FALLBACK_DAYS_OUTSIDE);
   const maxDate =
-    member?.departure ?? addDays(timeline.end, FALLBACK_DAYS_OUTSIDE);
+    member?.departure ?? shiftIsoDays(timeline.end, FALLBACK_DAYS_OUTSIDE);
   const ready = isReady(values, minDate, maxDate);
   return { values, setValue, minDate, maxDate, ready, member };
 }

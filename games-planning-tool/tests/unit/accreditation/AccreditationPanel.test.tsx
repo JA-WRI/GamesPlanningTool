@@ -166,7 +166,6 @@ describe('AccreditationPanel', () => {
 
   it('does not save an existing period outside the allowed dates', () => {
     renderPanel({
-      memberId: 'member-1',
       period: {
         id: 'period-x',
         gameMemberId: 'member-1',
@@ -225,7 +224,6 @@ describe('AccreditationPanel', () => {
 
   it('edits an existing period', async () => {
     const { user } = renderPanel({
-      memberId: 'member-1',
       period: PERIOD,
     });
 
@@ -251,7 +249,6 @@ describe('AccreditationPanel', () => {
 
   it('asks before deleting an existing period', async () => {
     const { user, onSaved } = renderPanel({
-      memberId: 'member-1',
       period: PERIOD,
     });
 
@@ -275,7 +272,6 @@ describe('AccreditationPanel', () => {
 
   it('keeps the period when the delete dialog is cancelled', async () => {
     const { user } = renderPanel({
-      memberId: 'member-1',
       period: PERIOD,
     });
 

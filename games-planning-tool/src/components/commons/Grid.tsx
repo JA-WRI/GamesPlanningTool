@@ -184,19 +184,26 @@ export default function Grid<T extends Record<string, unknown>>({
   const hasTimelineColumn =
     timelineHeader !== undefined || renderRowTimeline !== undefined;
 
+  const stickyBaseStyle = (left: number, header: boolean) => ({
+    position: 'sticky' as const,
+    left,
+    zIndex: header ? 3 : 2,
+    backgroundColor: header
+      ? 'var(--color-background, #f8f5f0)'
+      : 'var(--color-surface, #ffffff)',
+  });
+
   const stickyStyle = (field: keyof T, header: boolean) => {
     const key = String(field);
     if (!pinnedFields.includes(key)) return {};
     const leading = showInputs && onRemoveRow ? 50 : 0;
-    return {
-      position: 'sticky' as const,
-      left: leading + (offsets[key] ?? 0),
-      zIndex: header ? 3 : 2,
-      backgroundColor: header
-        ? 'var(--color-background, #f8f5f0)'
-        : 'var(--color-surface, #ffffff)',
-    };
+    return stickyBaseStyle(leading + (offsets[key] ?? 0), header);
   };
+
+  const leadingStickyStyle = (header: boolean) =>
+    showInputs && onRemoveRow && pinnedFields.length > 0
+      ? stickyBaseStyle(0, header)
+      : {};
 
   return (
     <div className="w-full space-y-4">
@@ -223,7 +230,9 @@ export default function Grid<T extends Record<string, unknown>>({
             sx={{ backgroundColor: 'var(--color-background, #f8f5f0)' }}
           >
             <TableRow>
-              {showInputs && onRemoveRow && <TableCell sx={{ width: 50 }} />}
+              {showInputs && onRemoveRow && (
+                <TableCell sx={{ width: 50, ...leadingStickyStyle(true) }} />
+              )}
               {columns.map((col) => (
                 <TableCell
                   key={String(col.field)}
@@ -299,7 +308,14 @@ export default function Grid<T extends Record<string, unknown>>({
                 }}
               >
                 {showInputs && onRemoveRow && (
-                  <TableCell align="center" sx={{ py: 1.5, width: 50 }}>
+                  <TableCell
+                    align="center"
+                    sx={{
+                      py: 1.5,
+                      width: 50,
+                      ...leadingStickyStyle(false),
+                    }}
+                  >
                     {row.id === '' && (
                       <IconButton
                         size="small"

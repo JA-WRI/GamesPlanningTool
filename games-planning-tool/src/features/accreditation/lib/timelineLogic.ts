@@ -1,12 +1,14 @@
 // AI contribution: 50% or more AI-generated.
 import type { CSSProperties } from 'react';
 import type { AccreditationStatus } from '@/generated/prisma/enums';
+import { DAY_MS, shiftDays } from './accreditationPeriodLogic';
 
 export const DAY_WIDTH = 40;
 export const ROW_HEIGHT = 48;
 
 export type TimelineHotel = { id: string; name: string };
 export type TimelineType = { id: number; name: string };
+export type TypeStyleMap = Record<number, { name: string; color: string }>;
 
 export type TimelinePeriod = {
   id: string;
@@ -35,8 +37,6 @@ export type TimelineData = {
 };
 
 export type TimelineSpan = { left: number; width: number };
-
-const DAY_MS = 86_400_000;
 
 const MONTHS = [
   'Jan',
@@ -78,7 +78,7 @@ export const STATUS_LABELS: Record<AccreditationStatus, string> = {
 
 const dayNumber = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
 
-export function gameDays(start: string, end: string): string[] {
+export function rangeDays(start: string, end: string): string[] {
   const first = dayNumber(start);
   const count = dayNumber(end) - first + 1;
   if (count < 1) return [];
@@ -87,12 +87,14 @@ export function gameDays(start: string, end: string): string[] {
   );
 }
 
-export function dayLabel(iso: string): string {
-  return `${Number(iso.slice(8, 10))}-${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+export function dayLabel(iso: string, separator = '-'): string {
+  return `${Number(iso.slice(8, 10))}${separator}${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 }
 
-export function addDays(iso: string, days: number): string {
-  return new Date((dayNumber(iso) + days) * DAY_MS).toISOString().slice(0, 10);
+export function shiftIsoDays(iso: string, days: number): string {
+  return shiftDays(new Date(`${iso}T00:00:00Z`), days)
+    .toISOString()
+    .slice(0, 10);
 }
 
 export type TimelineBar = {
@@ -112,7 +114,7 @@ export function mergePeriods(periods: TimelinePeriod[]): TimelineBar[] {
       last.period.propertyId === period.propertyId &&
       last.period.accreditationTypeId === period.accreditationTypeId &&
       last.period.status === period.status &&
-      addDays(last.endDate, 1) === period.startDate;
+      shiftIsoDays(last.endDate, 1) === period.startDate;
     if (joins) last.endDate = period.endDate;
     else
       bars.push({
@@ -140,13 +142,9 @@ export function timelineRange(
   return { start: first, end: last };
 }
 
-export function dayText(iso: string): string {
-  return `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]}`;
-}
-
 export function durationLabel(start: string, end: string): string {
   const days = dayNumber(end) - dayNumber(start) + 1;
-  return `${dayText(start)} to ${dayText(end)} · ${days} ${days === 1 ? 'day' : 'days'}`;
+  return `${dayLabel(start, ' ')} to ${dayLabel(end, ' ')} · ${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
 export function periodSpan(
@@ -161,9 +159,7 @@ export function periodSpan(
   return { left: left - first, width: right - left + 1 };
 }
 
-export function typeStyles(
-  types: TimelineType[],
-): Record<number, { name: string; color: string }> {
+export function typeStyles(types: TimelineType[]): TypeStyleMap {
   return Object.fromEntries(
     types.map((type, index) => [
       type.id,

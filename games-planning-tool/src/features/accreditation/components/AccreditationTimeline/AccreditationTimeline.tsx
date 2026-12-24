@@ -6,16 +6,18 @@ import { useRouter } from 'next/navigation';
 import TeamJourneyTable from '@/features/team-journey/components/TeamJourneyTable/TeamJourneyTable';
 import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
 import {
-  gameDays,
+  rangeDays,
   timelineRange,
   typeStyles,
   type TimelineData,
   type TimelinePeriod,
+  type TypeStyleMap,
 } from '../../lib/timelineLogic';
 import AccreditationPanel from './AccreditationPanel';
 import TimelineHeader from './TimelineHeader';
 import TimelineLegend from './TimelineLegend';
 import TimelineRow from './TimelineRow';
+import type { EditingPeriod } from './useAccreditationForm';
 
 type AccreditationTimelineProps = {
   initialRows: TeamJourneyRow[];
@@ -35,7 +37,6 @@ type TableProps = {
   onSelect: (period: TimelinePeriod) => void;
 };
 
-type TypeMap = Record<number, { name: string; color: string }>;
 type HotelMap = Record<string, { name: string }>;
 
 function makeRowRenderer(
@@ -44,7 +45,7 @@ function makeRowRenderer(
   end: string,
   dayCount: number,
   hotels: HotelMap,
-  types: TypeMap,
+  types: TypeStyleMap,
   onSelect?: (period: TimelinePeriod) => void,
 ) {
   const byId = new Map(timeline.members.map((member) => [member.id, member]));
@@ -75,7 +76,7 @@ function TimelineTable({
 }: TableProps) {
   const periods = timeline.members.flatMap((member) => member.periods);
   const range = timelineRange(timeline.start, timeline.end, periods);
-  const days = gameDays(range.start, range.end);
+  const days = rangeDays(range.start, range.end);
   const types = typeStyles(timeline.types);
   const hotels = Object.fromEntries(
     timeline.hotels.map((hotel) => [hotel.id, { name: hotel.name }]),
@@ -97,7 +98,7 @@ function TimelineTable({
           </button>
         ) : undefined
       }
-      timelineToolbar={
+      timelineInfo={
         showTimeline ? (
           <TimelineLegend types={timeline.types} styles={types} />
         ) : (
@@ -130,7 +131,7 @@ function NoDatesTable({
     <TeamJourneyTable
       initialRows={initialRows}
       onSave={onSave}
-      timelineToolbar={
+      timelineInfo={
         <p className="py-2 text-center text-muted">
           This game has no start and end date yet.
         </p>
@@ -149,10 +150,7 @@ export default function AccreditationTimeline({
 }: AccreditationTimelineProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<{
-    memberId: string;
-    period: TimelinePeriod;
-  } | null>(null);
+  const [editing, setEditing] = useState<EditingPeriod>(null);
 
   const save = async (rows: TeamJourneyRow[]) => {
     const result = await onSave(rows);
@@ -165,7 +163,7 @@ export default function AccreditationTimeline({
   }
 
   const select = (period: TimelinePeriod) => {
-    setEditing({ memberId: period.gameMemberId, period });
+    setEditing({ period });
     setOpen(true);
   };
 

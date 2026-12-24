@@ -15,14 +15,12 @@ export default function TeamJourneyTable({
   onSave,
   timelineHeader,
   renderRowTimeline,
-  timelineToolbar,
+  timelineInfo,
   toolbarActions,
 }: TeamJourneyTableProps) {
   const grid = useTeamJourneyGrid(initialRows, onSave);
   const controls = useTeamJourneyTableControls(grid);
   const filteredRows = filterTeamJourneyRows(grid.rows, controls.searchQuery);
-  const editing = grid.isEditing && !grid.isSaving && !controls.isPreview;
-  const { pinnedFields, togglePinned } = controls;
 
   return (
     <Paper
@@ -39,17 +37,20 @@ export default function TeamJourneyTable({
           searchQuery={controls.searchQuery}
           onSearchChange={controls.setSearchQuery}
           columnsMenu={
-            <PinnedColumnsMenu pinned={pinnedFields} onToggle={togglePinned} />
+            <PinnedColumnsMenu
+              pinned={controls.pinnedFields}
+              onToggle={controls.togglePinned}
+            />
           }
           toolbarActions={toolbarActions}
         />
-        {timelineToolbar}
+        {timelineInfo}
         <TeamJourneySections
           staffRows={filteredRows.filter((row) => row.memberType === 'staff')}
           athleteRows={filteredRows.filter(
             (row) => row.memberType === 'athlete',
           )}
-          isEditing={editing}
+          isEditing={grid.isEditing && !grid.isSaving && !controls.isPreview}
           onStaffRowsChange={grid.updateStaffRows}
           onAthleteRowsChange={grid.updateAthleteRows}
           onAddStaff={grid.handleAddStaff}
@@ -59,7 +60,7 @@ export default function TeamJourneyTable({
           onRemoveRow={(row) => grid.handleRemoveRow(row.clientId)}
           timelineHeader={timelineHeader}
           renderRowTimeline={renderRowTimeline}
-          pinnedFields={pinnedFields}
+          pinnedFields={controls.pinnedFields}
         />
       </div>
     </Paper>

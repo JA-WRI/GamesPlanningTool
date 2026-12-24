@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   STATUSES,
   STATUS_LABELS,
-  addDays,
   dayLabel,
   durationLabel,
-  gameDays,
+  rangeDays,
+  shiftIsoDays,
   typeStyles,
   mergePeriods,
   periodSpan,
@@ -23,14 +23,14 @@ const TYPES: TimelineType[] = [
 
 const GAMES = { start: '2028-07-14', end: '2028-07-30' };
 
-describe('gameDays', () => {
+describe('rangeDays', () => {
   it('counts both ends of the range', () => {
-    expect(gameDays(GAMES.start, GAMES.end)).toHaveLength(17);
-    expect(gameDays('2028-07-14', '2028-07-14')).toEqual(['2028-07-14']);
+    expect(rangeDays(GAMES.start, GAMES.end)).toHaveLength(17);
+    expect(rangeDays('2028-07-14', '2028-07-14')).toEqual(['2028-07-14']);
   });
 
   it('crosses a month boundary', () => {
-    expect(gameDays('2028-01-30', '2028-02-02')).toEqual([
+    expect(rangeDays('2028-01-30', '2028-02-02')).toEqual([
       '2028-01-30',
       '2028-01-31',
       '2028-02-01',
@@ -39,7 +39,7 @@ describe('gameDays', () => {
   });
 
   it('returns nothing when the range is backwards', () => {
-    expect(gameDays('2028-07-30', '2028-07-14')).toEqual([]);
+    expect(rangeDays('2028-07-30', '2028-07-14')).toEqual([]);
   });
 });
 
@@ -50,10 +50,10 @@ describe('dayLabel', () => {
   });
 });
 
-describe('addDays', () => {
+describe('shiftIsoDays', () => {
   it('moves across month boundaries in both directions', () => {
-    expect(addDays('2028-07-29', 3)).toBe('2028-08-01');
-    expect(addDays('2028-08-01', -3)).toBe('2028-07-29');
+    expect(shiftIsoDays('2028-07-29', 3)).toBe('2028-08-01');
+    expect(shiftIsoDays('2028-08-01', -3)).toBe('2028-07-29');
   });
 });
 

@@ -79,7 +79,7 @@ describe('TeamJourneyToolbar', () => {
         searchQuery=""
         saveError={null}
         onSearchChange={vi.fn()}
-        actions={<button type="button">Add Accreditation</button>}
+        toolbarActions={<button type="button">Add Accreditation</button>}
       />,
     );
 
