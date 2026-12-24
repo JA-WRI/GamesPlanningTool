@@ -375,10 +375,10 @@ model Announcement {
 
 model PropertyCluster {
   id     String @id @default(uuid()) @db.Uuid
-  gameId Int    @map("game_id")
+  gameId Int?    @map("game_id")
   name   String
 
-  game           Game                   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  game           Game?                   @relation(fields: [gameId], references: [id], onDelete: Cascade)
   properties     Property[]
   occupancyTypes ClusterOccupancyType[]
 

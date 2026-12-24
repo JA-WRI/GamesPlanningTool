@@ -9,7 +9,7 @@
 DROP INDEX "property_clusters_name_key";
 
 -- AlterTable
-ALTER TABLE "property_clusters" ADD COLUMN     "game_id" INTEGER NOT NULL;
+ALTER TABLE "property_clusters" ADD COLUMN     "game_id" INTEGER;
 
 -- CreateTable
 CREATE TABLE "cluster_occupancy_types" (
