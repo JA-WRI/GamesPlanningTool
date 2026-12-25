@@ -1,10 +1,10 @@
 // AI contribution: more than 50% AI-generated
 import type { TeamJourneyMembers } from '@/server/queries/teamjourneyDb';
 import type { TeamJourneyRow } from './types';
+import { toDayString } from '@/lib/dates';
 
-function formatDate(date: Date | null): string {
-  return date ? date.toISOString().slice(0, 10) : '';
-}
+const formatDate = (date: Date | null): string =>
+  date ? toDayString(date) : '';
 
 export function mapTeamJourneyMembers(
   members: TeamJourneyMembers,
