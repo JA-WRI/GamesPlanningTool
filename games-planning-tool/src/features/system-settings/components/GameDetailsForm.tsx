@@ -7,6 +7,7 @@ import SettingsSectionCard from '@/components/system-settings/SettingsSectionCar
 import { useSettingsForm } from '@/hooks/useSettingsForm';
 import { updateGameDetails } from '../actions/updateGameDetails';
 import {
+  GAME_DATE_RANGE_ERROR,
   GAME_DATE_MAX,
   GAME_DATE_MIN,
   gameDetailFields,
@@ -14,37 +15,69 @@ import {
   type GameDetailsInput,
 } from '../gameDetails';
 
-type FormProps = { gameId: number; initialValues: GameDetailsInput };
+import {
+  PLANNING_TIME_ZONE,
+  localPlanningTime,
+  planningTimeInput,
+  planningTimeBounds,
+} from '../localPlanningTime';
+
+type FormProps = {
+  gameId: number;
+  initialValues: GameDetailsInput;
+};
 type Field = (typeof gameDetailFields)[number];
+
+function inputBounds(type: Field['type']) {
+  if (type === 'text') return undefined;
+  const htmlInput =
+    type === 'datetime'
+      ? planningTimeBounds()
+      : { min: GAME_DATE_MIN, max: GAME_DATE_MAX };
+  return { inputLabel: { shrink: true }, htmlInput };
+}
+
+function planningHint(error?: string) {
+  if (error === GAME_DATE_RANGE_ERROR) {
+    const { min, max } = planningTimeBounds();
+    return `${PLANNING_TIME_ZONE} · Enter a time between ${min.replace('T', ' ')} and ${max.replace('T', ' ')}.`;
+  }
+  return [PLANNING_TIME_ZONE, error].filter(Boolean).join(' · ');
+}
+
+type FormState = ReturnType<typeof useSettingsForm<GameDetailsInput>>;
 
 function GameDetailsField({
   field: { name, label, type },
   form,
 }: {
   field: Field;
-  form: ReturnType<typeof useSettingsForm<GameDetailsInput>>;
+  form: FormState;
 }) {
+  const planning = type === 'datetime';
+  const value = form.values[name];
+  const displayed = planning ? localPlanningTime(value) : value;
   return (
     <TextField
       id={`game-details-${name}`}
       className={name === 'name' ? 'sm:col-span-2' : undefined}
       label={label}
-      type={type}
-      value={form.values[name]}
+      type={planning ? 'datetime-local' : type}
+      value={displayed}
       required
       disabled={form.isSaving}
       size="small"
       error={Boolean(form.errors[name])}
-      helperText={form.errors[name]}
-      onChange={(event) => form.change(name, event.target.value)}
-      slotProps={
-        type === 'date'
-          ? {
-              inputLabel: { shrink: true },
-              htmlInput: { min: GAME_DATE_MIN, max: GAME_DATE_MAX },
-            }
-          : undefined
+      helperText={
+        planning ? planningHint(form.errors[name]) : form.errors[name]
       }
+      onChange={({ target }) =>
+        form.change(
+          name,
+          planning ? planningTimeInput(target.value) : target.value,
+        )
+      }
+      slotProps={inputBounds(type)}
     />
   );
 }
