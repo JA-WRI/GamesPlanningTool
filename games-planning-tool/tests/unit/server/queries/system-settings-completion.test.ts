@@ -22,7 +22,6 @@ const count = vi.mocked(prisma.gameAccreditationType.count);
 
 // A Game that passes the example check.
 const validGame = {
-  timeZone: 'Europe/Paris',
   name: 'Paris 2024',
   city: 'Paris',
   country: 'France',
@@ -168,8 +167,11 @@ describe('accreditation types completion check', () => {
 describe('Game Details completion check', () => {
   it.each([
     ['complete', {}, true],
-    ['legacy midnight without a zone', { timeZone: null }, true],
-    ['invalid zone', { timeZone: 'Invalid/Zone' }, false],
+    [
+      'equal legacy midnight timestamps',
+      { planningPeriodEnd: validGame.planningPeriodStart },
+      true,
+    ],
     ['invalid timestamp', { planningPeriodStart: new Date(NaN) }, false],
     [
       'same day ordered',

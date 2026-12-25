@@ -1,4 +1,4 @@
-//  More than 50% AI Generated Code
+// 50% or more AI generated code
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +31,7 @@ vi.mock('@/server/queries/system-settings-completion', () => ({
 }));
 
 import AdminLayout from '@/app/(application)/admin/layout';
+import GameDetailsPage from '@/app/(application)/admin/system-settings/[gameId]/game-details/page';
 import GameSetupLayout from '@/app/(application)/admin/system-settings/[gameId]/layout';
 import GameSetupPage from '@/app/(application)/admin/system-settings/[gameId]/page';
 import { SETTINGS_SECTIONS } from '@/lib/system-settings-sections';
@@ -112,3 +113,14 @@ describe('Game setup page', () => {
     ).rejects.toThrow('NEXT_REDIRECT /admin/system-settings/8/game-details');
   });
 });
+
+it.each(['coc', 'nso'] as const)(
+  'blocks direct Game Details access for %s before fetching the Game',
+  async (role) => {
+    sessionAs(role);
+    await expect(
+      GameDetailsPage({ params: Promise.resolve({ gameId: '8' }) }),
+    ).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(mocks.getGameById).not.toHaveBeenCalled();
+  },
+);

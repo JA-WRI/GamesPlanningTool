@@ -50,7 +50,6 @@ model Game {
   city                String
   startDate           DateTime? @map("start_date") @db.Date
   endDate             DateTime? @map("end_date") @db.Date
-  timeZone            String?  @map("time_zone")
   planningPeriodStart DateTime? @map("planning_period_start")
   planningPeriodEnd   DateTime? @map("planning_period_end")
   isActive            Boolean   @default(true) @map("is_active")

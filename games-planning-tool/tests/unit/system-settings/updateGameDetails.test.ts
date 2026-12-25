@@ -13,7 +13,6 @@ import { updateGame } from '@/server/queries/games';
 import type { Role } from '@/lib/types';
 
 const input = {
-  timeZone: 'America/Toronto',
   name: '  LA 2028  ',
   country: 'United States',
   city: 'Los Angeles',
@@ -45,7 +44,6 @@ it.each([true, false])(
       values: { ...input, name: 'LA 2028' },
     });
     expect(updateGame).toHaveBeenCalledExactlyOnceWith(7, {
-      timeZone: input.timeZone,
       name: 'LA 2028',
       country: 'United States',
       city: 'Los Angeles',
@@ -223,10 +221,12 @@ it('writes both repeated-hour instants with their original millisecond precision
   );
 });
 
-it.each(['Invalid/Zone', '+01:00', '', null, 42])(
-  'rejects invalid game zone %s',
-  async (timeZone) => {
-    expect((await updateGameDetails(7, { ...input, timeZone })).ok).toBe(false);
-    expect(updateGame).not.toHaveBeenCalled();
-  },
-);
+it('ignores an obsolete zone submitted by an older client', async () => {
+  const result = await updateGameDetails(7, {
+    ...input,
+    timeZone: 'America/Vancouver',
+  });
+  expect(result).toEqual({ ok: true, values: { ...input, name: 'LA 2028' } });
+
+  expect(vi.mocked(updateGame).mock.calls[0][1]).not.toHaveProperty('timeZone');
+});

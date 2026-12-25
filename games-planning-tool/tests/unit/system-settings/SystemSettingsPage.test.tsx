@@ -43,7 +43,6 @@ const makeGame = (
   isActive,
   startDate: null,
   endDate: null,
-  timeZone: null,
   planningPeriodStart: null,
   planningPeriodEnd: null,
 });

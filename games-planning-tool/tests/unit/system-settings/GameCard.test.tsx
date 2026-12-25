@@ -48,7 +48,6 @@ const makeGame = (overrides: Partial<GameSummary> = {}): GameSummary => ({
   isActive: true,
   startDate: null,
   endDate: null,
-  timeZone: null,
   planningPeriodStart: null,
   planningPeriodEnd: null,
   ...overrides,
@@ -101,7 +100,7 @@ describe('GameCard', () => {
     });
 
     it.each(['America/Toronto', 'America/Vancouver'])(
-      'keeps unzoned dates at UTC midnight during SSR in %s',
+      'shows legacy UTC midnight in Toronto during SSR in %s',
       (viewer) => {
         vi.stubEnv('TZ', viewer);
         const game = makeGame({
@@ -110,19 +109,18 @@ describe('GameCard', () => {
         });
         const html = renderToString(<GameCard game={game} sectionsDone={0} />);
         expect(html).toContain(
-          'Jan 1, 2027, 00:00 – Jun 16, 2027, 00:00 (UTC)',
+          'Dec 31, 2026, 19:00 – Jun 15, 2027, 20:00 (America/Toronto)',
         );
         expect(html).not.toContain('…');
       },
     );
-    it.each(['America/Vancouver', 'Asia/Tokyo'])(
+    it.each(['America/Toronto', 'America/Vancouver', 'Asia/Tokyo', 'UTC'])(
       'shows Toronto planning times to a viewer in %s',
       (viewer) => {
         vi.stubEnv('TZ', viewer);
         setup({
           startDate: '2028-07-14T00:00:00.000Z',
           endDate: '2028-07-30T00:00:00.000Z',
-          timeZone: 'America/Toronto',
           planningPeriodStart: '2027-01-12T00:00:00.000Z',
           planningPeriodEnd: '2027-06-16T21:00:00.000Z',
         });

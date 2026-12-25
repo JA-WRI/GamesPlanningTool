@@ -44,7 +44,6 @@ export const getGameById = cache(async (gameId: string) => {
       city: true,
       startDate: true,
       endDate: true,
-      timeZone: true,
       planningPeriodStart: true,
       planningPeriodEnd: true,
       isActive: true,
@@ -65,7 +64,6 @@ export const getGamesByStatus = cache(
         isActive: true,
         startDate: true,
         endDate: true,
-        timeZone: true,
         planningPeriodStart: true,
         planningPeriodEnd: true,
       },
@@ -114,7 +112,6 @@ export async function updateGame(
     city?: string;
     startDate?: Date;
     endDate?: Date;
-    timeZone?: string;
     planningPeriodStart?: Date;
     planningPeriodEnd?: Date;
   },

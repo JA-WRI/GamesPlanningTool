@@ -23,7 +23,6 @@ export type GameSummary = Game & {
   isActive: boolean;
   startDate: string | null;
   endDate: string | null;
-  timeZone: string | null;
   planningPeriodStart: string | null;
   planningPeriodEnd: string | null;
 };
