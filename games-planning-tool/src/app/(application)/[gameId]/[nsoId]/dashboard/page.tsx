@@ -14,6 +14,7 @@ import { normalizeResourceCategories } from '@/lib/resources-data';
 import { getNsoCategories } from '@/server/queries/nsos';
 import { planningSteps } from '@/lib/dashboard-data';
 import { TaskStatus } from '@/generated/prisma/enums';
+import { toDayString } from '@/lib/dates';
 
 type DashboardPageProps = {
   params: Promise<{
@@ -123,7 +124,7 @@ function getPlanningCardData(steps: ReturnType<typeof getOrderedSteps>) {
     if (!deadline || status === TaskStatus.COMPLETE) return [];
 
     // Treat the stored deadline as a calendar date.
-    const date = deadline.toISOString().slice(0, 10);
+    const date = toDayString(deadline);
     const daysRemaining = (Date.parse(date) - today) / MS_PER_DAY;
 
     if (daysRemaining > 5) return [];
@@ -194,7 +195,7 @@ export default async function Page({ params }: DashboardPageProps) {
   );
   const announcements = (pairing?.announcements ?? []).map((announcement) => ({
     ...announcement,
-    publishedAt: announcement.publishedAt.toISOString().slice(0, 10),
+    publishedAt: toDayString(announcement.publishedAt),
   }));
   const [resources, nsoNames] = await Promise.all([
     loadDashboardResources(),
