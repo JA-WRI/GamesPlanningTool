@@ -5,7 +5,7 @@ import { useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import type { GameSummary } from '@/lib/types';
 import GameCard from './GameCard';
-import NewGameModal from './NewGameModal';
+import NewGameModal from './AddNewGamePopup';
 
 type GameTab = 'active' | 'archived';
 

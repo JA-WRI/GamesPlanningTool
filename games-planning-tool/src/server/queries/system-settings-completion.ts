@@ -83,9 +83,16 @@ async function isParticipatingNsosComplete(gameId: number): Promise<boolean> {
   return count > 0;
 }
 
-// TODO(#119): Properties & Prices
+// Properties & Prices: at least one hotel, and every hotel has a price.
 async function isPropertiesComplete(gameId: number): Promise<boolean> {
-  return false;
+  const [hotelCount, unpricedCount] = await Promise.all([
+    prisma.gameProperty.count({ where: { gameId } }),
+    prisma.gameProperty.count({
+      where: { gameId, property: { prices: { none: {} } } },
+    }),
+  ]);
+
+  return hotelCount > 0 && unpricedCount === 0;
 }
 
 // TODO(#120): Planning Deadlines

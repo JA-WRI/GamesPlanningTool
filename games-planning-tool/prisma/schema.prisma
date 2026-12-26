@@ -62,6 +62,7 @@ model Game {
   pgtcDisciplines        PgtcDiscipline[]
   gameProperties         GameProperty[]
   gameAccreditationTypes GameAccreditationType[]
+  propertyClusters PropertyCluster[]
 
   @@map("games")
 }
@@ -373,13 +374,29 @@ model Announcement {
 }
 
 model PropertyCluster {
-  id   String @id @default(uuid()) @db.Uuid
-  name String
+  id     String @id @default(uuid()) @db.Uuid
+  gameId Int?    @map("game_id")
+  name   String
 
-  properties Property[]
+  game           Game?                   @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  properties     Property[]
+  occupancyTypes ClusterOccupancyType[]
 
-  @@unique([name])
+  @@unique([gameId, name])
   @@map("property_clusters")
+}
+
+// Which occupancy types (= table columns) a cluster uses
+model ClusterOccupancyType {
+  clusterId       String @map("cluster_id") @db.Uuid
+  occupancyTypeId String @map("occupancy_type_id") @db.Uuid
+
+  cluster       PropertyCluster @relation(fields: [clusterId], references: [id], onDelete: Cascade)
+  occupancyType OccupancyType   @relation(fields: [occupancyTypeId], references: [id])
+
+  @@id([clusterId, occupancyTypeId])
+  @@index([occupancyTypeId])
+  @@map("cluster_occupancy_types")
 }
 
 model Property {
@@ -403,6 +420,7 @@ model OccupancyType {
   sortOrder Int    @default(0) @map("sort_order")
 
   prices PropertyPrice[]
+  clusters ClusterOccupancyType[]
 
   @@map("occupancy_types")
 }

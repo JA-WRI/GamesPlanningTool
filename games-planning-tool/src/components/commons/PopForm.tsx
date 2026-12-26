@@ -1,0 +1,129 @@
+// 50% or more AI generated
+'use client';
+
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
+
+export const inputClass =
+  'w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 transition focus:border-[#B5650D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#B5650D]/20 disabled:opacity-60';
+
+type SubmitResult = { ok: true } | { ok: false; error: string };
+
+type FormModalProps = {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  submitLabel?: string;
+  pendingLabel?: string;
+  onSubmit: () => Promise<SubmitResult>;
+  onReset?: () => void;
+  children: ReactNode | ((state: { isPending: boolean }) => ReactNode);
+};
+
+export default function FormModal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  submitLabel = 'Create',
+  pendingLabel = 'Creating…',
+  onSubmit,
+  onReset,
+  children,
+}: FormModalProps) {
+  const [error, setError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const close = () => {
+    if (isPending) return;
+    setError(null);
+    onReset?.();
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isPending) close();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  });
+
+  if (!open) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await onSubmit();
+        if (result.ok) close();
+        else setError(result.error);
+      } catch (err) {
+        console.error('Form submit failed:', err);
+        setError('Something went wrong. Please try again.');
+      }
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <button
+        type="button"
+        aria-label="Close dialog"
+        tabIndex={-1}
+        onClick={close}
+        className="absolute inset-0 cursor-default bg-black/40 backdrop-blur-sm"
+      />
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="form-modal-title"
+        onSubmit={handleSubmit}
+        className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl ring-1 ring-black/5"
+      >
+        <div className="mb-5">
+          <h2
+            id="form-modal-title"
+            className="text-xl font-semibold text-gray-900"
+          >
+            {title}
+          </h2>
+          {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
+        </div>
+
+        <div className="space-y-4">
+          {typeof children === 'function' ? children({ isPending }) : children}
+        </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700"
+          >
+            {error}
+          </p>
+        )}
+
+        <div className="mt-6 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={close}
+            disabled={isPending}
+            className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 transition hover:bg-gray-100 disabled:opacity-60"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={isPending}
+            className="rounded-lg bg-[#B5650D] px-5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#9A540A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B5650D]/40 focus-visible:ring-offset-2 disabled:opacity-60"
+          >
+            {isPending ? pendingLabel : submitLabel}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

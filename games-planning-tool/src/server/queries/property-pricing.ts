@@ -17,6 +17,8 @@ export async function getPropertyPricing(
   const gameProperties = await prisma.gameProperty.findMany({
     where: { gameId },
     orderBy: [
+      { property: { cluster: { name: 'asc' } } },
+      { property: { cluster: { id: 'asc' } } },
       { displayOrder: 'asc' },
       { property: { name: 'asc' } },
       { id: 'asc' },
@@ -40,7 +42,6 @@ export async function getPropertyPricing(
     },
   });
 
-  // One column per occupancy type offered by at least one property in the game
   const columns = new Map<
     string,
     PropertyPricingColumn & { sortOrder: number }
