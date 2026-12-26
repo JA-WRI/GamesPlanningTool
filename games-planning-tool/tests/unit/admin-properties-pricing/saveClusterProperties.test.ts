@@ -59,9 +59,7 @@ describe('saveClusterProperties', () => {
       removedIds: ['p2'],
       occupancyTypeIds: ['t1', 't2'],
     });
-    expect(revalidatePath).toHaveBeenCalledWith(
-      '/admin/system-settings/7/properties',
-    );
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
     expect(result).toEqual({
       ok: true,
       properties: [{ id: 'p1', name: 'X', prices: {} }],
@@ -93,6 +91,11 @@ describe('saveClusterProperties', () => {
         'a missing cluster id',
         { gameId: 7, clusterId: '', rows: [] },
         'Invalid cluster.',
+      ],
+      [
+        'a missing list of rows',
+        { gameId: 7, clusterId: 'c1' },
+        'Invalid rows.',
       ],
     ])('rejects %s', async (_l, input, error) => {
       expect(await saveClusterProperties(input as never)).toEqual({
@@ -145,6 +148,9 @@ describe('saveClusterProperties', () => {
 
     it.each([
       ['a negative price', -1],
+      ['a price of 0', 0],
+      ['a price that rounds to 0', 0.004],
+      ['a price that is not a number or text', true],
       ['a non-numeric price', 'abc'],
       ['a price that is too large', 1e12],
       ['Infinity', Infinity],
@@ -153,15 +159,11 @@ describe('saveClusterProperties', () => {
         await saveClusterProperties(
           baseInput([{ id: 'p1', name: 'Roma', prices: { t1: price } }]),
         ),
-      ).toEqual({ ok: false, error: 'Invalid price for "Roma".' });
+      ).toEqual({
+        ok: false,
+        error: 'Enter a valid price greater than 0 for "Roma".',
+      });
       expect(mockSave).not.toHaveBeenCalled();
-    });
-
-    it('treats 0 as a real price, not as empty', async () => {
-      await saveClusterProperties(
-        baseInput([{ id: 'p1', name: 'Roma', prices: { t1: 0 } }]),
-      );
-      expect(mockSave.mock.calls[0][0].rows[0].prices.t1).toBe(0);
     });
   });
 
@@ -212,6 +214,16 @@ describe('saveClusterProperties', () => {
           baseInput([{ id: 'p1', name: 'A', prices: {} }]),
         ),
       ).toEqual({ ok: false, error: 'Could not save. Please try again.' });
+      spy.mockRestore();
+    });
+
+    it('returns a generic error when loading the cluster fails', async () => {
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      mockGetCluster.mockRejectedValue(new Error('db down'));
+      expect(await saveClusterProperties(baseInput([]))).toEqual({
+        ok: false,
+        error: 'Could not save. Please try again.',
+      });
       spy.mockRestore();
     });
 

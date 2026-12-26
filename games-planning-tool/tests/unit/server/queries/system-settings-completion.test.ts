@@ -11,6 +11,7 @@ vi.mock('@/lib/prisma', () => ({
     game: { findUnique: vi.fn() },
     gameNso: { count: vi.fn().mockResolvedValue(0) },
     gameAccreditationType: { count: vi.fn().mockResolvedValue(0) },
+    gameProperty: { count: vi.fn().mockResolvedValue(0) },
   },
 }));
 
@@ -21,10 +22,13 @@ import { getSectionCompletion } from '@/server/queries/system-settings-completio
 const findUnique = vi.mocked(prisma.game.findUnique);
 const count = vi.mocked(prisma.gameAccreditationType.count);
 const nsoCount = vi.mocked(prisma.gameNso.count);
+const propertyCount = vi.mocked(prisma.gameProperty.count);
 
 beforeEach(() => {
   nsoCount.mockReset();
   nsoCount.mockResolvedValue(0);
+  propertyCount.mockReset();
+  propertyCount.mockResolvedValue(0);
 });
 
 // A Game that passes the example check.
@@ -64,7 +68,7 @@ describe('getSectionCompletion', () => {
     }
   });
 
-  it('marks sections whose check is not filled in yet as not complete', async () => {
+  it('marks sections with no data or no check yet as not complete', async () => {
     const result = await getSectionCompletion(2);
     expect(result['participating-nsos']).toBe(false);
     expect(result.properties).toBe(false);
@@ -99,6 +103,31 @@ describe('participating NSOs completion check', () => {
       expect(nsoCount).toHaveBeenCalledWith({ where: { gameId: 42 } });
     },
   );
+});
+
+describe('properties completion check', () => {
+  beforeEach(() => {
+    findUnique.mockReset();
+    mockGame({});
+  });
+
+  it.each([
+    ['there are no hotels', 0, 0, false],
+    ['a hotel has no price', 2, 1, false],
+    ['every hotel has a price', 2, 0, true],
+  ])('when %s', async (_label, hotels, unpriced, expected) => {
+    propertyCount.mockResolvedValueOnce(hotels).mockResolvedValueOnce(unpriced);
+
+    const result = await getSectionCompletion(30);
+
+    expect(result.properties).toBe(expected);
+    expect(propertyCount).toHaveBeenNthCalledWith(1, {
+      where: { gameId: 30 },
+    });
+    expect(propertyCount).toHaveBeenNthCalledWith(2, {
+      where: { gameId: 30, property: { prices: { none: {} } } },
+    });
+  });
 });
 
 // The example check, which shows the pattern for #117–#122.

@@ -37,9 +37,7 @@ describe('deleteCluster', () => {
     });
     expect(mockIds).toHaveBeenCalledWith('c1', 7);
     expect(mockDelete).toHaveBeenCalledWith('c1', ['p1', 'p2']);
-    expect(revalidatePath).toHaveBeenCalledWith(
-      '/admin/system-settings/7/properties',
-    );
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
   });
 
   it('deletes an empty cluster without checking accreditations', async () => {
