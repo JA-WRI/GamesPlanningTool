@@ -176,6 +176,35 @@ function FolderModalNoResults() {
   );
 }
 
+function FolderModalBody({
+  localOrderedChildren,
+  displayedChildren,
+  isReadOnly,
+  childContext,
+}: {
+  localOrderedChildren: Resource[];
+  displayedChildren: Resource[];
+  isReadOnly: boolean;
+  childContext: FolderChildContext;
+}) {
+  return (
+    <>
+      {localOrderedChildren.length === 0 && (
+        <FolderModalEmptyState isReadOnly={isReadOnly} />
+      )}
+      {localOrderedChildren.length > 0 && displayedChildren.length === 0 && (
+        <FolderModalNoResults />
+      )}
+      {displayedChildren.length > 0 && (
+        <FolderChildrenGrid
+          displayedChildren={displayedChildren}
+          context={childContext}
+        />
+      )}
+    </>
+  );
+}
+
 export function FolderModalContent({
   contentRef,
   searchQuery,
@@ -212,18 +241,12 @@ export function FolderModalContent({
         includeNested={includeNested}
         setIncludeNested={setIncludeNested}
       />
-      {localOrderedChildren.length === 0 && (
-        <FolderModalEmptyState isReadOnly={isReadOnly} />
-      )}
-      {localOrderedChildren.length > 0 && displayedChildren.length === 0 && (
-        <FolderModalNoResults />
-      )}
-      {displayedChildren.length > 0 && (
-        <FolderChildrenGrid
-          displayedChildren={displayedChildren}
-          context={childContext}
-        />
-      )}
+      <FolderModalBody
+        localOrderedChildren={localOrderedChildren}
+        displayedChildren={displayedChildren}
+        isReadOnly={isReadOnly}
+        childContext={childContext}
+      />
     </div>
   );
 }

@@ -68,6 +68,31 @@ function DeleteSelectedButton({
   );
 }
 
+function ResourcesToolbarCreateButtons({
+  setIsAddModalOpen,
+  setIsCreateFolderModalOpen,
+}: Pick<
+  ResourcesToolbarProps,
+  'setIsAddModalOpen' | 'setIsCreateFolderModalOpen'
+>) {
+  return (
+    <>
+      <button
+        onClick={() => setIsAddModalOpen(true)}
+        className="px-3.5 py-1.5 rounded-md text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white shadow-xs transition-colors"
+      >
+        Add Resource
+      </button>
+      <button
+        onClick={() => setIsCreateFolderModalOpen(true)}
+        className="px-3.5 py-1.5 rounded-md text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white shadow-xs transition-colors"
+      >
+        Create Folder
+      </button>
+    </>
+  );
+}
+
 function ResourcesToolbarActions({
   isEditing,
   setIsEditing,
@@ -109,18 +134,10 @@ function ResourcesToolbarActions({
       >
         {isEditing ? 'Done' : 'Edit'}
       </button>
-      <button
-        onClick={() => setIsAddModalOpen(true)}
-        className="px-3.5 py-1.5 rounded-md text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white shadow-xs transition-colors"
-      >
-        Add Resource
-      </button>
-      <button
-        onClick={() => setIsCreateFolderModalOpen(true)}
-        className="px-3.5 py-1.5 rounded-md text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-white shadow-xs transition-colors"
-      >
-        Create Folder
-      </button>
+      <ResourcesToolbarCreateButtons
+        setIsAddModalOpen={setIsAddModalOpen}
+        setIsCreateFolderModalOpen={setIsCreateFolderModalOpen}
+      />
     </>
   );
 }

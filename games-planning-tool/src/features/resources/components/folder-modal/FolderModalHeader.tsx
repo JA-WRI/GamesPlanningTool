@@ -47,6 +47,36 @@ function FolderBackButton({
   );
 }
 
+function commitFolderRename(
+  currentFolder: FolderResource,
+  editNameValue: string,
+  onRenameResource: ((id: string, newName: string) => void) | undefined,
+  setEditingNameId: (id: string | null) => void,
+) {
+  const trimmed = editNameValue.trim();
+  if (trimmed && trimmed !== currentFolder.name) {
+    onRenameResource?.(currentFolder.id, trimmed);
+  }
+  setEditingNameId(null);
+}
+
+function handleFolderRenameKeyDown(
+  e: React.KeyboardEvent<HTMLInputElement>,
+  committedRef: React.MutableRefObject<boolean>,
+  commitRename: () => void,
+  setEditingNameId: (id: string | null) => void,
+) {
+  e.stopPropagation();
+  if (e.key === 'Enter') {
+    committedRef.current = true;
+    commitRename();
+  }
+  if (e.key === 'Escape') {
+    committedRef.current = true;
+    setEditingNameId(null);
+  }
+}
+
 function FolderRenameInput({
   currentFolder,
   editNameValue,
@@ -63,13 +93,13 @@ function FolderRenameInput({
   | 'committedRef'
   | 'onRenameResource'
 >) {
-  const commitRename = () => {
-    const trimmed = editNameValue.trim();
-    if (trimmed && trimmed !== currentFolder.name) {
-      onRenameResource?.(currentFolder.id, trimmed);
-    }
-    setEditingNameId(null);
-  };
+  const commitRename = () =>
+    commitFolderRename(
+      currentFolder,
+      editNameValue,
+      onRenameResource,
+      setEditingNameId,
+    );
 
   return (
     <input
@@ -84,17 +114,14 @@ function FolderRenameInput({
         }
         commitRename();
       }}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter') {
-          committedRef.current = true;
-          commitRename();
-        }
-        if (e.key === 'Escape') {
-          committedRef.current = true;
-          setEditingNameId(null);
-        }
-      }}
+      onKeyDown={(e) =>
+        handleFolderRenameKeyDown(
+          e,
+          committedRef,
+          commitRename,
+          setEditingNameId,
+        )
+      }
       className="text-lg sm:text-xl font-bold bg-transparent text-gray-900 outline-none w-full border-b-2 border-burgundy"
     />
   );
@@ -171,58 +198,57 @@ function FolderModalCloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function FolderModalHeader({
-  currentFolder,
-  breadcrumbs,
-  editingNameId,
-  editNameValue,
-  setEditNameValue,
-  setEditingNameId,
-  committedRef,
-  onRenameResource,
-  onClose,
-  onNavigateFolder,
-  isReadOnly = false,
-}: FolderModalHeaderProps) {
-  const isEditingName = editingNameId === currentFolder.id;
+function FolderModalTitleSection(
+  props: FolderModalHeaderProps & { isEditingName: boolean },
+) {
+  const { currentFolder, isEditingName } = props;
+  const isReadOnly = props.isReadOnly ?? false;
+
+  return (
+    <div className="flex items-center min-w-0 flex-1 pr-4">
+      <FolderBackButton
+        parentId={currentFolder.parentId}
+        onNavigateFolder={props.onNavigateFolder}
+      />
+      <div className="min-w-0 flex-1">
+        {isEditingName ? (
+          <FolderRenameInput
+            currentFolder={currentFolder}
+            editNameValue={props.editNameValue}
+            setEditNameValue={props.setEditNameValue}
+            setEditingNameId={props.setEditingNameId}
+            committedRef={props.committedRef}
+            onRenameResource={props.onRenameResource}
+          />
+        ) : (
+          <FolderTitle
+            currentFolder={currentFolder}
+            isReadOnly={isReadOnly}
+            onStartRename={() => {
+              props.setEditNameValue(currentFolder.name);
+              props.setEditingNameId(currentFolder.id);
+            }}
+          />
+        )}
+        <FolderBreadcrumbs
+          breadcrumbs={props.breadcrumbs}
+          onNavigateFolder={props.onNavigateFolder}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function FolderModalHeader(props: FolderModalHeaderProps) {
+  const isEditingName = props.editingNameId === props.currentFolder.id;
 
   return (
     <div
       style={{ backgroundColor: '#FEFAF6' }}
       className="relative bg-[#FEFAF6] border-b border-neutral-200 px-4 py-4 sm:px-6 sm:py-5 flex items-center justify-between shrink-0"
     >
-      <div className="flex items-center min-w-0 flex-1 pr-4">
-        <FolderBackButton
-          parentId={currentFolder.parentId}
-          onNavigateFolder={onNavigateFolder}
-        />
-        <div className="min-w-0 flex-1">
-          {isEditingName ? (
-            <FolderRenameInput
-              currentFolder={currentFolder}
-              editNameValue={editNameValue}
-              setEditNameValue={setEditNameValue}
-              setEditingNameId={setEditingNameId}
-              committedRef={committedRef}
-              onRenameResource={onRenameResource}
-            />
-          ) : (
-            <FolderTitle
-              currentFolder={currentFolder}
-              isReadOnly={isReadOnly}
-              onStartRename={() => {
-                setEditNameValue(currentFolder.name);
-                setEditingNameId(currentFolder.id);
-              }}
-            />
-          )}
-          <FolderBreadcrumbs
-            breadcrumbs={breadcrumbs}
-            onNavigateFolder={onNavigateFolder}
-          />
-        </div>
-      </div>
-      <FolderModalCloseButton onClose={onClose} />
+      <FolderModalTitleSection {...props} isEditingName={isEditingName} />
+      <FolderModalCloseButton onClose={props.onClose} />
     </div>
   );
 }

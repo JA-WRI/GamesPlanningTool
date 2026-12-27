@@ -16,6 +16,49 @@ interface ResourceDetailModalProps {
   onCategoriesChange?: (id: string, newCategories: string[]) => void;
 }
 
+function ResourceDetailNameInput({
+  editNameValue,
+  setEditNameValue,
+  commitNameEdit,
+  setIsEditingName,
+}: {
+  editNameValue: string;
+  setEditNameValue: (value: string) => void;
+  commitNameEdit: () => void;
+  setIsEditingName: React.Dispatch<React.SetStateAction<boolean>>;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (inputRef.current) {
+      inputRef.current.focus();
+      inputRef.current.select();
+    }
+  }, []);
+
+  return (
+    <input
+      ref={inputRef}
+      type="text"
+      value={editNameValue}
+      onChange={(e) => setEditNameValue(e.target.value)}
+      onBlur={commitNameEdit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commitNameEdit();
+        if (e.key === 'Escape') setIsEditingName(false);
+      }}
+      className="text-2xl font-bold text-white bg-transparent text-center outline-none drop-shadow-md w-full max-w-xs"
+      style={{
+        background: 'transparent',
+        border: 'none',
+        borderBottom: '2px solid rgba(255,255,255,0.5)',
+        borderRadius: 0,
+        padding: 0,
+      }}
+    />
+  );
+}
+
 function ResourceDetailName({
   resource,
   isEditingName,
@@ -31,35 +74,13 @@ function ResourceDetailName({
   commitNameEdit: () => void;
   setIsEditingName: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (isEditingName && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
-    }
-  }, [isEditingName]);
-
   if (isEditingName) {
     return (
-      <input
-        ref={inputRef}
-        type="text"
-        value={editNameValue}
-        onChange={(e) => setEditNameValue(e.target.value)}
-        onBlur={commitNameEdit}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commitNameEdit();
-          if (e.key === 'Escape') setIsEditingName(false);
-        }}
-        className="text-2xl font-bold text-white bg-transparent text-center outline-none drop-shadow-md w-full max-w-xs"
-        style={{
-          background: 'transparent',
-          border: 'none',
-          borderBottom: '2px solid rgba(255,255,255,0.5)',
-          borderRadius: 0,
-          padding: 0,
-        }}
+      <ResourceDetailNameInput
+        editNameValue={editNameValue}
+        setEditNameValue={setEditNameValue}
+        commitNameEdit={commitNameEdit}
+        setIsEditingName={setIsEditingName}
       />
     );
   }
