@@ -97,17 +97,6 @@ describe('ResourceCard', () => {
     expect(defaultProps.onRoundButtonClick).toHaveBeenCalledWith(mockFile.id);
   });
 
-  it('shows removal symbol when showRemovalSymbol is true', () => {
-    render(
-      <ResourceCard
-        {...defaultProps}
-        showRemovalSymbol={true}
-        isDraggingThisCard={true}
-      />,
-    );
-    expect(screen.getByTestId('drag-removal-symbol')).toBeInTheDocument();
-  });
-
   it('handles drag events', () => {
     render(<ResourceCard {...defaultProps} canDrag={true} />);
     const card = screen.getByRole('button', { name: 'My File' });

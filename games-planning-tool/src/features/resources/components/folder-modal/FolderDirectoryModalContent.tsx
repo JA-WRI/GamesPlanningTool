@@ -47,7 +47,6 @@ function buildFolderChildCardProps(
     canReorder: context.canInteract && context.selectedIds.size === 0,
     canDrag: false,
     isDraggingThisCard: isDraggingThis,
-    showRemovalSymbol: false,
     isFolderDropTarget: context.dropTargetFolderId === item.id,
     itemCount: isSubfolder
       ? getFolderChildren(context.allResources, item.id).length
@@ -206,7 +205,6 @@ function FolderModalBody({
 }
 
 export function FolderModalContent({
-  contentRef,
   searchQuery,
   setSearchQuery,
   isSearchActive,
@@ -217,7 +215,6 @@ export function FolderModalContent({
   displayedChildren,
   childContext,
 }: {
-  contentRef: React.RefObject<HTMLDivElement | null>;
   searchQuery: string;
   setSearchQuery: (value: string) => void;
   isSearchActive: boolean;
@@ -230,7 +227,6 @@ export function FolderModalContent({
 }) {
   return (
     <div
-      ref={contentRef}
       style={{ backgroundColor: '#ffffff' }}
       className="p-4 sm:p-6 overflow-y-auto flex-1 bg-white"
     >

@@ -103,7 +103,7 @@ function FolderRenameInput({
 
   return (
     <input
-      ref={(el) => el?.focus()}
+      autoFocus
       type="text"
       value={editNameValue}
       onChange={(e) => setEditNameValue(e.target.value)}
@@ -201,7 +201,7 @@ function FolderModalCloseButton({ onClose }: { onClose: () => void }) {
 function FolderModalTitleSection(
   props: FolderModalHeaderProps & { isEditingName: boolean },
 ) {
-  const { currentFolder, isEditingName } = props;
+  const { currentFolder, isEditingName, committedRef } = props;
   const isReadOnly = props.isReadOnly ?? false;
 
   return (
@@ -225,6 +225,7 @@ function FolderModalTitleSection(
             currentFolder={currentFolder}
             isReadOnly={isReadOnly}
             onStartRename={() => {
+              committedRef.current = false;
               props.setEditNameValue(currentFolder.name);
               props.setEditingNameId(currentFolder.id);
             }}

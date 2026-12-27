@@ -21,7 +21,6 @@ import { AddResourceCategoriesSection } from './add-resource-modal/AddResourceMo
 
 interface AddResourceModalProps {
   isOpen: boolean;
-  preselectedCategory?: string;
   preselectedFolderId?: string;
   nsoCategories?: string[];
   onClose: () => void;
@@ -176,9 +175,7 @@ function useAddResourceForm(props: AddResourceFormProps) {
   const [resourceName, setResourceName] = useState('');
   const [resourceType, setResourceType] = useState<'link' | 'file'>('link');
   const [urlInput, setUrlInput] = useState('');
-  const [selectedCategories, setSelectedCategories] = useState<string[]>(
-    props.preselectedCategory ? [props.preselectedCategory] : [],
-  );
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const file = useAddResourceFileSelection(resourceName, setResourceName);
@@ -309,7 +306,6 @@ function AddResourceForm(props: AddResourceFormProps) {
 
 export function AddResourceModal({
   isOpen,
-  preselectedCategory,
   preselectedFolderId,
   nsoCategories,
   onClose,
@@ -325,7 +321,6 @@ export function AddResourceModal({
       className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in overflow-y-auto"
     >
       <AddResourceForm
-        preselectedCategory={preselectedCategory}
         preselectedFolderId={preselectedFolderId}
         nsoCategories={nsoCategories}
         onClose={onClose}

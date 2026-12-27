@@ -23,7 +23,6 @@ export interface FolderDirectoryModalProps {
   nsoCategories?: string[];
   filterPredicate?: (resource: Resource) => boolean;
   externalDraggedId?: string | null;
-  currentCategory?: string;
   isReadOnly?: boolean;
   onClose: () => void;
   onSelectResourceDetail: (resource: Resource) => void;
@@ -207,7 +206,6 @@ function useFolderDirectorySweep(
     data.localOrderedChildren,
     ui.selectedIds,
     ui.setSelectedIds,
-    undefined,
     ui.isEditingFolder,
     drag.modalPanelRef,
   );

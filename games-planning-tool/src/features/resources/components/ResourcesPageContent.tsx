@@ -1,7 +1,7 @@
 // 50% or more AI-generated
 'use client';
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   Resource,
   FolderResource,
@@ -21,6 +21,7 @@ import {
 import { useSweepSelection } from '@/features/resources/hooks/useSweepSelection';
 import { useResourcesDragAndDrop } from '@/features/resources/hooks/useResourcesDragAndDrop';
 import {
+  buildMainPageOrder,
   openResourceInNewTab,
   toggleSelectedId,
 } from '@/features/resources/utilities/resourceHelpers';
@@ -82,11 +83,28 @@ type ResourcesPageState = ReturnType<typeof useResourcesPageState>;
 
 function useResourcesToast() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
+
   const showToast = (msg: string) => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    timeoutRef.current = setTimeout(() => setToastMessage(null), 3500);
   };
   return { toastMessage, showToast };
+}
+
+function showActionError(error: unknown, showToast: (msg: string) => void) {
+  showToast(
+    error instanceof Error && error.message
+      ? error.message
+      : 'Something went wrong. Please try again.',
+  );
 }
 
 function useResourcesPageFilter(
@@ -120,15 +138,23 @@ function useResourcesPageDrag(
     isReadOnly,
     selectedIds: state.selectedIds,
     onMoveResourceToFolder: async (id, folderId) => {
-      state.setResources(await moveResources([id], folderId));
+      try {
+        state.setResources(await moveResources([id], folderId));
+      } catch (error) {
+        showActionError(error, showToast);
+      }
     },
     onReorderResources: async (ordered) => {
-      state.setResources(
-        await reorderResources(
-          null,
-          ordered.map((r) => r.id),
-        ),
-      );
+      try {
+        state.setResources(
+          await reorderResources(
+            null,
+            ordered.map((r) => r.id),
+          ),
+        );
+      } catch (error) {
+        showActionError(error, showToast);
+      }
     },
     showToast,
     setActiveDirectoryFolder: state.setActiveDirectoryFolder,
@@ -150,7 +176,6 @@ function useResourcesPageSweep(
     drag.localOrderedResources,
     state.selectedIds,
     state.setSelectedIds,
-    undefined,
     state.isEditing,
     state.scrollContainerRef,
   );
@@ -173,7 +198,12 @@ async function deleteSelectedResources(
   ) {
     return;
   }
-  state.setResources(await deleteResources([...state.selectedIds]));
+  try {
+    state.setResources(await deleteResources([...state.selectedIds]));
+  } catch (error) {
+    showActionError(error, showToast);
+    return;
+  }
   state.setSelectedIds(new Set());
   state.setIsEditing(false);
   showToast(`Deleted ${count} resource${count === 1 ? '' : 's'}`);
@@ -211,7 +241,12 @@ async function renameResourceAction(
   id: string,
   newName: string,
 ) {
-  state.setResources(await renameResource(id, newName));
+  try {
+    state.setResources(await renameResource(id, newName));
+  } catch (error) {
+    showActionError(error, showToast);
+    return;
+  }
   showToast('Renamed successfully');
 }
 
@@ -221,7 +256,12 @@ async function updateCategoriesAction(
   id: string,
   newCategories: string[],
 ) {
-  state.setResources(await updateResourceCategories(id, newCategories));
+  try {
+    state.setResources(await updateResourceCategories(id, newCategories));
+  } catch (error) {
+    showActionError(error, showToast);
+    return;
+  }
   showToast('Categories updated');
 }
 
@@ -233,7 +273,12 @@ async function createFolderAction(
   e.preventDefault();
   const trimmed = state.newFolderNameInput.trim();
   if (trimmed) {
-    state.setResources(await createFolder({ name: trimmed }));
+    try {
+      state.setResources(await createFolder({ name: trimmed }));
+    } catch (error) {
+      showActionError(error, showToast);
+      return;
+    }
     showToast('Folder created');
   }
   state.setNewFolderNameInput('');
@@ -280,23 +325,33 @@ async function moveResourcesFromFolder(
   drag.setDraggedCardId(null);
   drag.draggedCardIdRef.current = null;
   state.setIsEditing(false);
-  state.setResources(await moveResources(ids, targetFolderId));
+  try {
+    state.setResources(await moveResources(ids, targetFolderId));
+  } catch (error) {
+    showActionError(error, showToast);
+    return;
+  }
   showToast(`Moved ${ids.length} item(s)`);
 }
 
 async function reorderResourcesInFolder(
   state: ResourcesPageState,
   drag: ResourcesPageDrag,
+  showToast: (msg: string) => void,
   parentId: string,
   orderedChildren: Resource[],
 ) {
   drag.droppedInFolderRef.current = true;
-  state.setResources(
-    await reorderResources(
-      parentId,
-      orderedChildren.map((r) => r.id),
-    ),
-  );
+  try {
+    state.setResources(
+      await reorderResources(
+        parentId,
+        orderedChildren.map((r) => r.id),
+      ),
+    );
+  } catch (error) {
+    showActionError(error, showToast);
+  }
 }
 
 async function deleteResourcesFromFolder(
@@ -304,42 +359,13 @@ async function deleteResourcesFromFolder(
   showToast: (msg: string) => void,
   ids: string[],
 ) {
-  state.setResources(await deleteResources(ids));
-  showToast(`Deleted ${ids.length} item${ids.length === 1 ? '' : 's'}`);
-}
-
-function buildMainPageOrder(
-  resources: Resource[],
-  localOrdered: Resource[],
-  ids: string[],
-  targetId: string | null,
-): Resource[] {
-  let updated = resources.map((r) =>
-    ids.includes(r.id) ? { ...r, parentId: null } : r,
-  );
-  const hasInjected = ids.some((id) => localOrdered.some((lr) => lr.id === id));
-  if (hasInjected) {
-    const reorderedIds = new Set(localOrdered.map((r) => r.id));
-    const otherResources = updated.filter((r) => !reorderedIds.has(r.id));
-    const finalOrdered = localOrdered
-      .map((lr) => updated.find((u) => u.id === lr.id) || lr)
-      .filter(Boolean) as Resource[];
-    updated = [...otherResources, ...finalOrdered];
-  } else if (targetId) {
-    const reorderedIds = new Set(localOrdered.map((r) => r.id));
-    const otherResources = updated.filter((r) => !reorderedIds.has(r.id));
-    let newLocalOrdered = [...localOrdered];
-    newLocalOrdered = newLocalOrdered.filter((r) => !ids.includes(r.id));
-    const targetIndex = newLocalOrdered.findIndex((r) => r.id === targetId);
-    const itemsToInsert = updated.filter((r) => ids.includes(r.id));
-    if (targetIndex !== -1) {
-      newLocalOrdered.splice(targetIndex, 0, ...itemsToInsert);
-    } else {
-      newLocalOrdered.push(...itemsToInsert);
-    }
-    updated = [...otherResources, ...newLocalOrdered];
+  try {
+    state.setResources(await deleteResources(ids));
+  } catch (error) {
+    showActionError(error, showToast);
+    return;
   }
-  return updated;
+  showToast(`Deleted ${ids.length} item${ids.length === 1 ? '' : 's'}`);
 }
 
 async function dropResourcesOnMainPage(
@@ -349,25 +375,30 @@ async function dropResourcesOnMainPage(
   ids: string[],
   targetId: string | null,
 ) {
-  const target = state.resources.find((r) => r.id === targetId);
-  if (target?.type === 'folder') {
-    state.setResources(await moveResources(ids, target.id));
-    showToast(`Moved ${ids.length} item(s) to folder`);
+  try {
+    const target = state.resources.find((r) => r.id === targetId);
+    if (target?.type === 'folder') {
+      state.setResources(await moveResources(ids, target.id));
+      showToast(`Moved ${ids.length} item(s) to folder`);
+      return;
+    }
+    const updated = buildMainPageOrder(
+      state.resources,
+      drag.localOrderedRef.current,
+      ids,
+      targetId,
+    );
+    await moveResources(ids, null);
+    state.setResources(
+      await reorderResources(
+        null,
+        updated.filter((r) => !r.parentId).map((r) => r.id),
+      ),
+    );
+  } catch (error) {
+    showActionError(error, showToast);
     return;
   }
-  const updated = buildMainPageOrder(
-    state.resources,
-    drag.localOrderedRef.current,
-    ids,
-    targetId,
-  );
-  await moveResources(ids, null);
-  state.setResources(
-    await reorderResources(
-      null,
-      updated.filter((r) => !r.parentId).map((r) => r.id),
-    ),
-  );
   showToast(`Moved ${ids.length} item(s) to main dashboard`);
 }
 
@@ -378,7 +409,11 @@ function useResourcesPageFolderHandlers(
 ) {
   return {
     onCreateSubfolder: async (name: string, parentId: string) => {
-      state.setResources(await createFolder({ name, parentId }));
+      try {
+        state.setResources(await createFolder({ name, parentId }));
+      } catch (error) {
+        showActionError(error, showToast);
+      }
     },
     onAddResourceToFolder: (folderId: string) => {
       state.setAddResourceFolderId(folderId);
@@ -389,7 +424,13 @@ function useResourcesPageFolderHandlers(
       targetFolderId: string | null,
     ) => moveResourcesFromFolder(state, drag, showToast, ids, targetFolderId),
     onReorderInFolder: async (parentId: string, orderedChildren: Resource[]) =>
-      reorderResourcesInFolder(state, drag, parentId, orderedChildren),
+      reorderResourcesInFolder(
+        state,
+        drag,
+        showToast,
+        parentId,
+        orderedChildren,
+      ),
     onDeleteResources: async (ids: string[]) =>
       deleteResourcesFromFolder(state, showToast, ids),
     onDropOnMainPage: async (ids: string[], targetId: string | null) =>

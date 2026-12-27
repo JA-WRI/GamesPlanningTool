@@ -12,18 +12,20 @@ interface CategoryEditorProps {
   nsoCategories?: string[];
 }
 
-function CategoryCheckbox({
+function CategoryChip({
   category,
   selected,
   onToggle,
+  compact = false,
 }: {
   category: string;
   selected: boolean;
   onToggle: (category: string) => void;
+  compact?: boolean;
 }) {
   return (
     <label
-      className={`cursor-pointer px-3 py-1.5 rounded-full text-xs font-medium transition-colors border ${
+      className={`cursor-pointer px-3 ${compact ? 'py-1' : 'py-1.5'} rounded-full text-xs font-medium transition-colors border ${
         selected
           ? 'bg-burgundy text-white border-burgundy'
           : 'bg-white text-gray-600 border-gray-300 hover:border-burgundy'
@@ -54,7 +56,7 @@ function PrimaryCategoriesSection({
       </h4>
       <div className="flex flex-wrap gap-2">
         {PRIMARY_CATEGORIES.map((cat) => (
-          <CategoryCheckbox
+          <CategoryChip
             key={cat}
             category={cat}
             selected={selectedCategories.includes(cat)}
@@ -94,11 +96,12 @@ function NsoCategoriesSection({
       </div>
       <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto p-1 border border-gray-100 rounded">
         {filteredNsos.map((nso) => (
-          <NsoCategoryOption
+          <CategoryChip
             key={nso}
-            nso={nso}
+            category={nso}
             selected={selectedCategories.includes(nso)}
             onToggle={onToggle}
+            compact
           />
         ))}
         {filteredNsos.length === 0 && (
@@ -106,34 +109,6 @@ function NsoCategoriesSection({
         )}
       </div>
     </div>
-  );
-}
-
-function NsoCategoryOption({
-  nso,
-  selected,
-  onToggle,
-}: {
-  nso: string;
-  selected: boolean;
-  onToggle: (category: string) => void;
-}) {
-  return (
-    <label
-      className={`cursor-pointer px-3 py-1 rounded-full text-xs font-medium transition-colors border ${
-        selected
-          ? 'bg-burgundy text-white border-burgundy'
-          : 'bg-white text-gray-600 border-gray-300 hover:border-burgundy'
-      }`}
-    >
-      <input
-        type="checkbox"
-        className="hidden"
-        checked={selected}
-        onChange={() => onToggle(nso)}
-      />
-      {nso}
-    </label>
   );
 }
 

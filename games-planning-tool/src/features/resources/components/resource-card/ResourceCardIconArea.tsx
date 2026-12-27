@@ -86,7 +86,6 @@ export function ResourceCardIconArea({ card }: { card: ResourceCardState }) {
     >
       <ResourceCardPreview
         resource={card.resource}
-        showRemovalSymbol={card.showRemovalSymbol}
         itemCount={card.itemCount}
       />
       {card.isEditing && <ResourceSelectionButton card={card} />}

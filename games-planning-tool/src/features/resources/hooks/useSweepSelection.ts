@@ -15,9 +15,7 @@ interface SweepTrackingParams {
   onUpdateSelectedIds:
     | ((newIds: Set<string> | ((prev: Set<string>) => Set<string>)) => void)
     | undefined;
-  onSelectMultiple: ((ids: string[], select: boolean) => void) | undefined;
   scrollContainerRef: React.RefObject<HTMLElement | null>;
-  isSweepSelecting: React.MutableRefObject<boolean>;
   justFinishedSweepRef: React.MutableRefObject<boolean>;
 }
 
@@ -42,7 +40,6 @@ function createSweepMoveHandler(
       );
       if (startIndex === -1) return;
       tracker.started = true;
-      params.isSweepSelecting.current = true;
       tracker.state = createSweepState(
         startIndex,
         params.cardId,
@@ -57,12 +54,9 @@ function createSweepMoveHandler(
       runSweepStep(
         moveEvent,
         tracker.state,
-        params.resources,
-        params.selectedIds,
         params.onUpdateSelectedIds
           ? (newIds) => params.onUpdateSelectedIds!(newIds)
           : undefined,
-        params.onSelectMultiple,
       );
     }
   };
@@ -82,7 +76,6 @@ function createSweepCleanup(
       setTimeout(() => {
         params.justFinishedSweepRef.current = false;
       }, 150);
-      params.isSweepSelecting.current = false;
     }
   };
   return onCleanup;
@@ -103,11 +96,9 @@ export function useSweepSelection<T extends { id: string }>(
   onUpdateSelectedIds:
     | ((newIds: Set<string> | ((prev: Set<string>) => Set<string>)) => void)
     | undefined,
-  onSelectMultiple: ((ids: string[], select: boolean) => void) | undefined,
   isEditing: boolean,
   scrollContainerRef: React.RefObject<HTMLElement | null>,
 ) {
-  const isSweepSelecting = useRef(false);
   const justFinishedSweepRef = useRef(false);
 
   const startSweepTracking = (
@@ -122,9 +113,7 @@ export function useSweepSelection<T extends { id: string }>(
       resources,
       selectedIds,
       onUpdateSelectedIds,
-      onSelectMultiple,
       scrollContainerRef,
-      isSweepSelecting,
       justFinishedSweepRef,
     });
   };
@@ -145,7 +134,6 @@ export function useSweepSelection<T extends { id: string }>(
   return {
     handleSweepPointerDown,
     handleCardPointerDown,
-    isSweepSelecting,
     justFinishedSweepRef,
   };
 }

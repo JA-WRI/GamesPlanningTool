@@ -32,10 +32,8 @@ function getResourceCardClassName(
 function getResourceCardTitle(
   resource: Resource,
   isFolderDropTarget?: boolean,
-  showRemovalSymbol?: boolean,
 ) {
   if (isFolderDropTarget) return `Drop into folder "${resource.name}"`;
-  if (showRemovalSymbol) return `Remove "${resource.name}"`;
   return resource.name;
 }
 
@@ -45,11 +43,7 @@ function ResourceCardRoot({ card }: { card: ResourceCardState }) {
     card.isEditing,
     card.canReorder,
   );
-  const title = getResourceCardTitle(
-    card.resource,
-    card.isFolderDropTarget,
-    card.showRemovalSymbol,
-  );
+  const title = getResourceCardTitle(card.resource, card.isFolderDropTarget);
 
   return (
     <div

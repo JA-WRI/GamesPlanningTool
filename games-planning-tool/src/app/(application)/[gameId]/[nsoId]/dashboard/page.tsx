@@ -9,9 +9,7 @@ import AnnouncementsCard from '../../../../../components/nso-dashboard/Announcem
 import { DashboardResourceRow } from '@/features/resources/components/DashboardResourceRow';
 import { prisma } from '../../../../../lib/prisma';
 import { notFound } from 'next/navigation';
-import type { Resource } from '@/features/resources/types/resource';
-import { normalizeResourceCategories } from '@/lib/resources-data';
-import { getNsoCategories } from '@/server/queries/nsos';
+import { listResources, resourceVisibilityFor } from '@/lib/resources';
 import { planningSteps } from '@/lib/dashboard-data';
 import { TaskStatus } from '@/generated/prisma/enums';
 
@@ -143,52 +141,11 @@ function getPlanningCardData(steps: ReturnType<typeof getOrderedSteps>) {
   return { counts, actions, deadlines };
 }
 
-async function loadDashboardResources(): Promise<Resource[]> {
-  const resourceRows = await prisma.resource.findMany({
-    select: {
-      id: true,
-      name: true,
-      categories: true,
-      parentFolderId: true,
-      fileOrWebpageURL: true,
-      isWebpage: true,
-    },
-  });
-
-  return resourceRows.map((row): Resource => {
-    const base = {
-      id: row.id,
-      name: row.name,
-      categories: normalizeResourceCategories(row.categories),
-      parentId: row.parentFolderId,
-    };
-
-    if (row.fileOrWebpageURL === null) {
-      return {
-        ...base,
-        type: 'folder',
-      };
-    }
-
-    if (row.isWebpage) {
-      return {
-        ...base,
-        type: 'link',
-        URL: row.fileOrWebpageURL,
-      };
-    }
-
-    return {
-      ...base,
-      type: 'file',
-      fileUrl: row.fileOrWebpageURL,
-    };
-  });
-}
-
 export default async function Page({ params }: DashboardPageProps) {
   const { gameId, nsoId } = await params;
   const pairing = await loadDashboardPairing(gameId, nsoId);
+  const visibility = await resourceVisibilityFor(gameId, nsoId);
+  const resources = await listResources(visibility);
   const { counts, actions, deadlines } = getPlanningCardData(
     getOrderedSteps(pairing),
   );
@@ -196,10 +153,6 @@ export default async function Page({ params }: DashboardPageProps) {
     ...announcement,
     publishedAt: announcement.publishedAt.toISOString().slice(0, 10),
   }));
-  const [resources, nsoNames] = await Promise.all([
-    loadDashboardResources(),
-    getNsoCategories(),
-  ]);
 
   return (
     <div className="w-full bg-white px-2 py-6 text-foreground sm:px-4">
@@ -215,7 +168,7 @@ export default async function Page({ params }: DashboardPageProps) {
             nsoId={nsoId}
             gameSeason={pairing?.game.season}
             nsoName={pairing?.nso.name}
-            nsoNames={nsoNames}
+            nsoNames={visibility.nsoNames}
             viewerRole="nso"
             resources={resources}
           />

@@ -2,7 +2,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import DeleteIcon from '@mui/icons-material/Delete';
 import LinkIcon from '@mui/icons-material/Link';
 import { Resource } from '@/features/resources/types/resource';
 import {
@@ -10,20 +9,6 @@ import {
   getResourceFaviconUrl,
 } from '@/features/resources/utilities/resourceHelpers';
 import { FolderCardView } from '../FolderCardView';
-
-function RemovalSymbol() {
-  return (
-    <div
-      data-testid="drag-removal-symbol"
-      className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-br from-red-600 to-red-800 text-white rounded-2xl p-2 z-30 select-none animate-pulse"
-    >
-      <DeleteIcon sx={{ fontSize: 32 }} className="text-white drop-shadow-sm" />
-      <span className="mt-1 text-center text-[10px] font-bold uppercase tracking-wider text-red-100">
-        Remove
-      </span>
-    </div>
-  );
-}
 
 function ResourceLinkPreview({
   faviconUrl,
@@ -71,16 +56,13 @@ function ResourceFilePreview({ resource }: { resource: Resource }) {
 
 export function ResourceCardPreview({
   resource,
-  showRemovalSymbol,
   itemCount,
 }: {
   resource: Resource;
-  showRemovalSymbol?: boolean;
   itemCount?: number;
 }) {
   const [faviconError, setFaviconError] = useState(false);
 
-  if (showRemovalSymbol) return <RemovalSymbol />;
   if (resource.type === 'folder') {
     return <FolderCardView resource={resource} itemCount={itemCount} />;
   }

@@ -299,21 +299,8 @@ describe('sweep-selection', () => {
   describe('applySelectionUpdate', () => {
     it('calls onUpdateSelectedIds if provided', () => {
       const onUpdate = vi.fn();
-      applySelectionUpdate(new Set(['r1']), mockResources, new Set(), onUpdate);
+      applySelectionUpdate(new Set(['r1']), onUpdate);
       expect(onUpdate).toHaveBeenCalledWith(new Set(['r1']));
-    });
-
-    it('calls onSelectMultiple if onUpdateSelectedIds is not provided', () => {
-      const onSelectMultiple = vi.fn();
-      applySelectionUpdate(
-        new Set(['r1', 'r2']),
-        mockResources,
-        new Set(['r2', 'r3']),
-        undefined,
-        onSelectMultiple,
-      );
-      expect(onSelectMultiple).toHaveBeenCalledWith(['r1'], true); // added
-      expect(onSelectMultiple).toHaveBeenCalledWith(['r3'], false); // removed
     });
   });
 
@@ -350,8 +337,6 @@ describe('sweep-selection', () => {
       runSweepStep(
         { clientX: 120, clientY: 100 } as PointerEvent,
         state,
-        mockResources,
-        new Set(),
         onUpdate,
       );
 

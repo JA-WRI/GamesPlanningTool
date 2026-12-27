@@ -4,8 +4,6 @@ export interface BaseResource {
   name: string;
   categories: string[];
   previewUrl?: string;
-  createdAt?: string;
-  order?: number;
   parentId?: string | null;
 }
 
@@ -28,7 +26,6 @@ export interface FileResource extends BaseResource {
 export interface FolderResource extends BaseResource {
   type: 'folder';
   parentId?: string | null;
-  childrenIds?: string[];
 }
 
 export type Resource = LinkResource | FileResource | FolderResource;

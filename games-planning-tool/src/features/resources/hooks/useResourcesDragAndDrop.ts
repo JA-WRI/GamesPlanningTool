@@ -4,6 +4,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Resource, FolderResource } from '@/features/resources/types/resource';
 import { hasSameResourceOrder } from '@/features/resources/utilities/resourceHelpers';
+import { reorderListWithInjection } from '@/features/resources/utilities/folderModalDragHelpers';
 
 interface UseResourcesDragAndDropProps {
   filteredResources: Resource[];
@@ -130,26 +131,6 @@ function clearFolderHover(
   }
 }
 
-function reorderOnDragOver(
-  currentList: Resource[],
-  sourceId: string,
-  targetId: string,
-  clientX: number,
-  midX: number,
-) {
-  const sourceIdx = currentList.findIndex((r) => r.id === sourceId);
-  const targetIdx = currentList.findIndex((r) => r.id === targetId);
-  if (sourceIdx === -1 || targetIdx === -1 || sourceIdx === targetIdx) {
-    return currentList;
-  }
-  if (sourceIdx < targetIdx && clientX < midX) return currentList;
-  if (sourceIdx > targetIdx && clientX > midX) return currentList;
-  const updated = [...currentList];
-  const [movedItem] = updated.splice(sourceIdx, 1);
-  updated.splice(targetIdx, 0, movedItem);
-  return updated;
-}
-
 function handleResourceDragOver(
   ctx: ResourcesDragContext,
   e: React.DragEvent,
@@ -184,14 +165,15 @@ function handleResourceDragOver(
   clearFolderHover(ctx, true);
   if (ctx.selectedIds.size === 0) {
     const rect = e.currentTarget.getBoundingClientRect();
-    const midX = rect.left + rect.width / 2;
     ctx.setLocalOrderedResources((currentList) => {
-      const updated = reorderOnDragOver(
+      if (!currentList.some((r) => r.id === sourceId)) return currentList;
+      const updated = reorderListWithInjection(
         currentList,
-        sourceId,
+        ctx.allResources,
+        [sourceId],
         targetId,
         e.clientX,
-        midX,
+        rect,
       );
       if (updated !== currentList) ctx.localOrderedRef.current = updated;
       return updated;
@@ -223,7 +205,7 @@ function dropResource(
   }
   ctx.setDraggedCardId(null);
   ctx.draggedCardIdRef.current = null;
-  ctx.setHoverFolderDropTargetId(null);
+  clearFolderHover(ctx, true);
   ctx.setActiveDirectoryFolder(null);
   ctx.setIsEditing(false);
 }
@@ -235,7 +217,7 @@ function finishResourceDrag(ctx: ResourcesDragContext) {
   }
   ctx.setDraggedCardId(null);
   ctx.draggedCardIdRef.current = null;
-  ctx.setHoverFolderDropTargetId(null);
+  clearFolderHover(ctx, true);
   if (!ctx.droppedInFolderRef.current) {
     ctx.setActiveDirectoryFolder(null);
   }
@@ -296,6 +278,7 @@ function handleMainPagePointerHover(
   syncExternalPointerDraggedIds(ctx, draggedIds);
   if (draggedIds.length === 0) {
     if (!dropped) resetFilteredOrderIfNeeded(ctx);
+    clearFolderHover(ctx, true);
     return;
   }
 

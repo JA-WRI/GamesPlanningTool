@@ -265,34 +265,17 @@ export function computeSweepStep(
 
 export function applySelectionUpdate(
   nextSelection: Set<string>,
-  filteredResources: { id: string; [key: string]: unknown }[],
-  selectedIds: Set<string>,
   onUpdateSelectedIds?: (newIds: Set<string>) => void,
-  onSelectMultiple?: (ids: string[], select: boolean) => void,
 ) {
   if (onUpdateSelectedIds) {
     onUpdateSelectedIds(nextSelection);
-  } else if (onSelectMultiple) {
-    const toAdd: string[] = [];
-    const toRemove: string[] = [];
-    filteredResources.forEach((r) => {
-      const shouldBeSelected = nextSelection.has(r.id);
-      const isCurrentlySelected = selectedIds.has(r.id);
-      if (shouldBeSelected && !isCurrentlySelected) toAdd.push(r.id);
-      if (!shouldBeSelected && isCurrentlySelected) toRemove.push(r.id);
-    });
-    if (toAdd.length > 0) onSelectMultiple(toAdd, true);
-    if (toRemove.length > 0) onSelectMultiple(toRemove, false);
   }
 }
 
 export function runSweepStep(
   moveEvent: PointerEvent,
   sweepState: SweepGestureState,
-  filteredResources: { id: string; [key: string]: unknown }[],
-  selectedIds: Set<string>,
   onUpdateSelectedIds?: (newIds: Set<string>) => void,
-  onSelectMultiple?: (ids: string[], select: boolean) => void,
 ) {
   const result = computeSweepStep(moveEvent, sweepState);
   sweepState.initialDir = result.initialDir;
@@ -301,11 +284,5 @@ export function runSweepStep(
   sweepState.lastClientX = result.lastClientX;
   sweepState.lastClientY = result.lastClientY;
 
-  applySelectionUpdate(
-    result.nextSelection,
-    filteredResources,
-    selectedIds,
-    onUpdateSelectedIds,
-    onSelectMultiple,
-  );
+  applySelectionUpdate(result.nextSelection, onUpdateSelectedIds);
 }

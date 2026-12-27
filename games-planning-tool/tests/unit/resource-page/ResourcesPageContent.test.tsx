@@ -821,4 +821,22 @@ describe('ResourcesPageContent', () => {
       expect.objectContaining({ name: 'Child Link', parentId: '1' }),
     );
   });
+
+  it('shows an error toast when a resource action fails', async () => {
+    vi.mocked(resourceActions.renameResource).mockRejectedValueOnce(
+      new Error('You do not have permission to modify resources.'),
+    );
+    render(<ResourcesPageContent initialResources={mockResources} />);
+
+    fireEvent.click(screen.getByText('File 2'));
+    const input = screen.getByDisplayValue('File 2');
+    fireEvent.change(input, { target: { value: 'Renamed File 2' } });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: 'Enter' });
+    });
+
+    expect(
+      screen.getByText('You do not have permission to modify resources.'),
+    ).toBeInTheDocument();
+  });
 });

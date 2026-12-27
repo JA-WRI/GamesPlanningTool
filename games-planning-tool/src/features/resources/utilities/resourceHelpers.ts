@@ -173,6 +173,40 @@ export function hasSameResourceOrder(
   return true;
 }
 
+export function buildMainPageOrder(
+  resources: Resource[],
+  localOrdered: Resource[],
+  ids: string[],
+  targetId: string | null,
+): Resource[] {
+  let updated = resources.map((r) =>
+    ids.includes(r.id) ? { ...r, parentId: null } : r,
+  );
+  const hasInjected = ids.some((id) => localOrdered.some((lr) => lr.id === id));
+  if (hasInjected) {
+    const reorderedIds = new Set(localOrdered.map((r) => r.id));
+    const otherResources = updated.filter((r) => !reorderedIds.has(r.id));
+    const finalOrdered = localOrdered
+      .map((lr) => updated.find((u) => u.id === lr.id) || lr)
+      .filter(Boolean) as Resource[];
+    updated = [...otherResources, ...finalOrdered];
+  } else if (targetId) {
+    const reorderedIds = new Set(localOrdered.map((r) => r.id));
+    const otherResources = updated.filter((r) => !reorderedIds.has(r.id));
+    let newLocalOrdered = [...localOrdered];
+    newLocalOrdered = newLocalOrdered.filter((r) => !ids.includes(r.id));
+    const targetIndex = newLocalOrdered.findIndex((r) => r.id === targetId);
+    const itemsToInsert = updated.filter((r) => ids.includes(r.id));
+    if (targetIndex !== -1) {
+      newLocalOrdered.splice(targetIndex, 0, ...itemsToInsert);
+    } else {
+      newLocalOrdered.push(...itemsToInsert);
+    }
+    updated = [...otherResources, ...newLocalOrdered];
+  }
+  return updated;
+}
+
 export interface DashboardResourceFilterOptions {
   gameCategory: string;
   nsoCategoryRaw?: string;

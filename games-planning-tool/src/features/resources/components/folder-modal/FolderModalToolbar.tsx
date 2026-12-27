@@ -8,6 +8,7 @@ import { FolderResource } from '@/features/resources/types/resource';
 export interface FolderModalToolbarProps {
   isReadOnly?: boolean;
   currentFolder: FolderResource;
+  nsoCategories?: string[];
   isEditingFolder: boolean;
   setIsEditingFolder: React.Dispatch<React.SetStateAction<boolean>>;
   selectedIds: Set<string>;
@@ -131,9 +132,11 @@ function FolderEditToggleButton({
 
 function FolderCategoriesPanel({
   currentFolder,
+  nsoCategories,
   onCategoriesChange,
 }: {
   currentFolder: FolderResource;
+  nsoCategories?: string[];
   onCategoriesChange?: (folderId: string, categories: string[]) => void;
 }) {
   return (
@@ -143,6 +146,7 @@ function FolderCategoriesPanel({
     >
       <CategoryEditor
         selectedCategories={currentFolder.categories}
+        nsoCategories={nsoCategories}
         onChange={(newCats) => onCategoriesChange?.(currentFolder.id, newCats)}
       />
     </div>
@@ -167,7 +171,7 @@ function CreateSubfolderForm({
     >
       <input
         type="text"
-        ref={(el) => el?.focus()}
+        autoFocus
         placeholder="Subfolder name..."
         value={newFolderName}
         onChange={(e) => setNewFolderName(e.target.value)}
@@ -233,6 +237,7 @@ export function FolderModalToolbar(props: FolderModalToolbarProps) {
       {props.isEditingCategories && (
         <FolderCategoriesPanel
           currentFolder={props.currentFolder}
+          nsoCategories={props.nsoCategories}
           onCategoriesChange={props.onCategoriesChange}
         />
       )}

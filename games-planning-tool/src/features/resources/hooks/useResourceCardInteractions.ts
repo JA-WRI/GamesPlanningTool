@@ -9,7 +9,6 @@ export interface ResourceCardProps {
   canReorder: boolean;
   canDrag?: boolean;
   isDraggingThisCard: boolean;
-  showRemovalSymbol?: boolean;
   isFolderDropTarget?: boolean;
   itemCount?: number;
   onToggleSelect: (id: string) => void;

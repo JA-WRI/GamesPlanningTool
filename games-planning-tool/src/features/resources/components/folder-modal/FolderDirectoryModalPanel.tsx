@@ -132,23 +132,15 @@ function handlePanelDrop(
 
 function getModalWrapperClassName(
   hasExitedWindow: boolean,
-  isDraggingOutside: boolean,
   pointerDragCount: number,
 ) {
   if (hasExitedWindow) return 'hidden';
-  if (isDraggingOutside) return 'opacity-20 pointer-events-none';
   if (pointerDragCount > 0) return 'pointer-events-none';
   return '';
 }
 
-function getModalPanelClassName(
-  hasExitedWindow: boolean,
-  isDraggingOutside: boolean,
-) {
+function getModalPanelClassName(hasExitedWindow: boolean) {
   if (hasExitedWindow) return 'hidden';
-  if (isDraggingOutside) {
-    return 'opacity-50 ring-4 ring-primary scale-95 pointer-events-none';
-  }
   return 'pointer-events-auto';
 }
 
@@ -183,6 +175,7 @@ function FolderDirectoryPanelToolbar({
     <FolderModalToolbar
       isReadOnly={context.isReadOnly}
       currentFolder={context.currentFolder}
+      nsoCategories={context.nsoCategories}
       isEditingFolder={context.isEditingFolder}
       setIsEditingFolder={context.setIsEditingFolder}
       selectedIds={context.selectedIds}
@@ -231,7 +224,6 @@ function FolderDirectoryPanelContent({
 }) {
   return (
     <FolderModalContent
-      contentRef={context.contentRef}
       searchQuery={context.searchQuery}
       setSearchQuery={context.setSearchQuery}
       isSearchActive={context.isSearchActive}
@@ -250,12 +242,12 @@ function FolderDirectoryPanel({
 }: {
   context: FolderDirectoryViewContext;
 }) {
-  const { modalPanelRef, hasExitedWindow, isDraggingOutside } = context;
+  const { modalPanelRef, hasExitedWindow } = context;
   return (
     <div
       ref={modalPanelRef}
       style={{ backgroundColor: '#FEFAF6' }}
-      className={`relative w-full max-w-5xl h-[80vh] flex flex-col bg-[#FEFAF6] rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden z-10 transition-all duration-300 ${getModalPanelClassName(hasExitedWindow, isDraggingOutside)}`}
+      className={`relative w-full max-w-5xl h-[80vh] flex flex-col bg-[#FEFAF6] rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden z-10 transition-all duration-300 ${getModalPanelClassName(hasExitedWindow)}`}
       onDragOver={(e) => handlePanelDragOver(context, e)}
       onDrop={(e) => handlePanelDrop(context, e)}
     >
@@ -271,19 +263,13 @@ function FolderDirectoryDialog({
 }: {
   context: FolderDirectoryViewContext;
 }) {
-  const {
-    modalWrapperRef,
-    hasExitedWindow,
-    isDraggingOutside,
-    pointerDragIds,
-  } = context;
+  const { hasExitedWindow, pointerDragIds } = context;
   return (
     <div
-      ref={modalWrapperRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="folder-directory-title"
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-300 ${getModalWrapperClassName(hasExitedWindow, isDraggingOutside, pointerDragIds.length)}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-all duration-300 ${getModalWrapperClassName(hasExitedWindow, pointerDragIds.length)}`}
     >
       <FolderDirectoryBackdrop context={context} />
       <FolderDirectoryPanel context={context} />

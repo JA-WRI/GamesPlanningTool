@@ -73,7 +73,6 @@ function useFolderModalVisualState() {
 
 function useFolderModalRefs() {
   const pointerDragRef = useRef<PointerDragState | null>(null);
-  const draggedCardIdRef = useRef<string | null>(null);
   const isDraggingOutsideRef = useRef(false);
   const springTimerRef = useRef<NodeJS.Timeout | null>(null);
   const justDraggedRef = useRef(false);
@@ -81,13 +80,10 @@ function useFolderModalRefs() {
   const deadDropTargetRef = useRef<string | null>(null);
   const pointerDropTargetRef = useRef<string | null>(null);
   const dropTargetFolderIdRef = useRef<string | null>(null);
-  const modalWrapperRef = useRef<HTMLDivElement>(null);
   const modalPanelRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
 
   return {
     pointerDragRef,
-    draggedCardIdRef,
     isDraggingOutsideRef,
     springTimerRef,
     justDraggedRef,
@@ -95,9 +91,7 @@ function useFolderModalRefs() {
     deadDropTargetRef,
     pointerDropTargetRef,
     dropTargetFolderIdRef,
-    modalWrapperRef,
     modalPanelRef,
-    contentRef,
   };
 }
 
@@ -266,7 +260,6 @@ function startFolderPointerDrag(
     startY: e.clientY,
     started: false,
   };
-  ctx.draggedCardIdRef.current = id;
   ctx.justDraggedRef.current = false;
   e.preventDefault();
 }
@@ -301,9 +294,7 @@ export function useFolderModalDrag(props: UseFolderModalDragProps) {
     dropTargetFolderId: state.dropTargetFolderId,
     pointerDropTarget: state.pointerDropTarget,
     justDraggedRef: state.justDraggedRef,
-    modalWrapperRef: state.modalWrapperRef,
     modalPanelRef: state.modalPanelRef,
-    contentRef: state.contentRef,
     startPointerDrag: (e: React.PointerEvent, id: string) =>
       startFolderPointerDrag(ctx, e, id),
     handleReorderInject: callbacks.handleReorderInject,

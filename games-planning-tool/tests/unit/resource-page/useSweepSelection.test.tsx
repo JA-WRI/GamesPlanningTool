@@ -8,7 +8,6 @@ function TestComponent({
   resources,
   selectedIds,
   onUpdateSelectedIds,
-  onSelectMultiple,
   isEditing = true,
 }: {
   resources: { id: string }[];
@@ -16,19 +15,16 @@ function TestComponent({
   onUpdateSelectedIds?: (
     ids: Set<string> | ((prev: Set<string>) => Set<string>),
   ) => void;
-  onSelectMultiple?: (ids: string[], select: boolean) => void;
   isEditing?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const { handleSweepPointerDown, handleCardPointerDown, isSweepSelecting } =
-    useSweepSelection(
-      resources,
-      selectedIds,
-      onUpdateSelectedIds,
-      onSelectMultiple,
-      isEditing,
-      containerRef,
-    );
+  const { handleSweepPointerDown, handleCardPointerDown } = useSweepSelection(
+    resources,
+    selectedIds,
+    onUpdateSelectedIds,
+    isEditing,
+    containerRef,
+  );
 
   return (
     <div ref={containerRef} data-testid="container">
@@ -44,9 +40,6 @@ function TestComponent({
       >
         Card
       </button>
-      <div data-testid="is-sweeping">
-        {isSweepSelecting.current ? 'yes' : 'no'}
-      </div>
     </div>
   );
 }
@@ -85,13 +78,8 @@ describe('useSweepSelection', () => {
   });
 
   it('triggers sweep selection via handleCardPointerDown', () => {
-    const onSelectMultiple = vi.fn();
     const { getByTestId } = render(
-      <TestComponent
-        resources={mockResources}
-        selectedIds={new Set(['r1'])}
-        onSelectMultiple={onSelectMultiple}
-      />,
+      <TestComponent resources={mockResources} selectedIds={new Set(['r1'])} />,
     );
 
     const btn = getByTestId('card-btn');

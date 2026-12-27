@@ -58,7 +58,6 @@ describe('FolderDirectoryModal pointer and drag events', () => {
   const defaultProps = {
     folder: mockFolder,
     allResources: [mockFolder, ...mockChildren],
-    currentCategory: 'General',
     onClose: vi.fn(),
     onSelectResourceDetail: vi.fn(),
     onCreateSubfolder: vi.fn(),
@@ -872,6 +871,51 @@ describe('FolderDirectoryModal pointer and drag events', () => {
     // Subsequent blur should return early
     fireEvent.blur(input);
     expect(defaultProps.onRenameResource).toHaveBeenCalledTimes(1);
+  });
+
+  it('commits blur on a new rename after a prior Enter commit', () => {
+    render(<FolderDirectoryModal {...defaultProps} />);
+    fireEvent.click(screen.getByTitle('Click to rename'));
+
+    const firstInput = screen.getByDisplayValue('My Folder');
+    fireEvent.change(firstInput, { target: { value: 'First Rename' } });
+    fireEvent.keyDown(firstInput, { key: 'Enter' });
+    expect(defaultProps.onRenameResource).toHaveBeenLastCalledWith(
+      'folder-1',
+      'First Rename',
+    );
+
+    fireEvent.click(screen.getByTitle('Click to rename'));
+    const secondInput = screen.getByDisplayValue('My Folder');
+    fireEvent.change(secondInput, { target: { value: 'Second Rename' } });
+    fireEvent.blur(secondInput);
+    expect(defaultProps.onRenameResource).toHaveBeenLastCalledWith(
+      'folder-1',
+      'Second Rename',
+    );
+  });
+
+  it('keeps focus in folder search while the subfolder form is open', () => {
+    render(<FolderDirectoryModal {...defaultProps} />);
+    fireEvent.click(screen.getByRole('button', { name: '+ Create Subfolder' }));
+
+    const searchInput = screen.getByPlaceholderText('Search in this folder...');
+    searchInput.focus();
+    fireEvent.change(searchInput, { target: { value: 'File' } });
+
+    expect(searchInput).toHaveFocus();
+  });
+
+  it('shows NSO categories in folder category editor', () => {
+    render(
+      <FolderDirectoryModal
+        {...defaultProps}
+        nsoCategories={['Alpine Canada']}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Categories' }));
+
+    expect(screen.getByText('Alpine Canada')).toBeInTheDocument();
   });
 
   it('successfully opens and stays in nested subfolders when clicked', () => {

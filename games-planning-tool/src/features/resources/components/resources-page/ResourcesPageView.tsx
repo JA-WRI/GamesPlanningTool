@@ -88,7 +88,6 @@ function buildResourceGridProps(
     isDraggingThisCard:
       context.draggedCardId === resource.id ||
       context.externalPointerDraggedIds.includes(resource.id),
-    showRemovalSymbol: false,
     isFolderDropTarget: context.hoverFolderDropTargetId === resource.id,
     itemCount:
       resource.type === 'folder'
@@ -234,7 +233,6 @@ function ResourcesFolderDirectoryModal({
       }
       allResources={context.resources}
       nsoCategories={context.nsoCategories}
-      currentCategory="Global"
       isReadOnly={context.isReadOnly}
       onClose={() => context.setActiveDirectoryFolder(null)}
       onSelectResourceDetail={context.setDetailResource}

@@ -21,7 +21,6 @@ function ensurePointerDragStarted(
     drag.started = true;
     ctx.setIsEditingFolder(true);
     ctx.setPointerDragIds(drag.ids);
-    ctx.draggedCardIdRef.current = drag.ids[0];
   }
   if (ctx.ghostRef.current) {
     ctx.ghostRef.current.style.transform = `translate(${e.clientX + 12}px, ${e.clientY - 12}px)`;
@@ -48,14 +47,6 @@ function updateOutsidePanelState(ctx: FolderModalDragContext, e: PointerEvent) {
     ctx.setIsDraggingOutside(true);
     ctx.setHasExitedWindow(true);
     ctx.hasExitedWindowRef.current = true;
-  } else if (
-    isInsidePanel &&
-    ctx.isDraggingOutsideRef.current &&
-    !ctx.hasExitedWindowRef.current
-  ) {
-    ctx.isDraggingOutsideRef.current = false;
-    ctx.setIsDraggingOutside(false);
-    ctx.onPointerHoverMainPage?.(-1, -1, []);
   }
 }
 
@@ -269,7 +260,6 @@ function handlePointerUpOutside(
   ctx.onDropOnMainPage?.(drag.ids, targetId || null);
   ctx.onPointerHoverMainPage?.(-1, -1, [], true);
   ctx.onClose();
-  ctx.draggedCardIdRef.current = null;
   ctx.setPointerDragIds([]);
   ctx.pointerDragRef.current = null;
   ctx.isDraggingOutsideRef.current = false;
@@ -338,7 +328,6 @@ function applyPointerUpDrop(
 
 function finishPointerUpInside(ctx: FolderModalDragContext) {
   ctx.clearDropTargets();
-  ctx.draggedCardIdRef.current = null;
   ctx.setPointerDragIds([]);
   ctx.pointerDragRef.current = null;
   ctx.justDraggedRef.current = true;

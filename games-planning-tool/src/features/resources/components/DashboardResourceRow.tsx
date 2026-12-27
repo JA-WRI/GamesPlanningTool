@@ -161,7 +161,6 @@ export function DashboardResourceRow(props: DashboardResourceRowProps) {
         <FolderDirectoryModal
           folder={row.activeDirectoryFolder}
           allResources={props.resources}
-          currentCategory="Global"
           onClose={() => row.setActiveDirectoryFolder(null)}
           onSelectResourceDetail={row.setDetailResource}
           onCreateSubfolder={() => {}}
