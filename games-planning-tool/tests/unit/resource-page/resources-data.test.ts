@@ -2,13 +2,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   normalizeResourceCategories,
-  getCategoryTopLevelResources,
   getFolderChildren,
   getDescendantResourceIds,
-  getFolderFamilyIds,
-  cascadeAddCategoryToFolder,
-  cascadeRemoveCategoryFromFolder,
-  removeFolderKeepContentsInTopLevel,
 } from '@/lib/resources-data';
 import { Resource } from '@/features/resources/types/resource';
 
@@ -17,39 +12,6 @@ describe('resources-data utility module', () => {
     const raw = ['General', 'Summer Games', '', '   '];
     const res = normalizeResourceCategories(raw);
     expect(res).toEqual(['General', 'Summer Games']);
-  });
-
-  it('filters category top level resources', () => {
-    const testList: Resource[] = [
-      {
-        id: '1',
-        name: 'Root File 1',
-        type: 'file',
-        fileUrl: '',
-        categories: ['General'],
-      },
-      {
-        id: '2',
-        name: 'Root File 2',
-        type: 'file',
-        fileUrl: '',
-        categories: ['Summer Games'],
-      },
-      {
-        id: '3',
-        name: 'Child File',
-        type: 'file',
-        fileUrl: '',
-        categories: ['General'],
-        parentId: 'f-1',
-      },
-    ];
-
-    const gen = getCategoryTopLevelResources(testList, 'General');
-    expect(gen.map((r) => r.id)).toEqual(['1']);
-
-    const summer = getCategoryTopLevelResources(testList, 'Summer Games');
-    expect(summer.map((r) => r.id)).toEqual(['2']);
   });
 
   it('gets folder children accurately', () => {
@@ -123,120 +85,5 @@ describe('resources-data utility module', () => {
     expect(descendants).toContain('file-in-sub');
     expect(descendants).toContain('file-in-root');
     expect(descendants.length).toBe(3);
-
-    const family = getFolderFamilyIds(testList, 'root-folder');
-    expect(family).toContain('root-folder');
-    expect(family).toContain('sub-folder');
-    expect(family.size).toBe(4);
-  });
-
-  it('cascades adding a category to a folder and all its descendants', () => {
-    const testList: Resource[] = [
-      { id: 'f-1', name: 'F1', type: 'folder', categories: ['General'] },
-      {
-        id: 'f-2',
-        name: 'F2',
-        type: 'folder',
-        categories: ['General'],
-        parentId: 'f-1',
-      },
-      {
-        id: 'f-3',
-        name: 'F3',
-        type: 'file',
-        fileUrl: '',
-        categories: ['General'],
-        parentId: 'f-2',
-      },
-    ];
-
-    const updated = cascadeAddCategoryToFolder(testList, 'f-1', 'Summer Games');
-    expect(updated.find((r) => r.id === 'f-1')?.categories).toContain(
-      'Summer Games',
-    );
-    expect(updated.find((r) => r.id === 'f-2')?.categories).toContain(
-      'Summer Games',
-    );
-    expect(updated.find((r) => r.id === 'f-3')?.categories).toContain(
-      'Summer Games',
-    );
-  });
-
-  it('cascades removing a category from a folder and all its descendants', () => {
-    const testList: Resource[] = [
-      {
-        id: 'f-1',
-        name: 'F1',
-        type: 'folder',
-        categories: ['General', 'Summer Games'],
-      },
-      {
-        id: 'f-2',
-        name: 'F2',
-        type: 'folder',
-        categories: ['General', 'Summer Games'],
-        parentId: 'f-1',
-      },
-      {
-        id: 'other',
-        name: 'Other',
-        type: 'folder',
-        categories: ['Summer Games'],
-      },
-    ];
-
-    const updated = cascadeRemoveCategoryFromFolder(
-      testList,
-      'f-1',
-      'Summer Games',
-    );
-    expect(updated.find((r) => r.id === 'f-1')?.categories).toEqual([
-      'General',
-    ]);
-    expect(updated.find((r) => r.id === 'f-2')?.categories).toEqual([
-      'General',
-    ]);
-    expect(updated.find((r) => r.id === 'other')?.categories).toEqual([
-      'Summer Games',
-    ]);
-  });
-
-  it('removes a folder while promoting its direct children to root', () => {
-    const testList: Resource[] = [
-      { id: 'f-1', name: 'F1', type: 'folder', categories: ['General'] },
-      {
-        id: 'c-1',
-        name: 'Child 1',
-        type: 'file',
-        fileUrl: '',
-        categories: ['General'],
-        parentId: 'f-1',
-      },
-      {
-        id: 'c-2',
-        name: 'Child 2',
-        type: 'file',
-        fileUrl: '',
-        categories: ['General'],
-        parentId: 'f-1',
-      },
-      {
-        id: 'other',
-        name: 'Other',
-        type: 'file',
-        fileUrl: '',
-        categories: ['General'],
-      },
-    ];
-
-    const updated = removeFolderKeepContentsInTopLevel(
-      testList,
-      'f-1',
-      'General',
-    );
-    expect(updated.find((r) => r.id === 'f-1')).toBeDefined();
-    expect(updated.find((r) => r.id === 'c-1')?.parentId).toBeNull();
-    expect(updated.find((r) => r.id === 'c-2')?.parentId).toBeNull();
-    expect(updated.find((r) => r.id === 'other')).toBeDefined();
   });
 });

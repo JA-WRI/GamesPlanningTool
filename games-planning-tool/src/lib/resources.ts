@@ -3,8 +3,8 @@ import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@/generated/prisma/client';
 import type { ResourceModel } from '@/generated/prisma/models/Resource';
 import type { Resource } from '@/features/resources/types/resource';
+import { normalizeResourceCategories } from '@/lib/resources-data';
 
-const DEFAULT_CATEGORY = 'General';
 const PUBLIC_CATEGORIES = ['General', 'Global'];
 const GAME_CATEGORIES = ['Summer Games', 'Winter Games'];
 
@@ -21,16 +21,6 @@ export type NewResource = {
   fileOrWebpageURL: string | null;
   isWebpage?: boolean;
 };
-
-function normalizeCategories(categories: unknown): string[] {
-  const filtered = Array.isArray(categories)
-    ? categories.filter(
-        (category): category is string =>
-          typeof category === 'string' && category.trim() !== '',
-      )
-    : [];
-  return filtered.length > 0 ? filtered : [DEFAULT_CATEGORY];
-}
 
 function fileNameFromUrl(url: string): string {
   const name = url.split('?')[0].split('/').pop();
@@ -280,7 +270,7 @@ export async function createResource(input: NewResource): Promise<Resource[]> {
     const created = await tx.resource.create({
       data: {
         name: input.name,
-        categories: normalizeCategories(input.categories),
+        categories: normalizeResourceCategories(input.categories),
         parentFolderId,
         fileOrWebpageURL: input.fileOrWebpageURL,
         isWebpage: input.isWebpage ?? false,
@@ -315,7 +305,7 @@ export async function updateResourceCategories(
 ): Promise<Resource[]> {
   await prisma.resource.update({
     where: { id },
-    data: { categories: normalizeCategories(categories) },
+    data: { categories: normalizeResourceCategories(categories) },
   });
   return listResources();
 }
@@ -339,21 +329,28 @@ export async function deleteResources(ids: string[]): Promise<Resource[]> {
   return listResources();
 }
 
-// Exceeds 50 lines: validates targets, links siblings, and reorders the old parent.
-export async function moveResources(
+function validateMoveTarget(
+  rows: ResourceModel[],
   ids: string[],
   targetParentId: string | null,
-): Promise<Resource[]> {
-  const rows = await prisma.resource.findMany();
-  const byId = new Map(rows.map((row) => [row.id, row]));
+  byId: Map<string, ResourceModel>,
+) {
   const target = targetParentId ? byId.get(targetParentId) : null;
-
   if (targetParentId && (!target || target.fileOrWebpageURL !== null)) {
     throw new Error('Target folder not found.');
   }
   if (targetParentId && wouldCreateCycle(rows, new Set(ids), targetParentId)) {
     throw new Error('A folder cannot be moved into itself.');
   }
+}
+
+export async function moveResources(
+  ids: string[],
+  targetParentId: string | null,
+): Promise<Resource[]> {
+  const rows = await prisma.resource.findMany();
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  validateMoveTarget(rows, ids, targetParentId, byId);
 
   const movedIds = ids.filter((id) => byId.has(id));
   if (movedIds.length === 0) return listResources();

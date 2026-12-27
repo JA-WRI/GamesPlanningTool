@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
-import { DashboardResourceRow } from '@/components/resources/DashboardResourceRow';
+import { DashboardResourceRow } from '@/features/resources/components/DashboardResourceRow';
 import { Resource } from '@/features/resources/types/resource';
 
 describe('DashboardResourceRow', () => {

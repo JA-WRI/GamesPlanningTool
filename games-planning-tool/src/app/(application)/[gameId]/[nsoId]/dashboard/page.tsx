@@ -6,7 +6,7 @@ import ActionsRequiredCard from '../../../../../components/nso-dashboard/Actions
 import DeadlinesAheadCard from '../../../../../components/nso-dashboard/DeadlinesAheadCard';
 import PlanningProgressCard from '../../../../../components/nso-dashboard/PlanningProgressCard';
 import AnnouncementsCard from '../../../../../components/nso-dashboard/AnnouncementsCard';
-import { DashboardResourceRow } from '../../../../../components/resources/DashboardResourceRow';
+import { DashboardResourceRow } from '@/features/resources/components/DashboardResourceRow';
 import { prisma } from '../../../../../lib/prisma';
 import { notFound } from 'next/navigation';
 import type { Resource } from '@/features/resources/types/resource';
