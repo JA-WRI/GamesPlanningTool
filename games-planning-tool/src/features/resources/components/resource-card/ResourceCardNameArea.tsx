@@ -1,4 +1,4 @@
-// Made with AI agents (Antigravity)
+// AI contribution: more than 50% AI-generated code
 'use client';
 
 import React, { useEffect, useRef } from 'react';

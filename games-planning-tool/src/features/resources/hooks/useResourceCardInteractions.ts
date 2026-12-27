@@ -1,4 +1,4 @@
-// Made with AI agents (Antigravity)
+// AI contribution: more than 50% AI-generated code
 import React, { useCallback, useRef, useState } from 'react';
 import { Resource } from '@/features/resources/types/resource';
 

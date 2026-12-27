@@ -1,4 +1,4 @@
-// 50% or more AI-generated
+// AI contribution: more than 50% AI-generated code
 'use client';
 
 import React, { useState } from 'react';
