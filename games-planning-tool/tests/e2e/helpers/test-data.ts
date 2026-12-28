@@ -1,7 +1,9 @@
-// 100% AI generated: helpers for E2E tests to create and remove their own database rows
+// 50% or more AI generated code
+// helpers for E2E tests to create and remove their own database rows
 // Uses `pg` directly: Playwright compiles tests to CommonJS and can't load the
 // generated (ESM) Prisma client.
 import crypto from 'crypto';
+import { planningTimeInput } from '../../../src/features/system-settings/localPlanningTime';
 import { Client } from 'pg';
 import { requireLocalDatabaseUrl } from './local-database';
 
@@ -32,9 +34,13 @@ export async function createTestGameWithNso(): Promise<TestGameWithNso> {
   return withClient(async (client) => {
     const { rows } = await client.query<{ id: number }>(
       `INSERT INTO games (name, country, city, start_date, end_date, planning_period_start, planning_period_end)
-       VALUES ($1, 'Canada', 'Test City', '2030-07-01', '2030-07-15', '2029-01-01', '2030-06-01')
+       VALUES ($1, 'Canada', 'Test City', '2030-07-01', '2030-07-15', $2, $3)
        RETURNING id`,
-      [`E2E Game ${suffix}`],
+      [
+        `E2E Game ${suffix}`,
+        planningTimeInput('2029-01-01'),
+        planningTimeInput('2030-06-01'),
+      ],
     );
     const gameId = rows[0].id;
 

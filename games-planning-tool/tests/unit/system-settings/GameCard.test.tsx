@@ -100,16 +100,16 @@ describe('GameCard', () => {
     });
 
     it.each(['America/Toronto', 'America/Vancouver'])(
-      'shows legacy UTC midnight in Toronto during SSR in %s',
+      'shows default Toronto midnight in Toronto during SSR in %s',
       (viewer) => {
         vi.stubEnv('TZ', viewer);
         const game = makeGame({
-          planningPeriodStart: '2027-01-01T00:00:00.000Z',
-          planningPeriodEnd: '2027-06-16T00:00:00.000Z',
+          planningPeriodStart: '2027-01-01T05:00:00.000Z',
+          planningPeriodEnd: '2027-06-16T04:00:00.000Z',
         });
         const html = renderToString(<GameCard game={game} sectionsDone={0} />);
         expect(html).toContain(
-          'Dec 31, 2026, 19:00 – Jun 15, 2027, 20:00 (America/Toronto)',
+          'Jan 1, 2027, 00:00 – Jun 16, 2027, 00:00 (America/Toronto)',
         );
         expect(html).not.toContain('…');
       },

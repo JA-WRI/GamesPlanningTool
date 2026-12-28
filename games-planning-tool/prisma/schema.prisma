@@ -1,4 +1,3 @@
-// Less than 50% AI generated code
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"

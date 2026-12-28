@@ -33,13 +33,13 @@ it('rejects a skipped hour', () => {
     parsePlanningTimestamp(planningTimeInput('2027-03-14T02:30')),
   ).toBeNull();
 });
-it('accepts a leap day and legacy midnight', () => {
+it('accepts a leap day and preserves an explicit UTC midnight', () => {
   expect(
     parsePlanningTimestamp('2028-02-29T12:00:00.000Z')?.toISOString(),
   ).toBe('2028-02-29T12:00:00.000Z');
-  expect(parsePlanningTimestamp('2027-01-11')?.toISOString()).toBe(
-    '2027-01-11T00:00:00.000Z',
-  );
+  expect(
+    parsePlanningTimestamp('2027-01-11T00:00:00.000Z')?.toISOString(),
+  ).toBe('2027-01-11T00:00:00.000Z');
 });
 
 it.each(['brokenZ', '2027-02-29T00:00:00.000Z', '2027-01-01T24:00:00.000Z'])(
@@ -67,4 +67,26 @@ it('aligns the Toronto picker with inclusive UTC limits', () => {
   expect(validate(min)).toBe(true);
   expect(validate(max)).toBe(true);
   expect(validate('2100-12-31T19:00')).toBe(false);
+});
+
+it.each([
+  ['2027-01-11', '2027-01-11T05:00:00.000Z'],
+  ['2027-06-16', '2027-06-16T04:00:00.000Z'],
+  ['2027-03-14', '2027-03-14T05:00:00.000Z'],
+  ['2027-11-07', '2027-11-07T04:00:00.000Z'],
+])('defaults %s to Toronto midnight', (date, utc) => {
+  vi.stubEnv('TZ', 'America/Vancouver');
+  expect(planningTimeInput(date)).toBe(utc);
+  expect(parsePlanningTimestamp(date)?.toISOString()).toBe(utc);
+  expect(localPlanningTime(date)).toBe(date + 'T00:00');
+  expect(localPlanningTime(utc)).toBe(date + 'T00:00');
+});
+it.each([
+  '2027-02-29',
+  '2027-13-01',
+  '2027-1-11',
+  '2027-01-11T',
+  '2027-01-11 ',
+])('rejects malformed date %s', (value) => {
+  expect(parsePlanningTimestamp(value)).toBeNull();
 });

@@ -1,4 +1,11 @@
 // 50% or more AI generated code
+import {
+  GAME_DATE_MIN,
+  GAME_DATE_MAX,
+  parsePlanningTimestamp,
+} from './localPlanningTime';
+export { GAME_DATE_MIN, GAME_DATE_MAX, parsePlanningTimestamp };
+
 export const gameDetailFields = [
   { name: 'name', label: 'Game Name', type: 'text' },
   { name: 'country', label: 'Country', type: 'text' },
@@ -25,8 +32,6 @@ type DateField = Extract<
 
 export type GameDetailsInput = Record<DetailField, string>;
 
-export const GAME_DATE_MIN = '2000-01-01';
-export const GAME_DATE_MAX = '2100-12-31';
 export const GAME_DATE_RANGE_ERROR = `Enter a date between ${GAME_DATE_MIN} and ${GAME_DATE_MAX}.`;
 
 export function formatGameDate(date: Date | null): string {
@@ -37,19 +42,6 @@ function parseDate(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const date = new Date(value);
   return Number.isFinite(date.getTime()) && formatGameDate(date) === value
-    ? date
-    : null;
-}
-
-// The server accepts UTC instants and the original date-only payload.
-export function parsePlanningTimestamp(value: string): Date | null {
-  if (!value.includes('T')) return parseDate(value);
-  if (
-    !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}Z$/.test(value)
-  )
-    return null;
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) && date.toISOString() === value
     ? date
     : null;
 }

@@ -49,8 +49,8 @@ it.each([true, false])(
       city: 'Los Angeles',
       startDate: new Date('2028-07-14'),
       endDate: new Date('2028-07-30'),
-      planningPeriodStart: new Date('2027-01-11'),
-      planningPeriodEnd: new Date('2028-06-16'),
+      planningPeriodStart: new Date('2027-01-11T05:00:00.000Z'),
+      planningPeriodEnd: new Date('2028-06-16T04:00:00.000Z'),
     });
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/', 'layout');
   },
@@ -137,8 +137,8 @@ it.each(['2000-01-01', '2028-02-29', '2100-12-31'])(
       expect.objectContaining({
         startDate: new Date(date),
         endDate: new Date(date),
-        planningPeriodStart: new Date(date),
-        planningPeriodEnd: new Date(date),
+        planningPeriodStart: new Date(date + 'T05:00:00.000Z'),
+        planningPeriodEnd: new Date(date + 'T05:00:00.000Z'),
       }),
     );
   },
@@ -229,4 +229,29 @@ it('ignores an obsolete zone submitted by an older client', async () => {
   expect(result).toEqual({ ok: true, values: { ...input, name: 'LA 2028' } });
 
   expect(vi.mocked(updateGame).mock.calls[0][1]).not.toHaveProperty('timeZone');
+});
+
+it('keeps explicit UTC midnight distinct from a date-only end on the same day', async () => {
+  const start = '2027-01-11T00:00:00.000Z';
+  await updateGameDetails(7, {
+    ...input,
+    planningPeriodStart: start,
+    planningPeriodEnd: '2027-01-11',
+  });
+  expect(updateGame).toHaveBeenCalledWith(
+    7,
+    expect.objectContaining({
+      planningPeriodStart: new Date(start),
+      planningPeriodEnd: new Date('2027-01-11T05:00:00.000Z'),
+    }),
+  );
+});
+
+it('rejects an explicit instant before a Toronto date-only start', async () => {
+  const result = await updateGameDetails(7, {
+    ...input,
+    planningPeriodEnd: '2027-01-11T04:59:59.999Z',
+  });
+  expect(result.ok).toBe(false);
+  expect(updateGame).not.toHaveBeenCalled();
 });

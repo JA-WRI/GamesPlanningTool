@@ -23,8 +23,8 @@ const initialValues = {
   country: 'Canada',
   startDate: '2028-01-01',
   endDate: '2028-01-02',
-  planningPeriodStart: '2027-01-11T00:00:00.000Z',
-  planningPeriodEnd: '2027-06-16T00:00:00.000Z',
+  planningPeriodStart: '2027-01-11T05:00:00.000Z',
+  planningPeriodEnd: '2027-06-16T04:00:00.000Z',
 };
 
 it('edits local times, blocks reversed times and restores the last save', async () => {
@@ -74,19 +74,19 @@ it('edits local times, blocks reversed times and restores the last save', async 
 });
 
 it.each(['America/Toronto', 'America/Vancouver', 'Asia/Tokyo', 'UTC'])(
-  'renders legacy instants in Toronto immediately for a viewer in %s',
+  'renders Toronto midnight in Toronto immediately for a viewer in %s',
   (viewer) => {
     vi.stubEnv('TZ', viewer);
     const form = <GameDetailsForm gameId={1} initialValues={initialValues} />;
     const html = renderToString(form);
-    expect(html).toContain('value="2027-01-10T19:00"');
-    expect(html).toContain('value="2027-06-15T20:00"');
+    expect(html).toContain('value="2027-01-11T00:00"');
+    expect(html).toContain('value="2027-06-16T00:00"');
     render(form);
     expect(screen.getByLabelText(/Planning Period Start/)).toHaveValue(
-      '2027-01-10T19:00',
+      '2027-01-11T00:00',
     );
     expect(screen.getByLabelText(/Planning Period End/)).toHaveValue(
-      '2027-06-15T20:00',
+      '2027-06-16T00:00',
     );
     expect(screen.getAllByText('America/Toronto')).toHaveLength(2);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
@@ -103,9 +103,10 @@ it('enables new periods immediately and rejects a skipped Toronto time', () => {
   render(<GameDetailsForm gameId={1} initialValues={values} />);
   const start = screen.getByLabelText(/Planning Period Start/);
   expect(start).toBeEnabled();
+  fireEvent.change(start, { target: { value: '2027-03-14' } });
   fireEvent.change(start, { target: { value: '2027-03-14T02:30' } });
   fireEvent.change(screen.getByLabelText(/Planning Period End/), {
-    target: { value: '2027-03-14T03:30' },
+    target: { value: '2027-03-15' },
   });
   expect(screen.getByText(/Enter a valid date and time/)).toBeInTheDocument();
   expect(screen.getByText('Save')).toBeDisabled();
@@ -133,4 +134,27 @@ it('preserves both occurrences of a repeated hour and sub-minute precision on a 
   fireEvent.click(screen.getByText('Save'));
   await screen.findByText('Game details saved.');
   expect(updateGameDetails).toHaveBeenCalledExactlyOnceWith(1, saved);
+});
+
+it('defaults a new period to editable midnight and saves both UTC instants', async () => {
+  const blank = {
+    ...initialValues,
+    planningPeriodStart: '',
+    planningPeriodEnd: '',
+  };
+  vi.mocked(updateGameDetails).mockResolvedValue({
+    ok: true,
+    values: initialValues,
+  });
+  render(<GameDetailsForm gameId={1} initialValues={blank} />);
+  const start = screen.getByLabelText(/Planning Period Start/);
+  const end = screen.getByLabelText(/Planning Period End/);
+  fireEvent.change(start, { target: { value: '2027-01-11' } });
+  fireEvent.change(end, { target: { value: '2027-06-16' } });
+  expect(start).toHaveAttribute('type', 'datetime-local');
+  expect(start).toHaveValue('2027-01-11T00:00');
+  expect(end).toHaveValue('2027-06-16T00:00');
+  fireEvent.click(screen.getByText('Save'));
+  await screen.findByText('Game details saved.');
+  expect(updateGameDetails).toHaveBeenCalledExactlyOnceWith(1, initialValues);
 });

@@ -1,5 +1,7 @@
-// 100% AI generated: E2E tests for the header game/NSO selectors and the DB-backed route checks
+// 50% or more AI generated code
+// E2E tests for the header game/NSO selectors and the DB-backed route checks
 import crypto from 'crypto';
+import { planningTimeInput } from '../../src/features/system-settings/localPlanningTime';
 import { test, expect, type Page } from '@playwright/test';
 import {
   createTestGameWithNso,
@@ -56,9 +58,13 @@ test.describe('Header selectors', () => {
       );
       const { rows } = await client.query<{ id: number }>(
         `INSERT INTO games (name, country, city, start_date, end_date, planning_period_start, planning_period_end, is_active)
-         VALUES ($1, 'Canada', 'Test City', '2020-07-01', '2020-07-15', '2019-01-01', '2020-06-01', false)
+         VALUES ($1, 'Canada', 'Test City', '2020-07-01', '2020-07-15', $2, $3, false)
          RETURNING id`,
-        [`E2E Game ${suffix} inactive`],
+        [
+          `E2E Game ${suffix} inactive`,
+          planningTimeInput('2019-01-01'),
+          planningTimeInput('2020-06-01'),
+        ],
       );
       return String(rows[0].id);
     });

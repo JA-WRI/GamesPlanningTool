@@ -28,12 +28,16 @@ type FormProps = {
 };
 type Field = (typeof gameDetailFields)[number];
 
-function inputBounds(type: Field['type']) {
+function inputBounds(type: Field['type'], emptyPlanning: boolean) {
   if (type === 'text') return undefined;
   const htmlInput =
     type === 'datetime'
       ? planningTimeBounds()
       : { min: GAME_DATE_MIN, max: GAME_DATE_MAX };
+  if (emptyPlanning) {
+    htmlInput.min = htmlInput.min.slice(0, 10);
+    htmlInput.max = htmlInput.max.slice(0, 10);
+  }
   return { inputLabel: { shrink: true }, htmlInput };
 }
 
@@ -56,13 +60,15 @@ function GameDetailsField({
 }) {
   const planning = type === 'datetime';
   const value = form.values[name];
+  // Native datetime-local emits no value until both parts are complete.
+  const emptyPlanning = planning && !value;
   const displayed = planning ? localPlanningTime(value) : value;
   return (
     <TextField
       id={`game-details-${name}`}
       className={name === 'name' ? 'sm:col-span-2' : undefined}
       label={label}
-      type={planning ? 'datetime-local' : type}
+      type={emptyPlanning ? 'date' : planning ? 'datetime-local' : type}
       value={displayed}
       required
       disabled={form.isSaving}
@@ -77,7 +83,7 @@ function GameDetailsField({
           planning ? planningTimeInput(target.value) : target.value,
         )
       }
-      slotProps={inputBounds(type)}
+      slotProps={inputBounds(type, emptyPlanning)}
     />
   );
 }

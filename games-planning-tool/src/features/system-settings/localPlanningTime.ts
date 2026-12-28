@@ -1,12 +1,9 @@
 // 50% or more AI generated code
-import {
-  GAME_DATE_MIN,
-  GAME_DATE_MAX,
-  parsePlanningTimestamp,
-} from './gameDetails';
-
+export const GAME_DATE_MIN = '2000-01-01';
+export const GAME_DATE_MAX = '2100-12-31';
 export const PLANNING_TIME_ZONE = 'America/Toronto';
 
+const dateOnly = /^\d{4}-\d{2}-\d{2}$/;
 const formatter = new Intl.DateTimeFormat('en-US', {
   timeZone: PLANNING_TIME_ZONE,
   year: 'numeric',
@@ -25,8 +22,26 @@ function wallMinute(date: Date) {
   return `${year}-${month}-${day}T${hour}:${minute}`;
 }
 
+function parseUtcInstant(value: string): Date | null {
+  if (
+    !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}Z$/.test(value)
+  )
+    return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) && date.toISOString() === value
+    ? date
+    : null;
+}
+
+// Only bare dates default to Toronto midnight. A Z timestamp is already an instant.
+export function parsePlanningTimestamp(value: string): Date | null {
+  return parseUtcInstant(
+    dateOnly.test(value) ? planningTimeInput(value) : value,
+  );
+}
+
 export function localPlanningTime(value: string) {
-  if (!value.endsWith('Z')) return value;
+  if (!value.endsWith('Z') && !dateOnly.test(value)) return value;
   const date = parsePlanningTimestamp(value);
   return date ? wallMinute(date) : '';
 }
@@ -40,10 +55,11 @@ export function planningTimeBounds() {
 
 // Sample the offsets on either side of a potential transition. Round-trip
 // each candidate to reject gaps and choose the earlier instant in a fold.
-export function planningTimeInput(value: string) {
+export function planningTimeInput(input: string) {
+  const value = dateOnly.test(input) ? input + 'T00:00' : input;
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return value;
-  const anchor = parsePlanningTimestamp(value + ':00.000Z');
-  if (!anchor) return value;
+  const anchor = parseUtcInstant(value + ':00.000Z');
+  if (!anchor) return input;
   const day = 86400000;
   const candidates: string[] = [];
   for (const delta of [-day, day]) {
@@ -53,5 +69,5 @@ export function planningTimeInput(value: string) {
     if (wallMinute(candidate) === value)
       candidates.push(candidate.toISOString());
   }
-  return candidates.sort()[0] ?? value;
+  return candidates.sort()[0] ?? input;
 }
