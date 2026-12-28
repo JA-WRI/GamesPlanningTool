@@ -1,7 +1,11 @@
 // AI contribution: less than 50% AI-generated
 import type { ReactNode } from 'react';
 import type { TeamJourneyRow } from './types';
-import { staffColumns, athleteColumns } from './teamJourneyColumns';
+import {
+  athleteColumns,
+  getVisibleTeamJourneyColumns,
+  staffColumns,
+} from './teamJourneyColumns';
 import TeamJourneySection from './TeamJourneySection';
 
 interface TeamJourneySectionsProps {
@@ -18,6 +22,7 @@ interface TeamJourneySectionsProps {
   timelineHeader?: ReactNode;
   renderRowTimeline?: (row: TeamJourneyRow) => ReactNode;
   pinnedFields?: string[];
+  hiddenFields?: string[];
 }
 
 export default function TeamJourneySections({
@@ -34,13 +39,23 @@ export default function TeamJourneySections({
   timelineHeader,
   renderRowTimeline,
   pinnedFields,
+  hiddenFields = [],
 }: TeamJourneySectionsProps) {
+  const visibleStaffColumns = getVisibleTeamJourneyColumns(
+    staffColumns,
+    hiddenFields,
+  );
+  const visibleAthleteColumns = getVisibleTeamJourneyColumns(
+    athleteColumns,
+    hiddenFields,
+  );
+
   return (
     <>
       <TeamJourneySection
         title="Staff"
         rows={staffRows}
-        columns={staffColumns}
+        columns={visibleStaffColumns}
         isEditing={isEditing}
         onRowsChange={onStaffRowsChange}
         onValidationChange={onStaffValidationChange}
@@ -55,7 +70,7 @@ export default function TeamJourneySections({
       <TeamJourneySection
         title="Athletes"
         rows={athleteRows}
-        columns={athleteColumns}
+        columns={visibleAthleteColumns}
         isEditing={isEditing}
         onRowsChange={onAthleteRowsChange}
         onValidationChange={onAthleteValidationChange}

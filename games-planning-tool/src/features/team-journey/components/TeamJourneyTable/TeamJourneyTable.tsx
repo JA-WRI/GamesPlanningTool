@@ -6,9 +6,29 @@ import { filterTeamJourneyRows } from './teamJourneyHelpers';
 import { useTeamJourneyGrid } from './useTeamJourneyGrid';
 import { useTeamJourneyTableControls } from './useTeamJourneyTableControls';
 import PinnedColumnsMenu from './PinnedColumnsMenu';
+import HiddenColumnsMenu from './HiddenColumnsMenu';
 import TeamJourneyHeader from './TeamJourneyHeader';
 import TeamJourneySections from './TeamJourneySections';
 import Paper from '@mui/material/Paper';
+
+function TeamJourneyColumnMenus({
+  pinnedFields,
+  hiddenFields,
+  togglePinned,
+  toggleHidden,
+}: {
+  pinnedFields: string[];
+  hiddenFields: string[];
+  togglePinned: (field: string) => void;
+  toggleHidden: (field: string) => void;
+}) {
+  return (
+    <>
+      <PinnedColumnsMenu pinned={pinnedFields} onToggle={togglePinned} />
+      <HiddenColumnsMenu hidden={hiddenFields} onToggle={toggleHidden} />
+    </>
+  );
+}
 
 export default function TeamJourneyTable({
   initialRows,
@@ -37,9 +57,11 @@ export default function TeamJourneyTable({
           searchQuery={controls.searchQuery}
           onSearchChange={controls.setSearchQuery}
           columnsMenu={
-            <PinnedColumnsMenu
-              pinned={controls.pinnedFields}
-              onToggle={controls.togglePinned}
+            <TeamJourneyColumnMenus
+              pinnedFields={controls.pinnedFields}
+              hiddenFields={controls.hiddenFields}
+              togglePinned={controls.togglePinned}
+              toggleHidden={controls.toggleHidden}
             />
           }
           toolbarActions={toolbarActions}
@@ -61,6 +83,7 @@ export default function TeamJourneyTable({
           timelineHeader={timelineHeader}
           renderRowTimeline={renderRowTimeline}
           pinnedFields={controls.pinnedFields}
+          hiddenFields={controls.hiddenFields}
         />
       </div>
     </Paper>

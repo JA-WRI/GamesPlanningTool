@@ -103,3 +103,23 @@ export const athleteColumns: ColumnDefinition<TeamJourneyRow>[] = [
   },
   ...logisticsColumns,
 ];
+
+export const NON_HIDEABLE_TEAM_JOURNEY_FIELDS = ['firstName', 'lastName'];
+
+export const TEAM_JOURNEY_COLUMN_OPTIONS = [
+  ...staffColumns,
+  ...athleteColumns.filter(
+    (column) => !staffColumns.some((other) => other.field === column.field),
+  ),
+].map((column) => ({ field: String(column.field), label: column.label }));
+
+export function getVisibleTeamJourneyColumns(
+  columns: ColumnDefinition<TeamJourneyRow>[],
+  hiddenFields: string[],
+) {
+  return columns.filter(
+    (column) =>
+      !hiddenFields.includes(String(column.field)) ||
+      NON_HIDEABLE_TEAM_JOURNEY_FIELDS.includes(String(column.field)),
+  );
+}

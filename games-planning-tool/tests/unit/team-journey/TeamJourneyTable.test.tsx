@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import TeamJourneyTable from '@/features/team-journey/components/TeamJourneyTable/TeamJourneyTable';
 import type { TeamJourneyRow } from '@/features/team-journey/components/TeamJourneyTable/types';
 
@@ -41,6 +42,7 @@ vi.mock(
       onCancel,
       searchQuery,
       onSearchChange,
+      columnsMenu,
     }: {
       isPreview: boolean;
       setIsPreview: (value: boolean) => void;
@@ -48,6 +50,7 @@ vi.mock(
       onCancel: () => void;
       searchQuery: string;
       onSearchChange: (value: string) => void;
+      columnsMenu?: ReactNode;
     }) => (
       <div>
         <button onClick={onEdit}>Edit</button>
@@ -58,6 +61,7 @@ vi.mock(
           value={searchQuery}
           onChange={(event) => onSearchChange(event.target.value)}
         />
+        {columnsMenu}
       </div>
     ),
   }),
@@ -74,6 +78,7 @@ vi.mock(
       onAthleteRowsChange,
       onRemoveRow,
       pinnedFields,
+      hiddenFields,
     }: {
       staffRows: TeamJourneyRow[];
       athleteRows: TeamJourneyRow[];
@@ -82,9 +87,11 @@ vi.mock(
       onAthleteRowsChange: (rows: TeamJourneyRow[]) => void;
       onRemoveRow: (row: TeamJourneyRow) => void;
       pinnedFields?: string[];
+      hiddenFields?: string[];
     }) => (
       <div>
         <div data-testid="pinned-fields">{pinnedFields?.join(',')}</div>
+        <div data-testid="hidden-fields">{hiddenFields?.join(',')}</div>
         <div data-testid="staff-rows">
           {staffRows.map((row) => row.firstName).join(',')}
         </div>
@@ -248,6 +255,20 @@ describe('TeamJourneyTable', () => {
 
     expect(screen.getByTestId('pinned-fields')).toHaveTextContent(
       'firstName,lastName',
+    );
+  });
+
+  it('hides selected columns and keeps the name columns unhideable', () => {
+    render(<TeamJourneyTable initialRows={initialRows} onSave={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hidden Columns' }));
+
+    expect(screen.getByRole('checkbox', { name: 'First Name' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'Last Name' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Gender' }));
+
+    expect(screen.getAllByTestId('hidden-fields')[0]).toHaveTextContent(
+      'gender',
     );
   });
 
