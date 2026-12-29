@@ -6,7 +6,7 @@ import { DashboardResourceRow } from '@/features/resources/components/DashboardR
 import { Resource } from '@/features/resources/types/resource';
 
 describe('DashboardResourceRow', () => {
-  it('renders resources and applies filters correctly based on viewerRole and NSO', () => {
+  it('renders server-filtered top-level resources', () => {
     const mockResources: Resource[] = [
       {
         id: '1',
@@ -30,33 +30,17 @@ describe('DashboardResourceRow', () => {
       },
       {
         id: '4',
-        name: 'Admin Only File',
+        name: 'Child File',
         type: 'file',
         fileUrl: 'test',
-        categories: ['Badminton'],
-      },
-      {
-        id: '5',
-        name: 'Other NSO',
-        type: 'file',
-        fileUrl: 'test',
-        categories: ['General', 'Alpine Canada'],
-      },
-      {
-        id: '6',
-        name: 'Alpine Only',
-        type: 'file',
-        fileUrl: 'test',
-        categories: ['Alpine Canada'],
+        categories: ['General'],
+        parentId: '1',
       },
     ];
 
     const { rerender } = render(
       <DashboardResourceRow
         nsoId="nso_1"
-        gameSeason="Summer"
-        nsoName="Badminton"
-        nsoNames={['Alpine Canada', 'Badminton', 'Cross Country Skiing']}
         viewerRole="nso"
         resources={mockResources}
       />,
@@ -64,25 +48,18 @@ describe('DashboardResourceRow', () => {
 
     expect(screen.getByText('General Folder')).toBeInTheDocument();
     expect(screen.getByText('Summer File')).toBeInTheDocument();
-    expect(screen.queryByText('Winter File')).not.toBeInTheDocument();
-    expect(screen.getByText('Admin Only File')).toBeInTheDocument();
-    expect(screen.queryByText('Other NSO')).not.toBeInTheDocument();
-    expect(screen.queryByText('Alpine Only')).not.toBeInTheDocument();
+    expect(screen.getByText('Winter File')).toBeInTheDocument();
+    expect(screen.queryByText('Child File')).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Manage Resources' }),
     ).not.toBeInTheDocument();
 
     rerender(
-      <DashboardResourceRow
-        nsoId="nso_2"
-        gameSeason="Winter"
-        nsoName="Cross Country Skiing"
-        viewerRole="admin"
-        resources={mockResources}
-      />,
+      <DashboardResourceRow viewerRole="admin" resources={mockResources} />,
     );
-    expect(screen.queryByText('Summer File')).not.toBeInTheDocument();
-    expect(screen.getByText('Winter File')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Manage Resources' }),
+    ).toBeInTheDocument();
   });
 
   it('handles empty state and renders Manage Resources for overview', () => {
@@ -111,9 +88,7 @@ describe('DashboardResourceRow', () => {
         categories: ['Summer Games'],
       },
     ];
-    render(
-      <DashboardResourceRow gameSeason="Summer" resources={mockResources} />,
-    );
+    render(<DashboardResourceRow resources={mockResources} />);
 
     const folder = screen.getByText('General Folder');
 

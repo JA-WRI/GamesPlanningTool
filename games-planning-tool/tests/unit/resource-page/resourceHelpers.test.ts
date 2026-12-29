@@ -7,7 +7,6 @@ import {
   getResourceExternalUrl,
   getResourceFaviconUrl,
   hasSameResourceOrder,
-  matchesDashboardResourceFilter,
   openResourceInNewTab,
   toggleCategorySelection,
   toggleSelectedId,
@@ -162,52 +161,6 @@ describe('resourceHelpers', () => {
       );
       expect(hasSameResourceOrder([a, b], [b, a])).toBe(false);
       expect(hasSameResourceOrder([a], [a, b])).toBe(false);
-    });
-  });
-
-  describe('matchesDashboardResourceFilter', () => {
-    it('filters resources by game season and allows General/Global', () => {
-      const summer = makeFile({ categories: ['Summer Games'] });
-      const winter = makeFile({ categories: ['Winter Games'] });
-      const general = makeFile({ categories: ['General'] });
-      expect(
-        matchesDashboardResourceFilter(summer, {
-          gameCategory: 'Summer Games',
-        }),
-      ).toBe(true);
-      expect(
-        matchesDashboardResourceFilter(winter, {
-          gameCategory: 'Summer Games',
-        }),
-      ).toBe(false);
-      expect(
-        matchesDashboardResourceFilter(general, {
-          gameCategory: 'Winter Games',
-        }),
-      ).toBe(true);
-    });
-
-    it('filters by viewer NSO unless the viewer is admin or coc', () => {
-      const otherNso = makeFile({ categories: ['General', 'Alpine Canada'] });
-      const options = {
-        gameCategory: 'Summer Games',
-        nsoCategoryRaw: 'Badminton',
-        nsoNames: ['Alpine Canada', 'Badminton'],
-        viewerRole: 'nso',
-      };
-      expect(matchesDashboardResourceFilter(otherNso, options)).toBe(false);
-      expect(
-        matchesDashboardResourceFilter(otherNso, {
-          ...options,
-          viewerRole: 'admin',
-        }),
-      ).toBe(true);
-      expect(
-        matchesDashboardResourceFilter(otherNso, {
-          ...options,
-          viewerRole: 'coc',
-        }),
-      ).toBe(true);
     });
   });
 });

@@ -8,16 +8,10 @@ import { getFolderChildren } from '@/lib/resources-data';
 import { ResourceCard } from '@/features/resources/components/ResourceCard';
 import { FolderDirectoryModal } from '@/features/resources/components/FolderDirectoryModal';
 import { ResourceDetailModal } from '@/features/resources/components/ResourceDetailModal';
-import {
-  matchesDashboardResourceFilter,
-  openResourceInNewTab,
-} from '@/features/resources/utilities/resourceHelpers';
+import { openResourceInNewTab } from '@/features/resources/utilities/resourceHelpers';
 
 interface DashboardResourceRowProps {
   nsoId?: string;
-  gameSeason?: 'Summer' | 'Winter';
-  nsoName?: string;
-  nsoNames?: string[];
   viewerRole?: string;
   resources: Resource[];
 }
@@ -73,12 +67,10 @@ function DashboardResourceItem({
 function DashboardResourceList({
   resources,
   filteredResources,
-  filterPredicate,
   onResourceClick,
 }: {
   resources: Resource[];
   filteredResources: Resource[];
-  filterPredicate: (resource: Resource) => boolean;
   onResourceClick: (resource: Resource) => void;
 }) {
   return (
@@ -89,8 +81,7 @@ function DashboardResourceList({
           resource={r}
           itemCount={
             r.type === 'folder'
-              ? getFolderChildren(resources, r.id).filter(filterPredicate)
-                  .length
+              ? getFolderChildren(resources, r.id).length
               : undefined
           }
           onResourceClick={onResourceClick}
@@ -109,19 +100,7 @@ function useDashboardResourceRow(props: DashboardResourceRowProps) {
   const [activeDirectoryFolder, setActiveDirectoryFolder] =
     useState<FolderResource | null>(null);
   const [detailResource, setDetailResource] = useState<Resource | null>(null);
-  const gameCategory =
-    props.gameSeason === 'Summer' ? 'Summer Games' : 'Winter Games';
-  const nsoCategoryRaw = props.nsoName ?? props.nsoId;
-  const filterPredicate = (r: Resource) =>
-    matchesDashboardResourceFilter(r, {
-      gameCategory,
-      nsoCategoryRaw,
-      nsoNames: props.nsoNames ?? [],
-      viewerRole: props.viewerRole,
-    });
-  const filteredResources = props.resources.filter(
-    (r) => !r.parentId && filterPredicate(r),
-  );
+  const filteredResources = props.resources.filter((r) => !r.parentId);
   const handleResourceClick = (resource: Resource) => {
     if (resource.type === 'folder') setActiveDirectoryFolder(resource);
     else openResourceInNewTab(resource);
@@ -131,7 +110,6 @@ function useDashboardResourceRow(props: DashboardResourceRowProps) {
     setActiveDirectoryFolder,
     detailResource,
     setDetailResource,
-    filterPredicate,
     filteredResources,
     handleResourceClick,
   };
@@ -148,7 +126,6 @@ export function DashboardResourceRow(props: DashboardResourceRowProps) {
       <DashboardResourceList
         resources={props.resources}
         filteredResources={row.filteredResources}
-        filterPredicate={row.filterPredicate}
         onResourceClick={row.handleResourceClick}
       />
       {row.detailResource && (
@@ -169,7 +146,6 @@ export function DashboardResourceRow(props: DashboardResourceRowProps) {
           onReorderInFolder={() => {}}
           onDropOnMainPage={() => {}}
           isReadOnly={true}
-          filterPredicate={row.filterPredicate}
         />
       )}
     </div>

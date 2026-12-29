@@ -10,6 +10,7 @@ import { DashboardResourceRow } from '@/features/resources/components/DashboardR
 import { prisma } from '../../../../../lib/prisma';
 import { notFound } from 'next/navigation';
 import { listResources, resourceVisibilityFor } from '@/lib/resources';
+import { getNsoCategories } from '@/server/queries/nsos';
 import { planningSteps } from '@/lib/dashboard-data';
 import { TaskStatus } from '@/generated/prisma/enums';
 
@@ -141,10 +142,33 @@ function getPlanningCardData(steps: ReturnType<typeof getOrderedSteps>) {
   return { counts, actions, deadlines };
 }
 
+async function getDashboardVisibility(
+  pairing: Awaited<ReturnType<typeof loadDashboardPairing>>,
+  nsoNames: string[],
+  gameId: string,
+  nsoId: string,
+) {
+  if (!pairing) return resourceVisibilityFor(gameId, nsoId);
+  return {
+    gameCategory:
+      pairing.game.season === 'Summer' ? 'Summer Games' : 'Winter Games',
+    nsoCategory: pairing.nso.name,
+    nsoNames,
+  };
+}
+
 export default async function Page({ params }: DashboardPageProps) {
   const { gameId, nsoId } = await params;
-  const pairing = await loadDashboardPairing(gameId, nsoId);
-  const visibility = await resourceVisibilityFor(gameId, nsoId);
+  const [pairing, nsoNames] = await Promise.all([
+    loadDashboardPairing(gameId, nsoId),
+    getNsoCategories(),
+  ]);
+  const visibility = await getDashboardVisibility(
+    pairing,
+    nsoNames,
+    gameId,
+    nsoId,
+  );
   const resources = await listResources(visibility);
   const { counts, actions, deadlines } = getPlanningCardData(
     getOrderedSteps(pairing),
@@ -166,9 +190,6 @@ export default async function Page({ params }: DashboardPageProps) {
         <div className="col-span-full min-w-0 rounded-xl border border-muted/30 bg-surface p-5 [&_h2]:text-base">
           <DashboardResourceRow
             nsoId={nsoId}
-            gameSeason={pairing?.game.season}
-            nsoName={pairing?.nso.name}
-            nsoNames={visibility.nsoNames}
             viewerRole="nso"
             resources={resources}
           />

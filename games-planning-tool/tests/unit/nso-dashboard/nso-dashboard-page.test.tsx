@@ -6,6 +6,10 @@ import { STEPS } from '@/lib/dashboard-data';
 
 const { findPairing } = vi.hoisted(() => ({ findPairing: vi.fn() }));
 
+vi.mock('@/server/queries/nsos', () => ({
+  getNsoCategories: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     gameNso: { findUnique: findPairing },
