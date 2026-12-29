@@ -1,7 +1,10 @@
 // AI contribution: 50% or more AI-generated
 'use server';
 
-import { setStepStatus } from '@/server/queries/stepStatus';
+import {
+  PlanningStepAccessError,
+  savePlanningStep,
+} from '@/server/queries/stepStatus';
 import { prisma } from '@/lib/prisma';
 import type { MedalRow } from '../lib/teamSizeGridLogic';
 import { toDbIds } from '@/lib/ids';
@@ -36,19 +39,18 @@ export async function saveMedalRows(
   });
   if (ownAthletes !== rowIds.length) return { ok: false };
 
-  const pairing = await prisma.gameNso.findUnique({
-    where: { gameId_nsoId: ids },
-    select: { id: true },
-  });
-  if (!pairing) return { ok: false };
-
   // all or nothing, the names are never changed here
-  await prisma.$transaction([
-    setStepStatus(pairing.id, 'teamSize', 'start'),
-    ...data.map(({ id, ...columns }) =>
-      prisma.gameMember.update({ where: { id }, data: columns }),
-    ),
-  ]);
+  try {
+    await savePlanningStep(ids.gameId, ids.nsoId, 'teamSize', async (tx) => {
+      for (const { id, ...columns } of data) {
+        await tx.gameMember.update({ where: { id }, data: columns });
+      }
+    });
+  } catch (error) {
+    // not allowed or not in this Game: same answer as before, db errors still throw
+    if (error instanceof PlanningStepAccessError) return { ok: false };
+    throw error;
+  }
 
   return { ok: true };
 }

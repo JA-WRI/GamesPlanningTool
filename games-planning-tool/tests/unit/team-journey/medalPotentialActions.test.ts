@@ -33,7 +33,8 @@ const ROW = {
 beforeEach(() => {
   vi.clearAllMocks();
   prismaMock.gameNso.findUnique.mockResolvedValue({ id: 'link' });
-  prismaMock.$transaction.mockResolvedValue([]);
+  // the transaction runs its callback with the same fake client
+  prismaMock.$transaction.mockImplementation((save) => save(prismaMock));
   // by default every row is an athlete of this NSO
   prismaMock.gameMember.count.mockResolvedValue(1);
   // by default the user is an admin
@@ -93,7 +94,6 @@ describe('saveMedalRows', () => {
     expect(result).toEqual({ ok: false });
     expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
     expect(prismaMock.gameMember.update).not.toHaveBeenCalled();
-    expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });
 
   it('does not let an NSO user save for another NSO', async () => {
@@ -133,5 +133,13 @@ describe('saveMedalRows', () => {
     });
     expect(prismaMock.gameMember.count).not.toHaveBeenCalled();
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('still throws a real database error instead of hiding it', async () => {
+    prismaMock.gameMember.update.mockRejectedValueOnce(new Error('db down'));
+
+    await expect(saveMedalRows(GAME_ID, NSO_ID, [ROW])).rejects.toThrow(
+      'db down',
+    );
   });
 });
