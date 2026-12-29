@@ -42,17 +42,8 @@ export type SavedTeamSize = {
   disciplines: DisciplineBreakdown;
 };
 
-export const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-// url ids -> db ids, null for the fake ids from mock-data ('game_id_1', 'nso_1')
-export function toDbIds(
-  gameId: string,
-  nsoId: string,
-): { gameId: number; nsoId: string } | null {
-  if (!/^\d+$/.test(gameId) || !UUID_PATTERN.test(nsoId)) return null;
-  return { gameId: Number(gameId), nsoId };
-}
+// moved to src/lib/ids.ts, kept here so the open accreditation PRs still work
+export { UUID_PATTERN, toDbIds } from '@/lib/ids';
 
 // '12' -> 12, '' -> null
 export function textToDb(value: string): number | null {

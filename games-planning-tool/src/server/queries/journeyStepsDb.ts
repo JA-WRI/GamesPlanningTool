@@ -1,7 +1,7 @@
 // AI contribution: 50% or more AI-generated
 import 'server-only';
 import { prisma } from '@/lib/prisma';
-import { toDbIds } from '@/features/team-size/lib/teamSizeDbMapping';
+import { toDbIds } from '@/lib/ids';
 import {
   JOURNEY_STEPS,
   type JourneyStepStatuses,

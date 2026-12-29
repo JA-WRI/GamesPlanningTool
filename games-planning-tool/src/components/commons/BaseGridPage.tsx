@@ -100,11 +100,7 @@ export default function BaseGridPage<T extends Record<string, unknown>>({
     initialRows,
     createEmptyRow as () => T & { id: string },
     async (savedRows) => {
-      if (onSave) {
-        return await onSave(savedRows);
-      } else {
-        console.log(`Saved ${title} to API:`, savedRows);
-      }
+      if (onSave) return await onSave(savedRows);
     },
   );
 

@@ -3,22 +3,8 @@
 
 import { prisma } from '@/lib/prisma';
 import { canEditNso } from '@/server/auth/permissions';
+import { parseDayString } from '@/lib/dates';
 import type { TeamJourneyRow } from '../components/TeamJourneyTable/types';
-
-function toDate(value: string): Date | null {
-  if (!value) return null;
-
-  const date = new Date(`${value}T00:00:00.000Z`);
-
-  if (
-    Number.isNaN(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== value
-  ) {
-    return null;
-  }
-
-  return date;
-}
 
 function toNullableString(value: string | number | undefined): string | null {
   if (value == null || value === '') return null;
@@ -94,8 +80,8 @@ function updateGameMember(row: TeamJourneyRow) {
       outfittingBag: toNullableString(row.outfittingBag),
       requestRoomNotes: toNullableString(row.requestRoomNotes),
       clothing: toNullableString(row.clothing),
-      gameArrival: toDate(row.gamesArrival),
-      gameDeparture: toDate(row.gamesDeparture),
+      gameArrival: parseDayString(row.gamesArrival),
+      gameDeparture: parseDayString(row.gamesDeparture),
       ...(row.memberType === 'staff'
         ? {
             gamesRole: toNullableString(row.gamesRole),
@@ -125,8 +111,8 @@ function createMember(row: TeamJourneyRow, gameId: number, nsoId: string) {
           outfittingBag: toNullableString(row.outfittingBag),
           requestRoomNotes: toNullableString(row.requestRoomNotes),
           clothing: toNullableString(row.clothing),
-          gameArrival: toDate(row.gamesArrival),
-          gameDeparture: toDate(row.gamesDeparture),
+          gameArrival: parseDayString(row.gamesArrival),
+          gameDeparture: parseDayString(row.gamesDeparture),
           ...(row.memberType === 'staff'
             ? {
                 gamesRole: toNullableString(row.gamesRole),
@@ -161,8 +147,8 @@ function hasValidRanks(rows: TeamJourneyRow[]): boolean {
 
 function hasValidDates(rows: TeamJourneyRow[]): boolean {
   return rows.every((row) => {
-    if (row.gamesArrival && !toDate(row.gamesArrival)) return false;
-    if (row.gamesDeparture && !toDate(row.gamesDeparture)) return false;
+    if (row.gamesArrival && !parseDayString(row.gamesArrival)) return false;
+    if (row.gamesDeparture && !parseDayString(row.gamesDeparture)) return false;
     return true;
   });
 }

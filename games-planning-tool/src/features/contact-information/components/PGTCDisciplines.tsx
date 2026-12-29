@@ -126,8 +126,6 @@ export default function DisciplinesSection({
             setCleanupError(true);
           }
         }
-      } else {
-        console.log('Saved Disciplines:', disciplines);
       }
       setIsEditing(false);
       setIsPreview(false);

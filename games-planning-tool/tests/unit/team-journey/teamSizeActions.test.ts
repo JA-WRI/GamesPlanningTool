@@ -28,7 +28,8 @@ const NSO_ID = 'b9f0193f-2e62-4141-bffb-ffa3c7f9e9d7';
 beforeEach(() => {
   vi.clearAllMocks();
   getSession.mockResolvedValue({ user: { role: 'admin', gameId: GAME_ID } });
-  prismaMock.$transaction.mockResolvedValue([]);
+  // the transaction runs its callback with the same fake client
+  prismaMock.$transaction.mockImplementation((save) => save(prismaMock));
   // by default the NSO takes part in the game
   prismaMock.gameNso.findUnique.mockResolvedValue({ id: 'link' });
 });
@@ -119,7 +120,18 @@ describe('saveTeamSize', () => {
       where: { gameId_nsoId: { gameId: 1, nsoId: NSO_ID } },
       select: { id: true },
     });
-    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(prismaMock.teamSizeEstimate.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('still throws a real database error instead of hiding it', async () => {
+    prismaMock.teamSizeEstimate.upsert.mockRejectedValueOnce(
+      new Error('db down'),
+    );
+
+    await expect(
+      saveTeamSize(GAME_ID, NSO_ID, MOCK_TEAM_SIZE, MOCK_DISCIPLINES),
+    ).rejects.toThrow('db down');
   });
 });
 

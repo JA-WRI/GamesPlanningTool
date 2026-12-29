@@ -34,19 +34,23 @@ export function setStepStatus(
   });
 }
 
+// the user can't edit this NSO or it isn't in this Game, so callers can tell it apart from a db error
+export class PlanningStepAccessError extends Error {}
+
 export async function savePlanningStep<T>(
   gameId: number,
   nsoId: string,
   stepKey: PlanningStepKey,
   save: (tx: Prisma.TransactionClient, gameNsoId: string) => Promise<T>,
 ): Promise<T> {
-  if (!(await canEditNso(nsoId))) throw new Error('Cannot edit this NSO.');
+  if (!(await canEditNso(nsoId)))
+    throw new PlanningStepAccessError('Cannot edit this NSO.');
   return prisma.$transaction(async (tx) => {
     const pairing = await tx.gameNso.findUnique({
       where: { gameId_nsoId: { gameId, nsoId } },
       select: { id: true },
     });
-    if (!pairing) throw new Error('Game or NSO not found');
+    if (!pairing) throw new PlanningStepAccessError('Game or NSO not found');
     const result = await save(tx, pairing.id);
     await setStepStatus(pairing.id, stepKey, 'start', tx);
     return result;
