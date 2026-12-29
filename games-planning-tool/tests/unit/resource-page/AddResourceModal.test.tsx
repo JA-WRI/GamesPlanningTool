@@ -75,7 +75,6 @@ describe('AddResourceModal', () => {
     render(
       <AddResourceModal
         isOpen={true}
-        preselectedCategory="Winter Games"
         nsoCategories={['Athletics Canada', 'Swimming Canada']}
         onClose={handleClose}
         onAddResource={handleAdd}
@@ -90,6 +89,7 @@ describe('AddResourceModal', () => {
     const urlInput = screen.getByPlaceholderText('https://olympic.ca/handbook');
     fireEvent.change(urlInput, { target: { value: 'olympics.com' } });
 
+    fireEvent.click(screen.getByRole('button', { name: 'Winter Games' }));
     const summerBtn = screen.getByRole('button', { name: 'Summer Games' });
     fireEvent.click(summerBtn);
 

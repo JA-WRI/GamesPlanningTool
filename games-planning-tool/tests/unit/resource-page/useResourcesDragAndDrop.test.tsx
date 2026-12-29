@@ -311,6 +311,100 @@ describe('useResourcesDragAndDrop', () => {
       expect(result.current.draggedCardId).toBeNull();
     });
 
+    it('clears the spring-load timer when dropped', () => {
+      vi.useFakeTimers();
+      const { result } = renderHook(() =>
+        useResourcesDragAndDrop(defaultProps),
+      );
+
+      act(() => {
+        result.current.handleDragStart(
+          {
+            preventDefault: vi.fn(),
+            dataTransfer: { setData: vi.fn() },
+          } as unknown as React.DragEvent,
+          'res-1',
+        );
+      });
+      act(() => {
+        result.current.handleDragOver(
+          {
+            preventDefault: vi.fn(),
+            dataTransfer: {},
+            clientX: 150,
+            currentTarget: {
+              getBoundingClientRect: () => ({
+                left: 100,
+                width: 100,
+              }),
+            },
+          } as unknown as React.DragEvent,
+          'folder-1',
+        );
+      });
+      expect(result.current.hoverFolderDropTargetId).toBe('folder-1');
+
+      act(() => {
+        result.current.handleDrop(
+          { preventDefault: vi.fn() } as unknown as React.DragEvent,
+          'folder-1',
+        );
+      });
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(defaultProps.setActiveDirectoryFolder).not.toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'folder-1' }),
+      );
+      vi.useRealTimers();
+    });
+
+    it('clears the spring-load timer when drag ends', () => {
+      vi.useFakeTimers();
+      const { result } = renderHook(() =>
+        useResourcesDragAndDrop(defaultProps),
+      );
+
+      act(() => {
+        result.current.handleDragStart(
+          {
+            preventDefault: vi.fn(),
+            dataTransfer: { setData: vi.fn() },
+          } as unknown as React.DragEvent,
+          'res-1',
+        );
+      });
+      act(() => {
+        result.current.handleDragOver(
+          {
+            preventDefault: vi.fn(),
+            dataTransfer: {},
+            clientX: 150,
+            currentTarget: {
+              getBoundingClientRect: () => ({
+                left: 100,
+                width: 100,
+              }),
+            },
+          } as unknown as React.DragEvent,
+          'folder-1',
+        );
+      });
+
+      act(() => {
+        result.current.handleDragEnd();
+      });
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(defaultProps.setActiveDirectoryFolder).not.toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'folder-1' }),
+      );
+      vi.useRealTimers();
+    });
+
     it('resets order on handleDragEnd if drop was not successful', () => {
       const { result } = renderHook(() =>
         useResourcesDragAndDrop(defaultProps),
@@ -400,6 +494,46 @@ describe('useResourcesDragAndDrop', () => {
       });
 
       expect(defaultProps.setActiveDirectoryFolder).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'folder-1' }),
+      );
+      vi.useRealTimers();
+    });
+
+    it('clears the spring-load timer when pointer hover ends', () => {
+      vi.useFakeTimers();
+      const { result } = renderHook(() =>
+        useResourcesDragAndDrop(defaultProps),
+      );
+
+      const targetDiv = document.createElement('div');
+      targetDiv.setAttribute('data-resource-id', 'folder-1');
+      targetDiv.setAttribute('data-resource-type', 'folder');
+      targetDiv.getBoundingClientRect = () => ({
+        left: 100,
+        right: 200,
+        top: 50,
+        bottom: 150,
+        width: 100,
+        height: 100,
+        x: 100,
+        y: 50,
+        toJSON: () => {},
+      });
+      vi.mocked(document.elementFromPoint).mockReturnValue(targetDiv);
+
+      act(() => {
+        result.current.handlePointerHoverMainPage(150, 100, ['res-1']);
+      });
+      expect(result.current.hoverFolderDropTargetId).toBe('folder-1');
+
+      act(() => {
+        result.current.handlePointerHoverMainPage(-1, -1, [], true);
+      });
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(defaultProps.setActiveDirectoryFolder).not.toHaveBeenCalledWith(
         expect.objectContaining({ id: 'folder-1' }),
       );
       vi.useRealTimers();

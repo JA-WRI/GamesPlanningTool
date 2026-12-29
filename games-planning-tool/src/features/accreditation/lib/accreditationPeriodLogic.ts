@@ -8,11 +8,24 @@ export type DayRange = { start: Date; end: Date };
 export type PeriodData = DayRange & {
   gameMemberId: string;
   propertyId: string;
+  accreditationTypeId: number;
   // empty when not sent: a new period gets CONFIRMED, an edit keeps its status
   status?: AccreditationStatus;
 };
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+// fallback when the person has no arrival or departure saved
+export const FALLBACK_DAYS_OUTSIDE = 30;
+
+export const TRAVEL_DATES_ERROR =
+  "This person's arrival date must be on or before their departure date.";
+
+export const DAY_MS = 86_400_000;
+
+export function shiftDays(day: Date, days: number): Date {
+  return new Date(day.getTime() + days * DAY_MS);
+}
 
 // 'YYYY-MM-DD' -> that day at midnight UTC, null for anything else like 2028-02-30
 export function parseDay(value: unknown): Date | null {
@@ -35,11 +48,15 @@ export function parsePeriodInput(input: unknown): PeriodData | null {
   const start = parseDay(raw.startDate);
   const end = parseDay(raw.endDate);
   const status = raw.status;
+  const typeId = raw.accreditationTypeId;
   const isValid =
     typeof raw.gameMemberId === 'string' &&
     UUID_PATTERN.test(raw.gameMemberId) &&
     typeof raw.propertyId === 'string' &&
     UUID_PATTERN.test(raw.propertyId) &&
+    typeof typeId === 'number' &&
+    Number.isInteger(typeId) &&
+    typeId > 0 &&
     start !== null &&
     end !== null &&
     (status === undefined ||
@@ -50,9 +67,22 @@ export function parsePeriodInput(input: unknown): PeriodData | null {
   return {
     gameMemberId: raw.gameMemberId as string,
     propertyId: raw.propertyId as string,
+    accreditationTypeId: typeId as number,
     start,
     end,
     status: status as AccreditationStatus | undefined,
+  };
+}
+
+// the person's travel days, or 30 days around the Games when not set
+export function allowedDays(
+  games: DayRange,
+  arrival: Date | null,
+  departure: Date | null,
+): DayRange {
+  return {
+    start: arrival ?? shiftDays(games.start, -FALLBACK_DAYS_OUTSIDE),
+    end: departure ?? shiftDays(games.end, FALLBACK_DAYS_OUTSIDE),
   };
 }
 
@@ -61,24 +91,15 @@ export function periodsOverlap(a: DayRange, b: DayRange): boolean {
   return a.start <= b.end && b.start <= a.end;
 }
 
-// the Games days, made wider when the person arrives earlier or leaves later
-export function allowedDays(
-  games: DayRange,
-  arrival: Date | null,
-  departure: Date | null,
-): DayRange {
-  return {
-    start: arrival && arrival < games.start ? arrival : games.start,
-    end: departure && departure > games.end ? departure : games.end,
-  };
-}
-
 // the first problem with a period, or null when it is valid
 export function findPeriodError(
   period: DayRange,
   allowed: DayRange,
   otherPeriods: DayRange[],
 ): string | null {
+  if (allowed.end < allowed.start) {
+    return TRAVEL_DATES_ERROR;
+  }
   if (period.end < period.start) {
     return 'The end date must be on or after the start date.';
   }

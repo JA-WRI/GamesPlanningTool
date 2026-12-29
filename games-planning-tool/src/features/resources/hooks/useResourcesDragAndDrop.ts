@@ -3,6 +3,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Resource, FolderResource } from '@/features/resources/types/resource';
+import { hasSameResourceOrder } from '@/features/resources/utilities/resourceHelpers';
+import { reorderListWithInjection } from '@/features/resources/utilities/folderModalDragHelpers';
 
 interface UseResourcesDragAndDropProps {
   filteredResources: Resource[];
@@ -19,18 +21,7 @@ interface UseResourcesDragAndDropProps {
   setIsEditing: (isEditing: boolean) => void;
 }
 
-// Exceeds 50 lines: drag state and drop/reorder logic share one hook.
-export function useResourcesDragAndDrop({
-  filteredResources,
-  allResources,
-  isReadOnly,
-  selectedIds,
-  onMoveResourceToFolder,
-  onReorderResources,
-  showToast,
-  setActiveDirectoryFolder,
-  setIsEditing,
-}: UseResourcesDragAndDropProps) {
+function useResourcesDragState(filteredResources: Resource[]) {
   const [localOrderedResources, setLocalOrderedResources] =
     useState<Resource[]>(filteredResources);
   const localOrderedRef = useRef<Resource[]>(filteredResources);
@@ -46,7 +37,6 @@ export function useResourcesDragAndDrop({
   const hoverFolderDropTargetIdRef = useRef<string | null>(null);
   const dragDroppedSuccessfullyRef = useRef(false);
   const droppedInFolderRef = useRef(false);
-  const springLoadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (!draggedCardIdRef.current) {
@@ -54,234 +44,6 @@ export function useResourcesDragAndDrop({
       localOrderedRef.current = filteredResources;
     }
   }, [filteredResources]);
-
-  const handleDragStart = (e: React.DragEvent, id: string) => {
-    if (isReadOnly || selectedIds.size > 0) {
-      e.preventDefault();
-      return;
-    }
-    draggedCardIdRef.current = id;
-    setDraggedCardId(id);
-    setIsEditing(true);
-    dragDroppedSuccessfullyRef.current = false;
-    droppedInFolderRef.current = false;
-    e.dataTransfer.effectAllowed = 'move';
-    e.dataTransfer.setData('text/plain', id);
-  };
-
-  const handleDragOver = (e: React.DragEvent, targetId: string) => {
-    if (isReadOnly) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    const sourceId = draggedCardIdRef.current;
-    if (!sourceId || sourceId === targetId) return;
-
-    const targetResource = localOrderedResources.find((r) => r.id === targetId);
-    if (targetResource?.type === 'folder') {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const relativeX = (e.clientX - rect.left) / rect.width;
-
-      const isCurrentlyHoveredFolder =
-        hoverFolderDropTargetIdRef.current === targetId;
-      const minX = isCurrentlyHoveredFolder ? 0.05 : 0.15;
-      const maxX = isCurrentlyHoveredFolder ? 0.95 : 0.85;
-
-      if (relativeX >= minX && relativeX <= maxX) {
-        if (hoverFolderDropTargetIdRef.current !== targetId) {
-          setHoverFolderDropTargetId(targetId);
-          hoverFolderDropTargetIdRef.current = targetId;
-          if (springLoadTimeoutRef.current)
-            clearTimeout(springLoadTimeoutRef.current);
-          springLoadTimeoutRef.current = setTimeout(() => {
-            if (targetResource)
-              setActiveDirectoryFolder({ ...targetResource } as FolderResource);
-            setHoverFolderDropTargetId(null);
-            hoverFolderDropTargetIdRef.current = null;
-          }, 600);
-        }
-        return;
-      }
-    }
-    if (springLoadTimeoutRef.current) {
-      clearTimeout(springLoadTimeoutRef.current);
-      springLoadTimeoutRef.current = null;
-    }
-    setHoverFolderDropTargetId(null);
-    hoverFolderDropTargetIdRef.current = null;
-
-    if (selectedIds.size === 0) {
-      const rect = e.currentTarget.getBoundingClientRect();
-      const midX = rect.left + rect.width / 2;
-      const clientX = e.clientX;
-      setLocalOrderedResources((currentList) => {
-        const sourceIdx = currentList.findIndex((r) => r.id === sourceId);
-        const targetIdx = currentList.findIndex((r) => r.id === targetId);
-        if (sourceIdx === -1 || targetIdx === -1 || sourceIdx === targetIdx)
-          return currentList;
-        if (sourceIdx < targetIdx && clientX < midX) return currentList;
-        if (sourceIdx > targetIdx && clientX > midX) return currentList;
-        const updated = [...currentList];
-        const [movedItem] = updated.splice(sourceIdx, 1);
-        updated.splice(targetIdx, 0, movedItem);
-        localOrderedRef.current = updated;
-        return updated;
-      });
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent, targetId?: string) => {
-    if (isReadOnly) return;
-    e.preventDefault();
-    dragDroppedSuccessfullyRef.current = true;
-    const itemToMove = draggedCardIdRef.current;
-    const folderDropTarget =
-      hoverFolderDropTargetId ||
-      (targetId &&
-      localOrderedResources.find((r) => r.id === targetId)?.type === 'folder'
-        ? targetId
-        : null);
-
-    if (folderDropTarget && itemToMove && itemToMove !== folderDropTarget) {
-      onMoveResourceToFolder(itemToMove, folderDropTarget);
-      showToast('Moved item into folder');
-    } else if (itemToMove && selectedIds.size === 0) {
-      onReorderResources(localOrderedRef.current);
-    }
-    setDraggedCardId(null);
-    draggedCardIdRef.current = null;
-    setHoverFolderDropTargetId(null);
-    setActiveDirectoryFolder(null);
-    setIsEditing(false);
-  };
-
-  const handleDragEnd = () => {
-    if (!dragDroppedSuccessfullyRef.current) {
-      setLocalOrderedResources(filteredResources);
-      localOrderedRef.current = filteredResources;
-    }
-    setDraggedCardId(null);
-    draggedCardIdRef.current = null;
-    setHoverFolderDropTargetId(null);
-    if (!droppedInFolderRef.current) {
-      setActiveDirectoryFolder(null);
-    }
-    droppedInFolderRef.current = false;
-    setIsEditing(false);
-  };
-
-  const handlePointerHoverMainPage = (
-    clientX: number,
-    clientY: number,
-    draggedIds: string[],
-    dropped?: boolean,
-  ) => {
-    if (
-      externalPointerDraggedIdsRef.current.join(',') !== draggedIds.join(',')
-    ) {
-      externalPointerDraggedIdsRef.current = draggedIds;
-      setExternalPointerDraggedIds(draggedIds);
-    }
-
-    if (draggedIds.length === 0) {
-      if (!dropped) {
-        setLocalOrderedResources((currentList) => {
-          let hasChanges = currentList.length !== filteredResources.length;
-          if (!hasChanges) {
-            for (let i = 0; i < currentList.length; i++) {
-              if (currentList[i].id !== filteredResources[i].id) {
-                hasChanges = true;
-                break;
-              }
-            }
-          }
-          if (!hasChanges) return currentList;
-          localOrderedRef.current = filteredResources;
-          return filteredResources;
-        });
-      }
-      return;
-    }
-
-    const elem = document.elementFromPoint(clientX, clientY);
-    const targetCard = elem?.closest('[data-resource-id]');
-    const targetId = targetCard?.getAttribute('data-resource-id');
-    const targetType = targetCard?.getAttribute('data-resource-type');
-
-    if (!targetCard || !targetId || draggedIds.includes(targetId)) {
-      if (hoverFolderDropTargetIdRef.current !== null) {
-        setHoverFolderDropTargetId(null);
-        hoverFolderDropTargetIdRef.current = null;
-        if (springLoadTimeoutRef.current)
-          clearTimeout(springLoadTimeoutRef.current);
-      }
-      return;
-    }
-
-    const rect = targetCard.getBoundingClientRect();
-    const relativeX = (clientX - rect.left) / rect.width;
-
-    const isCurrentlyHoveredFolder =
-      hoverFolderDropTargetIdRef.current === targetId;
-    const minX = isCurrentlyHoveredFolder ? 0.05 : 0.15;
-    const maxX = isCurrentlyHoveredFolder ? 0.95 : 0.85;
-
-    if (targetType === 'folder' && relativeX >= minX && relativeX <= maxX) {
-      if (hoverFolderDropTargetIdRef.current !== targetId) {
-        setHoverFolderDropTargetId(targetId);
-        hoverFolderDropTargetIdRef.current = targetId;
-        if (springLoadTimeoutRef.current)
-          clearTimeout(springLoadTimeoutRef.current);
-        springLoadTimeoutRef.current = setTimeout(() => {
-          const targetResource = localOrderedRef.current.find(
-            (r) => r.id === targetId,
-          );
-          if (targetResource)
-            setActiveDirectoryFolder({ ...targetResource } as FolderResource);
-          setHoverFolderDropTargetId(null);
-          hoverFolderDropTargetIdRef.current = null;
-        }, 600);
-      }
-      return;
-    }
-
-    if (hoverFolderDropTargetIdRef.current !== null) {
-      setHoverFolderDropTargetId(null);
-      hoverFolderDropTargetIdRef.current = null;
-      if (springLoadTimeoutRef.current)
-        clearTimeout(springLoadTimeoutRef.current);
-    }
-
-    const midX = rect.left + rect.width / 2;
-    const insertAfter = clientX > midX;
-
-    setLocalOrderedResources((currentList) => {
-      const newList = currentList.filter((r) => !draggedIds.includes(r.id));
-
-      const targetIdx = newList.findIndex((r) => r.id === targetId);
-      if (targetIdx === -1) return currentList;
-
-      const itemsToInject = draggedIds
-        .map((id) => allResources.find((r) => r.id === id))
-        .filter(Boolean) as Resource[];
-      if (itemsToInject.length === 0) return currentList;
-
-      newList.splice(targetIdx + (insertAfter ? 1 : 0), 0, ...itemsToInject);
-
-      let hasChanges = newList.length !== currentList.length;
-      if (!hasChanges) {
-        for (let i = 0; i < newList.length; i++) {
-          if (newList[i].id !== currentList[i].id) {
-            hasChanges = true;
-            break;
-          }
-        }
-      }
-      if (!hasChanges) return currentList;
-
-      localOrderedRef.current = newList;
-      return newList;
-    });
-  };
 
   return {
     localOrderedResources,
@@ -291,13 +53,310 @@ export function useResourcesDragAndDrop({
     setDraggedCardId,
     draggedCardIdRef,
     externalPointerDraggedIds,
+    setExternalPointerDraggedIds,
+    externalPointerDraggedIdsRef,
     hoverFolderDropTargetId,
-    droppedInFolderRef,
+    setHoverFolderDropTargetId,
+    hoverFolderDropTargetIdRef,
     dragDroppedSuccessfullyRef,
-    handleDragStart,
-    handleDragOver,
-    handleDrop,
-    handleDragEnd,
-    handlePointerHoverMainPage,
+    droppedInFolderRef,
+  };
+}
+
+type ResourcesDragContext = UseResourcesDragAndDropProps &
+  ReturnType<typeof useResourcesDragState> & {
+    springLoadTimeoutRef: React.MutableRefObject<NodeJS.Timeout | null>;
+  };
+
+function startResourceDrag(
+  ctx: ResourcesDragContext,
+  e: React.DragEvent,
+  id: string,
+) {
+  if (ctx.isReadOnly || ctx.selectedIds.size > 0) {
+    e.preventDefault();
+    return;
+  }
+  ctx.draggedCardIdRef.current = id;
+  ctx.setDraggedCardId(id);
+  ctx.setIsEditing(true);
+  ctx.dragDroppedSuccessfullyRef.current = false;
+  ctx.droppedInFolderRef.current = false;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', id);
+}
+
+function isWithinFolderHoverZone(
+  currentHoverId: string | null,
+  targetId: string,
+  relativeX: number,
+) {
+  const isCurrentlyHoveredFolder = currentHoverId === targetId;
+  const minX = isCurrentlyHoveredFolder ? 0.05 : 0.15;
+  const maxX = isCurrentlyHoveredFolder ? 0.95 : 0.85;
+  return relativeX >= minX && relativeX <= maxX;
+}
+
+function scheduleFolderSpringLoad(
+  ctx: ResourcesDragContext,
+  targetId: string,
+  targetResource?: Resource,
+) {
+  ctx.setHoverFolderDropTargetId(targetId);
+  ctx.hoverFolderDropTargetIdRef.current = targetId;
+  if (ctx.springLoadTimeoutRef.current) {
+    clearTimeout(ctx.springLoadTimeoutRef.current);
+  }
+  ctx.springLoadTimeoutRef.current = setTimeout(() => {
+    const resource =
+      targetResource ??
+      ctx.localOrderedRef.current.find((r) => r.id === targetId);
+    if (resource) {
+      ctx.setActiveDirectoryFolder({ ...resource } as FolderResource);
+    }
+    ctx.setHoverFolderDropTargetId(null);
+    ctx.hoverFolderDropTargetIdRef.current = null;
+  }, 600);
+}
+
+function clearFolderHover(
+  ctx: ResourcesDragContext,
+  resetTimerHandle: boolean,
+) {
+  ctx.setHoverFolderDropTargetId(null);
+  ctx.hoverFolderDropTargetIdRef.current = null;
+  if (ctx.springLoadTimeoutRef.current) {
+    clearTimeout(ctx.springLoadTimeoutRef.current);
+    if (resetTimerHandle) ctx.springLoadTimeoutRef.current = null;
+  }
+}
+
+function handleResourceDragOver(
+  ctx: ResourcesDragContext,
+  e: React.DragEvent,
+  targetId: string,
+) {
+  if (ctx.isReadOnly) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const sourceId = ctx.draggedCardIdRef.current;
+  if (!sourceId || sourceId === targetId) return;
+
+  const targetResource = ctx.localOrderedResources.find(
+    (r) => r.id === targetId,
+  );
+  if (targetResource?.type === 'folder') {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relativeX = (e.clientX - rect.left) / rect.width;
+    if (
+      isWithinFolderHoverZone(
+        ctx.hoverFolderDropTargetIdRef.current,
+        targetId,
+        relativeX,
+      )
+    ) {
+      if (ctx.hoverFolderDropTargetIdRef.current !== targetId) {
+        scheduleFolderSpringLoad(ctx, targetId, targetResource);
+      }
+      return;
+    }
+  }
+
+  clearFolderHover(ctx, true);
+  if (ctx.selectedIds.size === 0) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    ctx.setLocalOrderedResources((currentList) => {
+      if (!currentList.some((r) => r.id === sourceId)) return currentList;
+      const updated = reorderListWithInjection(
+        currentList,
+        ctx.allResources,
+        [sourceId],
+        targetId,
+        e.clientX,
+        rect,
+      );
+      if (updated !== currentList) ctx.localOrderedRef.current = updated;
+      return updated;
+    });
+  }
+}
+
+function dropResource(
+  ctx: ResourcesDragContext,
+  e: React.DragEvent,
+  targetId?: string,
+) {
+  if (ctx.isReadOnly) return;
+  e.preventDefault();
+  ctx.dragDroppedSuccessfullyRef.current = true;
+  const itemToMove = ctx.draggedCardIdRef.current;
+  const folderDropTarget =
+    ctx.hoverFolderDropTargetId ||
+    (targetId &&
+    ctx.localOrderedResources.find((r) => r.id === targetId)?.type === 'folder'
+      ? targetId
+      : null);
+
+  if (folderDropTarget && itemToMove && itemToMove !== folderDropTarget) {
+    ctx.onMoveResourceToFolder(itemToMove, folderDropTarget);
+    ctx.showToast('Moved item into folder');
+  } else if (itemToMove && ctx.selectedIds.size === 0) {
+    ctx.onReorderResources(ctx.localOrderedRef.current);
+  }
+  ctx.setDraggedCardId(null);
+  ctx.draggedCardIdRef.current = null;
+  clearFolderHover(ctx, true);
+  ctx.setActiveDirectoryFolder(null);
+  ctx.setIsEditing(false);
+}
+
+function finishResourceDrag(ctx: ResourcesDragContext) {
+  if (!ctx.dragDroppedSuccessfullyRef.current) {
+    ctx.setLocalOrderedResources(ctx.filteredResources);
+    ctx.localOrderedRef.current = ctx.filteredResources;
+  }
+  ctx.setDraggedCardId(null);
+  ctx.draggedCardIdRef.current = null;
+  clearFolderHover(ctx, true);
+  if (!ctx.droppedInFolderRef.current) {
+    ctx.setActiveDirectoryFolder(null);
+  }
+  ctx.droppedInFolderRef.current = false;
+  ctx.setIsEditing(false);
+}
+
+function syncExternalPointerDraggedIds(
+  ctx: ResourcesDragContext,
+  draggedIds: string[],
+) {
+  if (
+    ctx.externalPointerDraggedIdsRef.current.join(',') !== draggedIds.join(',')
+  ) {
+    ctx.externalPointerDraggedIdsRef.current = draggedIds;
+    ctx.setExternalPointerDraggedIds(draggedIds);
+  }
+}
+
+function resetFilteredOrderIfNeeded(ctx: ResourcesDragContext) {
+  ctx.setLocalOrderedResources((currentList) => {
+    if (hasSameResourceOrder(currentList, ctx.filteredResources)) {
+      return currentList;
+    }
+    ctx.localOrderedRef.current = ctx.filteredResources;
+    return ctx.filteredResources;
+  });
+}
+
+function injectDraggedResourcesAtTarget(
+  ctx: ResourcesDragContext,
+  draggedIds: string[],
+  targetId: string,
+  insertAfter: boolean,
+) {
+  ctx.setLocalOrderedResources((currentList) => {
+    const newList = currentList.filter((r) => !draggedIds.includes(r.id));
+    const targetIdx = newList.findIndex((r) => r.id === targetId);
+    if (targetIdx === -1) return currentList;
+    const itemsToInject = draggedIds
+      .map((id) => ctx.allResources.find((r) => r.id === id))
+      .filter(Boolean) as Resource[];
+    if (itemsToInject.length === 0) return currentList;
+    newList.splice(targetIdx + (insertAfter ? 1 : 0), 0, ...itemsToInject);
+    if (hasSameResourceOrder(newList, currentList)) return currentList;
+    ctx.localOrderedRef.current = newList;
+    return newList;
+  });
+}
+
+function handleMainPagePointerHover(
+  ctx: ResourcesDragContext,
+  clientX: number,
+  clientY: number,
+  draggedIds: string[],
+  dropped?: boolean,
+) {
+  syncExternalPointerDraggedIds(ctx, draggedIds);
+  if (draggedIds.length === 0) {
+    if (!dropped) resetFilteredOrderIfNeeded(ctx);
+    clearFolderHover(ctx, true);
+    return;
+  }
+
+  const elem = document.elementFromPoint(clientX, clientY);
+  const targetCard = elem?.closest('[data-resource-id]');
+  const targetId = targetCard?.getAttribute('data-resource-id');
+  const targetType = targetCard?.getAttribute('data-resource-type');
+  if (!targetCard || !targetId || draggedIds.includes(targetId)) {
+    if (ctx.hoverFolderDropTargetIdRef.current !== null) {
+      clearFolderHover(ctx, false);
+    }
+    return;
+  }
+
+  const rect = targetCard.getBoundingClientRect();
+  const relativeX = (clientX - rect.left) / rect.width;
+  if (
+    targetType === 'folder' &&
+    isWithinFolderHoverZone(
+      ctx.hoverFolderDropTargetIdRef.current,
+      targetId,
+      relativeX,
+    )
+  ) {
+    if (ctx.hoverFolderDropTargetIdRef.current !== targetId) {
+      scheduleFolderSpringLoad(ctx, targetId);
+    }
+    return;
+  }
+
+  if (ctx.hoverFolderDropTargetIdRef.current !== null) {
+    clearFolderHover(ctx, false);
+  }
+  const midX = rect.left + rect.width / 2;
+  injectDraggedResourcesAtTarget(ctx, draggedIds, targetId, clientX > midX);
+}
+
+export function useResourcesDragAndDrop({
+  filteredResources,
+  allResources,
+  isReadOnly,
+  selectedIds,
+  onMoveResourceToFolder,
+  onReorderResources,
+  showToast,
+  setActiveDirectoryFolder,
+  setIsEditing,
+}: UseResourcesDragAndDropProps) {
+  const state = useResourcesDragState(filteredResources);
+  const springLoadTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const ctx: ResourcesDragContext = {
+    filteredResources,
+    allResources,
+    isReadOnly,
+    selectedIds,
+    onMoveResourceToFolder,
+    onReorderResources,
+    showToast,
+    setActiveDirectoryFolder,
+    setIsEditing,
+    ...state,
+    springLoadTimeoutRef,
+  };
+
+  return {
+    ...state,
+    handleDragStart: (e: React.DragEvent, id: string) =>
+      startResourceDrag(ctx, e, id),
+    handleDragOver: (e: React.DragEvent, targetId: string) =>
+      handleResourceDragOver(ctx, e, targetId),
+    handleDrop: (e: React.DragEvent, targetId?: string) =>
+      dropResource(ctx, e, targetId),
+    handleDragEnd: () => finishResourceDrag(ctx),
+    handlePointerHoverMainPage: (
+      clientX: number,
+      clientY: number,
+      draggedIds: string[],
+      dropped?: boolean,
+    ) => handleMainPagePointerHover(ctx, clientX, clientY, draggedIds, dropped),
   };
 }

@@ -13,6 +13,11 @@ vi.mock('@/server/queries/nsos', () => ({
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     gameNso: { findUnique: findPairing },
+    game: { findUnique: vi.fn().mockResolvedValue(null) },
+    nso: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     resource: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
