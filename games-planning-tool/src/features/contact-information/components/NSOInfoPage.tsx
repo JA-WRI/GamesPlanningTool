@@ -42,7 +42,6 @@ export default function NSOInfoPageSection({
     setSavedData(formData);
     setIsEditing(false);
     setIsPreview(false);
-    console.log('Saved NSO General Information:', formData);
   };
 
   const handleCancel = () => {
