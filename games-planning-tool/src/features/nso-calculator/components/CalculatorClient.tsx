@@ -1,4 +1,4 @@
-// 20% AI for fixing integration due to merge conflict
+// 40% AI
 'use client';
 
 import { Box } from '@mui/material';
@@ -11,21 +11,7 @@ import type { EstimatedCostRow } from './EstimatedCosts';
 import { useRef, useState } from 'react';
 import { type Currency, type CurrencyRates } from './ConversionRates';
 
-export default function CalculatorClient({
-  rates,
-  categories,
-  calculatorId,
-  travelerDraftKey,
-  estimatedCostsDraftKey,
-  initialTravelers,
-  initialTravelerDraft,
-  initialEstimatedCosts,
-  initialEstimatedCostsDraft,
-  onSaveTravelers,
-  onSaveEstimatedCosts,
-  gameName,
-  children,
-}: {
+type CalculatorClientProps = {
   readonly rates: CurrencyRates;
   readonly categories: { name: string }[];
   readonly calculatorId: number;
@@ -45,7 +31,10 @@ export default function CalculatorClient({
     calculatorId: number,
     rows: EstimatedCostRow[],
   ) => Promise<EstimatedCostRow[]>;
-}) {
+};
+
+export default function CalculatorClient(props: CalculatorClientProps) {
+  const { rates, categories, calculatorId, gameName, children } = props;
   const [currency, setCurrency] = useState<Currency>('CAD');
   const travelerGrid = useRef<CalculatorContentHandle>(null);
 
@@ -58,18 +47,18 @@ export default function CalculatorClient({
         calculatorId={calculatorId}
         gameName={gameName}
         currency={currency}
-        initialItems={initialTravelers}
-        initialDraft={initialTravelerDraft}
-        draftKey={travelerDraftKey}
-        onSaveAction={onSaveTravelers}
+        initialItems={props.initialTravelers}
+        initialDraft={props.initialTravelerDraft}
+        draftKey={props.travelerDraftKey}
+        onSaveAction={props.onSaveTravelers}
       />
       <EstimatedCosts
         rates={rates}
         calculatorId={calculatorId}
-        initialItems={initialEstimatedCosts}
-        initialDraft={initialEstimatedCostsDraft}
-        draftKey={estimatedCostsDraftKey}
-        onSaveAction={onSaveEstimatedCosts}
+        initialItems={props.initialEstimatedCosts}
+        initialDraft={props.initialEstimatedCostsDraft}
+        draftKey={props.estimatedCostsDraftKey}
+        onSaveAction={props.onSaveEstimatedCosts}
         currency={currency}
         onCurrencyChange={(nextCurrency) => {
           travelerGrid.current?.prepareCurrencyChange();

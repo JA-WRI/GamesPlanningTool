@@ -19,11 +19,9 @@ import { getGamesWithNsos } from '@/server/queries/games';
 import { getSession } from '@/server/auth/session';
 import { findGame, gamesForUser } from '@/lib/routing/Navigation';
 
-export default async function CalculatorPage({
-  params,
-}: {
-  params: Promise<{ gameId: string; nsoId: string }>;
-}) {
+type CalculatorParams = Promise<{ gameId: string; nsoId: string }>;
+
+async function getCalculatorContext(params: CalculatorParams) {
   const [{ gameId, nsoId }, games, session] = await Promise.all([
     params,
     getGamesWithNsos(),
@@ -40,6 +38,49 @@ export default async function CalculatorPage({
   )
     notFound();
 
+  return { game, gameId, nsoId };
+}
+
+async function loadCalculator(gameId: number, nsoId: string) {
+  try {
+    return await getCalculatorData(gameId, nsoId);
+  } catch (error) {
+    if (!(error instanceof ConversionRatesError)) throw error;
+    console.error('Unable to load calculator conversion rates:', error.message);
+    return 'rates-unavailable' as const;
+  }
+}
+
+function renderRatesUnavailable() {
+  return (
+    <section role="alert" className="p-6">
+      Calculator unavailable: currency conversion rates are missing or invalid.
+      Please contact an administrator.
+    </section>
+  );
+}
+
+function renderPropertyPricing(gameId: number) {
+  return (
+    <Suspense
+      key={gameId}
+      fallback={
+        <p role="status" className="mt-10 p-6">
+          Loading property pricing…
+        </p>
+      }
+    >
+      <PropertyPricingSection gameId={gameId} />
+    </Suspense>
+  );
+}
+
+export default async function CalculatorPage({
+  params,
+}: {
+  params: CalculatorParams;
+}) {
+  const { game, gameId, nsoId } = await getCalculatorContext(params);
   const calculatorId = 1;
   const travelerDraftKey = draftKeys.calculatorTravelers(
     calculatorId,
@@ -53,27 +94,13 @@ export default async function CalculatorPage({
   );
   const [calculatorData, initialTravelerDraft, initialEstimatedCostsDraft] =
     await Promise.all([
-      getCalculatorData(game.id, nsoId).catch((error: unknown) => {
-        if (!(error instanceof ConversionRatesError)) throw error;
-        console.error(
-          'Unable to load calculator conversion rates:',
-          error.message,
-        );
-        return 'rates-unavailable' as const;
-      }),
+      loadCalculator(game.id, nsoId),
       getDraftDocument(travelerDraftKey, DRAFT_SCHEMA_VERSION),
       getDraftDocument(estimatedCostsDraftKey, DRAFT_SCHEMA_VERSION),
     ]);
 
   if (!calculatorData) notFound();
-  if (calculatorData === 'rates-unavailable') {
-    return (
-      <section role="alert" className="p-6">
-        Calculator unavailable: currency conversion rates are missing or
-        invalid. Please contact an administrator.
-      </section>
-    );
-  }
+  if (calculatorData === 'rates-unavailable') return renderRatesUnavailable();
 
   return (
     <CalculatorClient
@@ -93,16 +120,7 @@ export default async function CalculatorPage({
       onSaveEstimatedCosts={saveEstimatedCostItems.bind(null, nsoId, gameId)}
       gameName={game.name}
     >
-      <Suspense
-        key={game.id}
-        fallback={
-          <p role="status" className="mt-10 p-6">
-            Loading property pricing…
-          </p>
-        }
-      >
-        <PropertyPricingSection gameId={game.id} />
-      </Suspense>
+      {renderPropertyPricing(game.id)}
     </CalculatorClient>
   );
 }

@@ -1,6 +1,7 @@
 // 70% ai generated code
 'use server';
 
+import type { Prisma } from '@/generated/prisma/client';
 import { savePlanningStep } from '@/server/queries/stepStatus';
 
 const uuidPattern =
@@ -38,7 +39,7 @@ function toNonNegativeInteger(value: number): number {
   return value;
 }
 
-export async function saveTravelers(
+function validateTravelerRequest(
   gameId: number,
   nsoId: string,
   rows: TravelerInput[],
@@ -58,74 +59,100 @@ export async function saveTravelers(
   ) {
     throw new Error('Invalid calculator request');
   }
+}
+
+function prepareTraveler(
+  row: TravelerInput,
+  categoryIds: Map<string, number>,
+  submittedIds: Set<string>,
+) {
+  if (
+    !row ||
+    typeof row.id !== 'string' ||
+    submittedIds.has(row.id.toLowerCase())
+  ) {
+    throw new Error('Invalid traveler row');
+  }
+  submittedIds.add(row.id.toLowerCase());
+
+  const travelerCategoryId = categoryIds.get(row.category);
+  if (travelerCategoryId === undefined) {
+    throw new Error('Unknown traveler category');
+  }
+
+  const days = toNonNegativeInteger(row.days);
+
+  return {
+    travelerCategoryId,
+    numberOfTeamMembers: toNonNegativeInteger(row.numberOfTeamMembers),
+    days,
+    travelCostInCents: toCents(row.travelBudget),
+    accommodationCostInCents: toCents(row.accommodationBudget),
+    mealsCostInCents: toCents(row.mealsBudget),
+    insuranceCostInCents: toCents(row.insuranceBudget),
+  };
+}
+
+async function persistTravelers(
+  tx: Prisma.TransactionClient,
+  gameId: number,
+  nsoId: string,
+  rows: TravelerInput[],
+) {
+  const categories = await tx.travelerCategory.findMany();
+  const categoryIds = new Map(categories.map((c) => [c.name, c.id]));
+
+  const existing = await tx.traveler.findMany({
+    where: { gameId, nsoId },
+    select: { id: true },
+  });
+
+  const existingIds = new Set(existing.map((row) => row.id));
+  const savedIds = new Set<number>();
+  const submittedIds = new Set<string>();
+
+  for (const row of rows) {
+    const data = prepareTraveler(row, categoryIds, submittedIds);
+
+    if (/^[1-9]\d*$/.test(row.id)) {
+      const id = Number(row.id);
+
+      if (!existingIds.has(id) || savedIds.has(id)) {
+        throw new Error('Invalid or duplicate traveler ID');
+      }
+
+      await tx.traveler.update({ where: { id }, data });
+      savedIds.add(id);
+    } else {
+      if (!uuidPattern.test(row.id)) {
+        throw new Error('Invalid new traveler ID');
+      }
+
+      const created = await tx.traveler.create({
+        data: { ...data, gameId, nsoId },
+      });
+
+      savedIds.add(created.id);
+    }
+  }
+
+  return [...savedIds];
+}
+
+export async function saveTravelers(
+  gameId: number,
+  nsoId: string,
+  rows: TravelerInput[],
+) {
+  validateTravelerRequest(gameId, nsoId, rows);
 
   return savePlanningStep(gameId, nsoId, 'estimatedCosts', async (tx) => {
-    const categories = await tx.travelerCategory.findMany();
-    const categoryIds = new Map(categories.map((c) => [c.name, c.id]));
-
-    const existing = await tx.traveler.findMany({
-      where: { gameId, nsoId },
-      select: { id: true },
-    });
-
-    const existingIds = new Set(existing.map((row) => row.id));
-    const savedIds = new Set<number>();
-    const submittedIds = new Set<string>();
-
-    for (const row of rows) {
-      if (
-        !row ||
-        typeof row.id !== 'string' ||
-        submittedIds.has(row.id.toLowerCase())
-      ) {
-        throw new Error('Invalid traveler row');
-      }
-      submittedIds.add(row.id.toLowerCase());
-
-      const travelerCategoryId = categoryIds.get(row.category);
-      if (travelerCategoryId === undefined) {
-        throw new Error('Unknown traveler category');
-      }
-
-      const days = toNonNegativeInteger(row.days);
-
-      const data = {
-        travelerCategoryId,
-        numberOfTeamMembers: toNonNegativeInteger(row.numberOfTeamMembers),
-        days,
-        travelCostInCents: toCents(row.travelBudget),
-        accommodationCostInCents: toCents(row.accommodationBudget),
-        mealsCostInCents: toCents(row.mealsBudget),
-        insuranceCostInCents: toCents(row.insuranceBudget),
-      };
-
-      if (/^[1-9]\d*$/.test(row.id)) {
-        const id = Number(row.id);
-
-        if (!existingIds.has(id) || savedIds.has(id)) {
-          throw new Error('Invalid or duplicate traveler ID');
-        }
-
-        await tx.traveler.update({ where: { id }, data });
-        savedIds.add(id);
-      } else {
-        if (!uuidPattern.test(row.id)) {
-          throw new Error('Invalid new traveler ID');
-        }
-
-        const created = await tx.traveler.create({
-          data: { ...data, gameId, nsoId },
-        });
-
-        savedIds.add(created.id);
-      }
-    }
-
+    const savedIds = await persistTravelers(tx, gameId, nsoId, rows);
     await tx.traveler.deleteMany({
       where: {
         gameId,
         nsoId,
-        id: { notIn: [...savedIds] },
+        id: { notIn: savedIds },
       },
     });
 

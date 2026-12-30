@@ -1,10 +1,11 @@
 // 70% ai generated code
+import type { ConversionRate } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { ConversionRatesError } from '@/lib/calculator-errors';
 
-export async function getCalculatorData(gameId: number, nsoId: string) {
+function getCalculatorMembership(gameId: number, nsoId: string) {
   // Make sure this NSO participates in the selected game
-  const gameNso = await prisma.gameNso.findUnique({
+  return prisma.gameNso.findUnique({
     where: {
       gameId_nsoId: {
         gameId,
@@ -19,7 +20,40 @@ export async function getCalculatorData(gameId: number, nsoId: string) {
       },
     },
   });
+}
 
+function getCurrencyRates(conversionRates: ConversionRate[]) {
+  const usdRate = conversionRates.find(
+    (item) => item.fromCurrency === 'USD' && item.toCurrency === 'CAD',
+  );
+
+  const eurRate = conversionRates.find(
+    (item) => item.fromCurrency === 'EUR' && item.toCurrency === 'CAD',
+  );
+
+  if (!usdRate || !eurRate) {
+    throw new ConversionRatesError(
+      'Required conversion rates are missing from the database',
+    );
+  }
+
+  const rates = {
+    CAD: 1,
+    USD: Number(usdRate.rate),
+    EUR: Number(eurRate.rate),
+  };
+
+  if (
+    Object.values(rates).some((rate) => !Number.isFinite(rate) || rate <= 0)
+  ) {
+    throw new ConversionRatesError('Invalid conversion rates in the database');
+  }
+
+  return rates;
+}
+
+export async function getCalculatorData(gameId: number, nsoId: string) {
+  const gameNso = await getCalculatorMembership(gameId, nsoId);
   if (!gameNso) {
     return null;
   }
@@ -47,32 +81,6 @@ export async function getCalculatorData(gameId: number, nsoId: string) {
       prisma.conversionRate.findMany(),
     ]);
 
-  const usdRate = conversionRates.find(
-    (item) => item.fromCurrency === 'USD' && item.toCurrency === 'CAD',
-  );
-
-  const eurRate = conversionRates.find(
-    (item) => item.fromCurrency === 'EUR' && item.toCurrency === 'CAD',
-  );
-
-  if (!usdRate || !eurRate) {
-    throw new ConversionRatesError(
-      'Required conversion rates are missing from the database',
-    );
-  }
-
-  const rates = {
-    CAD: 1,
-    USD: Number(usdRate.rate),
-    EUR: Number(eurRate.rate),
-  };
-
-  if (
-    Object.values(rates).some((rate) => !Number.isFinite(rate) || rate <= 0)
-  ) {
-    throw new ConversionRatesError('Invalid conversion rates in the database');
-  }
-
   return {
     gameId,
     nsoId,
@@ -80,6 +88,6 @@ export async function getCalculatorData(gameId: number, nsoId: string) {
     categories,
     travelers,
     estimatedCosts,
-    rates,
+    rates: getCurrencyRates(conversionRates),
   };
 }
