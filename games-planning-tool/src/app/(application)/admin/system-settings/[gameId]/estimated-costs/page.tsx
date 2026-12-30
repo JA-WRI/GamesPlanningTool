@@ -1,4 +1,4 @@
-// 40% AI 
+// 40% AI
 import { notFound } from 'next/navigation';
 import EstimatedCostsForm from '@/features/system-settings/components/estimated-costs/EstimatedCostsForm';
 import { isPositiveInt } from '@/features/system-settings/estimated-costs-validation';
