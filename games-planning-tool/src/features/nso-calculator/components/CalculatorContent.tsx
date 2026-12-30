@@ -1,7 +1,13 @@
 // 70% AI generated code
 'use client';
 
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import {
+  type ForwardedRef,
+  forwardRef,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { Box } from '@mui/material';
 import BaseGridPage from '@/components/commons/BaseGridPage';
 import type { ColumnDefinition } from '@/components/commons/Grid';
@@ -177,62 +183,76 @@ type CalculatorContentProps = {
   ) => Promise<CalculatorRow[]>;
 };
 
-const CalculatorContent = forwardRef<
-  CalculatorContentHandle,
-  CalculatorContentProps
->(function CalculatorContent(
-  {
-    rates,
-    categories,
-    calculatorId,
-    initialItems,
-    initialDraft,
-    draftKey,
-    currency,
-    gameName,
-    onSaveAction,
-  },
-  ref,
+function useTravelerGrid(
+  props: CalculatorContentProps,
+  ref: ForwardedRef<CalculatorContentHandle>,
 ) {
-  const [savedCAD, setSavedCAD] = useState<CalculatorRow[]>(
-    () => initialItems ?? [],
-  );
+  const { initialItems, initialDraft, currency, rates } = props;
+  const [savedCAD, setSavedCAD] = useState(initialItems ?? []);
   const [draftPayload, setDraftPayload] = useState(initialDraft);
   const [isEditing, setIsEditing] = useState(false);
+  const serializeDraft = (rows: CalculatorRow[]) =>
+    convertRows(rows, currency, rates, true);
   const restoreDraft = (value: unknown) => {
     const rows = asDraftRows<CalculatorRow>(value);
     return rows ? convertRows(rows, currency, rates) : undefined;
   };
-  const latestRowsRef = useRef(
-    restoreDraft(draftPayload) ?? convertRows(savedCAD, currency, rates),
-  );
+  const initialData = convertRows(savedCAD, currency, rates);
+  const latestRowsRef = useRef(restoreDraft(draftPayload) ?? initialData);
 
   useImperativeHandle(ref, () => ({
     prepareCurrencyChange: () => {
       if (!isEditing) return;
-      const currentRows = latestRowsRef.current;
-      const hasEdits =
-        JSON.stringify(currentRows) !==
-        JSON.stringify(convertRows(savedCAD, currency, rates));
-      setDraftPayload(
-        draftPayload !== undefined || hasEdits
-          ? convertRows(currentRows, currency, rates, true)
-          : undefined,
-      );
+      const rows = latestRowsRef.current;
+      const changed = JSON.stringify(rows) !== JSON.stringify(initialData);
+      if (draftPayload !== undefined || changed)
+        setDraftPayload(serializeDraft(rows));
       setIsEditing(false);
     },
   }));
 
   const handleSave = async (updatedRows: CalculatorRow[]) => {
-    const rowsCAD = convertRows(updatedRows, currency, rates, true).map(
-      calculateTravelerRow,
-    );
-    const saved = await onSaveAction(calculatorId, rowsCAD);
+    const rowsCAD = serializeDraft(updatedRows).map(calculateTravelerRow);
+    const saved = await props.onSaveAction(props.calculatorId, rowsCAD);
     setSavedCAD(saved);
     setDraftPayload(undefined);
     return convertRows(saved, currency, rates);
   };
 
+  return {
+    initialData,
+    initialDraft: draftPayload,
+    restoreDraft,
+    serializeDraft,
+    onRowsChange: (rows: CalculatorRow[]) => {
+      latestRowsRef.current = rows;
+    },
+    onEditingChange: setIsEditing,
+    onDraftCleared: () => setDraftPayload(undefined),
+    onSave: handleSave,
+  };
+}
+
+function travelerColumns(categories: CalculatorContentProps['categories']) {
+  return columns.map((column) =>
+    column.field === 'category'
+      ? {
+          ...column,
+          options: categories.map(({ name }) => ({
+            label: name,
+            value: name,
+          })),
+        }
+      : column,
+  );
+}
+
+const CalculatorContent = forwardRef<
+  CalculatorContentHandle,
+  CalculatorContentProps
+>(function CalculatorContent(props, ref) {
+  const { currency, calculatorId, gameName, categories, draftKey } = props;
+  const grid = useTravelerGrid(props, ref);
   return (
     <Box className="w-full min-w-0" data-calculator-id={calculatorId}>
       {/* Keep column widths stable between Edit and Preview */}
@@ -254,22 +274,9 @@ const CalculatorContent = forwardRef<
         <BaseGridPage<CalculatorRow>
           key={currency}
           title={gameName}
-          initialData={convertRows(savedCAD, currency, rates)}
-          initialDraft={draftPayload}
-          restoreDraft={restoreDraft}
-          serializeDraft={(rows) => convertRows(rows, currency, rates, true)}
+          {...grid}
           draftKey={draftKey}
-          columns={columns.map((column) =>
-            column.field === 'category'
-              ? {
-                  ...column,
-                  options: categories.map(({ name }) => ({
-                    label: name,
-                    value: name,
-                  })),
-                }
-              : column,
-          )}
+          columns={travelerColumns(categories)}
           isValid={(rows) =>
             rows.every((row) => Number.isSafeInteger(row.days) && row.days >= 0)
           }
@@ -278,12 +285,6 @@ const CalculatorContent = forwardRef<
           showSearch={false}
           allowAddRow={true}
           allowDelete={true}
-          onRowsChange={(rows) => {
-            latestRowsRef.current = rows;
-          }}
-          onEditingChange={setIsEditing}
-          onDraftCleared={() => setDraftPayload(undefined)}
-          onSave={handleSave}
         />
       </Box>
     </Box>

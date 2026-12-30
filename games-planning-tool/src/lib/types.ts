@@ -32,3 +32,11 @@ export type AccreditationTypeOption = {
   name: string;
   isEnabled: boolean;
 };
+
+export type EstimatedCostInput = {
+  id?: number;
+  name: string;
+  amountCad: number;
+  unitOfMeasure: string;
+  notes?: string | null;
+};

@@ -1,11 +1,17 @@
-//No substantial AI generated code
-import SettingsSectionCard from '@/components/system-settings/SettingsSectionCard';
+// 40% AI
+import { notFound } from 'next/navigation';
+import EstimatedCostsForm from '@/features/system-settings/components/estimated-costs/EstimatedCostsForm';
+import { isPositiveInt } from '@/features/system-settings/estimated-costs-validation';
+import { getGameEstimatedCosts } from '@/server/queries/estimated-costs';
 
-// TODO(#122): replace the placeholder content with the real section.
-export default function EstimatedCostsPage() {
-  return (
-    <SettingsSectionCard title="Estimated Costs">
-      <p className="text-muted text-sm">This is where the content goes</p>
-    </SettingsSectionCard>
-  );
+export default async function EstimatedCostsPage({
+  params,
+}: {
+  params: Promise<{ gameId: string }>;
+}) {
+  const gameId = Number((await params).gameId);
+  if (!isPositiveInt(gameId)) notFound();
+
+  const rows = await getGameEstimatedCosts(gameId);
+  return <EstimatedCostsForm key={gameId} gameId={gameId} initialRows={rows} />;
 }

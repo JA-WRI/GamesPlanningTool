@@ -9,6 +9,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     game: { findUnique: vi.fn() },
+    estimatedCostItem: { findMany: vi.fn().mockResolvedValue([]) },
     gameNso: { count: vi.fn().mockResolvedValue(0) },
     gameAccreditationType: { count: vi.fn().mockResolvedValue(0) },
   },
@@ -69,7 +70,6 @@ describe('getSectionCompletion', () => {
     expect(result['participating-nsos']).toBe(false);
     expect(result.properties).toBe(false);
     expect(result['planning-deadlines']).toBe(false);
-    expect(result['estimated-costs']).toBe(false);
   });
 
   it('queries only the requested Game', async () => {
@@ -101,7 +101,6 @@ describe('participating NSOs completion check', () => {
   );
 });
 
-// The example check, which shows the pattern for #117–#122.
 describe('example completion check', () => {
   beforeEach(() => {
     findUnique.mockReset();
@@ -225,5 +224,38 @@ describe('Game Details completion check', () => {
     findUnique.mockReset();
     mockGame(game);
     expect((await getSectionCompletion(21))['game-details']).toBe(expected);
+  });
+});
+
+describe('estimated costs completion', () => {
+  const valid = { name: 'Meals', costInCents: 1, unitOfMeasure: 'meal' };
+  const costs = vi.mocked(prisma.estimatedCostItem.findMany);
+
+  it('requires at least one item', async () => {
+    costs.mockResolvedValueOnce([]);
+    expect((await getSectionCompletion(8))['estimated-costs']).toBe(false);
+  });
+
+  it.each([
+    { name: '' },
+    { name: '  ' },
+    { costInCents: 0 },
+    { costInCents: -1 },
+    { unitOfMeasure: '' },
+    { unitOfMeasure: '  ' },
+  ])(
+    'rejects a single incomplete item among valid rows %j',
+    async (invalid) => {
+      costs.mockResolvedValueOnce([valid, { ...valid, ...invalid }] as never);
+      expect((await getSectionCompletion(8))['estimated-costs']).toBe(false);
+    },
+  );
+
+  it('accepts complete costs for the requested Game', async () => {
+    costs.mockResolvedValueOnce([valid] as never);
+    expect((await getSectionCompletion(8))['estimated-costs']).toBe(true);
+    expect(costs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { gameId: 8 } }),
+    );
   });
 });

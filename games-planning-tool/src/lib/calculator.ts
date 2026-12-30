@@ -1,10 +1,11 @@
 // 70% ai generated code
+import type { ConversionRate } from '@/generated/prisma/client';
 import { prisma } from '@/lib/prisma';
 import { ConversionRatesError } from '@/lib/calculator-errors';
 
-export async function getCalculatorData(gameId: number, nsoId: string) {
+function getCalculatorMembership(gameId: number, nsoId: string) {
   // Make sure this NSO participates in the selected game
-  const gameNso = await prisma.gameNso.findUnique({
+  return prisma.gameNso.findUnique({
     where: {
       gameId_nsoId: {
         gameId,
@@ -19,34 +20,9 @@ export async function getCalculatorData(gameId: number, nsoId: string) {
       },
     },
   });
+}
 
-  if (!gameNso) {
-    return null;
-  }
-
-  // Fetch calculator data
-  const [categories, travelers, estimatedCosts, conversionRates] =
-    await Promise.all([
-      prisma.travelerCategory.findMany({
-        orderBy: { id: 'asc' },
-      }),
-
-      prisma.traveler.findMany({
-        where: { gameId, nsoId },
-        include: { travelerCategory: true },
-        orderBy: { id: 'asc' },
-      }),
-
-      prisma.estimatedCostItem.findMany({
-        where: {
-          gameNsoId: gameNso.id,
-        },
-        orderBy: { id: 'asc' },
-      }),
-
-      prisma.conversionRate.findMany(),
-    ]);
-
+function getCurrencyRates(conversionRates: ConversionRate[]) {
   const usdRate = conversionRates.find(
     (item) => item.fromCurrency === 'USD' && item.toCurrency === 'CAD',
   );
@@ -73,6 +49,36 @@ export async function getCalculatorData(gameId: number, nsoId: string) {
     throw new ConversionRatesError('Invalid conversion rates in the database');
   }
 
+  return rates;
+}
+
+export async function getCalculatorData(gameId: number, nsoId: string) {
+  const gameNso = await getCalculatorMembership(gameId, nsoId);
+  if (!gameNso) {
+    return null;
+  }
+
+  // Fetch calculator data
+  const [categories, travelers, estimatedCosts, conversionRates] =
+    await Promise.all([
+      prisma.travelerCategory.findMany({
+        orderBy: { id: 'asc' },
+      }),
+
+      prisma.traveler.findMany({
+        where: { gameId, nsoId },
+        include: { travelerCategory: true },
+        orderBy: { id: 'asc' },
+      }),
+
+      prisma.estimatedCostItem.findMany({
+        where: { gameId },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      }),
+
+      prisma.conversionRate.findMany(),
+    ]);
+
   return {
     gameId,
     nsoId,
@@ -80,6 +86,6 @@ export async function getCalculatorData(gameId: number, nsoId: string) {
     categories,
     travelers,
     estimatedCosts,
-    rates,
+    rates: getCurrencyRates(conversionRates),
   };
 }

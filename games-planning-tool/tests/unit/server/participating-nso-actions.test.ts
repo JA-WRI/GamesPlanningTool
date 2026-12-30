@@ -53,7 +53,7 @@ const oldId = '11111111-1111-4111-8111-111111111111';
 const newId = '22222222-2222-4222-8222-222222222222';
 const createdId = '33333333-3333-4333-8333-333333333333';
 const emptyMembership = {
-  _count: { tasks: 0, announcements: 0, estimatedCostItems: 0 },
+  _count: { tasks: 0, announcements: 0 },
   teamSizeEstimate: null,
 };
 
@@ -681,14 +681,6 @@ describe('participating NSO actions', () => {
           mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
             ...emptyMembership,
             _count: { ...emptyMembership._count, announcements: 1 },
-          }),
-      ],
-      [
-        'estimated cost',
-        () =>
-          mocks.tx.gameNso.findUnique.mockResolvedValueOnce({
-            ...emptyMembership,
-            _count: { ...emptyMembership._count, estimatedCostItems: 1 },
           }),
       ],
       [

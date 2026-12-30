@@ -6,7 +6,6 @@ vi.mock('@/lib/calculator', () => ({ getCalculatorData: vi.fn() }));
 vi.mock('@/lib/draft-actions', () => ({ getDraftDocument: vi.fn() }));
 vi.mock('@/features/nso-calculator/components/calculator-actions', () => ({
   saveTravelerItems: vi.fn(),
-  saveEstimatedCostItems: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   notFound: () => {

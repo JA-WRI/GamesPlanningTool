@@ -1,4 +1,4 @@
-// 90% AI
+// Above 50% AI
 import {
   fireEvent,
   render,
@@ -10,7 +10,6 @@ import { expect, it, vi } from 'vitest';
 import CalculatorClient from '@/features/nso-calculator/components/CalculatorClient';
 import PropertyPricingTable from '@/features/nso-calculator/components/PropertyPricingTable';
 import type { PropertyPricingTable as PropertyPricingTableData } from '@/features/nso-calculator/property-pricing';
-import { INITIAL_COST_ROWS } from '@/features/nso-calculator/components/EstimatedCosts';
 import { saveDraftDocument } from '@/lib/draft-actions';
 
 vi.mock('@/lib/draft-actions', () => ({
@@ -34,7 +33,15 @@ const canonical = {
       totalCostPerTeamMember: 0,
     },
   ],
-  initialEstimatedCosts: INITIAL_COST_ROWS,
+  initialEstimatedCosts: [
+    {
+      id: '42',
+      category: 'Meals',
+      amount: 138,
+      unitOfMeasure: 'CAD/meal',
+      notes: '',
+    },
+  ],
 };
 
 const pricing: PropertyPricingTableData = {
@@ -54,16 +61,13 @@ const propertyPrice = property.prices.single;
 
 it('preserves calculator and estimated costs with database properties while Cost Summary is deferred', async () => {
   const saveTravelers = vi.fn(async (_id, rows) => rows);
-  const saveCosts = vi.fn(async (_id, rows) => rows);
   render(
     <CalculatorClient
       {...canonical}
       calculatorId={1}
       gameName="Database Games"
       travelerDraftKey="travelers"
-      estimatedCostsDraftKey="costs"
       onSaveTravelers={saveTravelers}
-      onSaveEstimatedCosts={saveCosts}
     >
       <PropertyPricingTable table={pricing} />
     </CalculatorClient>,
@@ -114,19 +118,10 @@ it('preserves calculator and estimated costs with database properties while Cost
     ).toBeInTheDocument(),
   );
 
-  fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[1]);
-  const costsTable = screen.getAllByRole('table')[1];
-  const cellphoneRow = within(costsTable).getAllByRole('row')[4];
-  fireEvent.change(within(cellphoneRow).getByRole('spinbutton'), {
-    target: { value: '10' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-  await waitFor(() => expect(saveCosts).toHaveBeenCalledOnce());
-  await waitFor(() =>
-    expect(
-      within(screen.getAllByRole('table')[1]).getByText('10'),
-    ).toBeInTheDocument(),
-  );
+  expect(screen.getAllByRole('button', { name: 'Edit' })).toHaveLength(1);
+  expect(
+    screen.queryByRole('button', { name: /add new cost|delete/i }),
+  ).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'USD' }));
   await waitFor(() =>
@@ -135,7 +130,7 @@ it('preserves calculator and estimated costs with database properties while Cost
     ).toBeInTheDocument(),
   );
   expect(
-    within(screen.getAllByRole('table')[1]).getByText('7.25'),
+    within(screen.getAllByRole('table')[1]).getByText('100'),
   ).toBeInTheDocument();
   // Property prices are not converted by the currency toggle
   expect(screen.getByText(propertyPrice)).toBeInTheDocument();
@@ -146,21 +141,19 @@ it('preserves calculator and estimated costs with database properties while Cost
     ).toBeInTheDocument(),
   );
   expect(
-    within(screen.getAllByRole('table')[1]).getByText('10'),
+    within(screen.getAllByRole('table')[1]).getByText('138'),
   ).toBeInTheDocument();
   expect(screen.queryByLabelText('Estimated total')).not.toBeInTheDocument();
 });
 
-it('flushes both drafts in CAD before switching currency and restores them on reload', async () => {
+it('flushes the traveler draft in CAD before switching currency and restores it on reload', async () => {
   vi.mocked(saveDraftDocument).mockClear();
   const props = {
     ...canonical,
     calculatorId: 1,
     gameName: 'Games',
     travelerDraftKey: 'travelers',
-    estimatedCostsDraftKey: 'costs',
     onSaveTravelers: vi.fn(async (_id, rows) => rows),
-    onSaveEstimatedCosts: vi.fn(async (_id, rows) => rows),
   } satisfies React.ComponentProps<typeof CalculatorClient>;
   const { unmount } = render(<CalculatorClient {...props} />);
   const tables = screen.getAllByRole('table');
@@ -168,11 +161,6 @@ it('flushes both drafts in CAD before switching currency and restores them on re
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
   fireEvent.change(within(tables[0]).getAllByRole('spinbutton')[1], {
     target: { value: '276' },
-  });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);
-  const costsRow = within(tables[1]).getAllByRole('row')[1];
-  fireEvent.change(within(costsRow).getByRole('spinbutton'), {
-    target: { value: '138' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'USD' }));
 
@@ -189,7 +177,6 @@ it('flushes both drafts in CAD before switching currency and restores them on re
     within(screen.getAllByRole('table')[1]).getByText('100'),
   ).toBeInTheDocument();
   expect(props.onSaveTravelers).not.toHaveBeenCalled();
-  expect(props.onSaveEstimatedCosts).not.toHaveBeenCalled();
 
   const calls = vi.mocked(saveDraftDocument).mock.calls;
   const travelerDraft = calls.find(([key]) => key === 'travelers')?.[1];
@@ -197,9 +184,7 @@ it('flushes both drafts in CAD before switching currency and restores them on re
   expect(travelerDraft).toEqual(
     expect.arrayContaining([expect.objectContaining({ travelBudget: 276 })]),
   );
-  expect(costsDraft).toEqual({
-    rows: expect.arrayContaining([expect.objectContaining({ amount: 138 })]),
-  });
+  expect(costsDraft).toBeUndefined();
 
   unmount();
   render(
@@ -207,7 +192,6 @@ it('flushes both drafts in CAD before switching currency and restores them on re
       {...canonical}
       {...props}
       initialTravelerDraft={travelerDraft}
-      initialEstimatedCostsDraft={costsDraft}
     />,
   );
   expect(
@@ -220,7 +204,7 @@ it('flushes both drafts in CAD before switching currency and restores them on re
     screen
       .getAllByRole('status', { name: '' })
       .filter((status) => status.textContent === 'Draft restored'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
 });
 
 it('keeps the currency and edits when a draft flush fails', async () => {
@@ -232,9 +216,7 @@ it('keeps the currency and edits when a draft flush fails', async () => {
       calculatorId={1}
       gameName="Games"
       travelerDraftKey="travelers"
-      estimatedCostsDraftKey="costs"
       onSaveTravelers={vi.fn(async (_id, rows) => rows)}
-      onSaveEstimatedCosts={vi.fn(async (_id, rows) => rows)}
     />,
   );
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0]);

@@ -973,14 +973,6 @@ const conversionRates = [
 ];
 
 async function seedCalculator(gameId: number, nsoIds: string[]) {
-  const gameNsos = await prisma.gameNso.findMany({
-    where: {
-      gameId,
-      nsoId: { in: nsoIds },
-    },
-    select: { id: true },
-  });
-
   const categories: { id: number; name: string }[] = [];
 
   for (const name of travelerCategoryNames) {
@@ -1008,11 +1000,13 @@ async function seedCalculator(gameId: number, nsoIds: string[]) {
     ),
   });
 
+  const games = await prisma.game.findMany({ select: { id: true } });
   await prisma.estimatedCostItem.createMany({
-    data: gameNsos.flatMap((gameNso) =>
-      estimatedCosts.map((cost) => ({
+    data: games.flatMap((game) =>
+      estimatedCosts.map((cost, sortOrder) => ({
         ...cost,
-        gameNsoId: gameNso.id,
+        gameId: game.id,
+        sortOrder,
       })),
     ),
   });

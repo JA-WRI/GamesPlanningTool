@@ -54,6 +54,7 @@ model Game {
   isActive            Boolean   @default(true) @map("is_active")
   createdAt           DateTime  @default(now()) @map("created_at")
 
+  estimatedCostItems     EstimatedCostItem[]
   stepDeadlines          GameStepDeadline[]
   gameNsos               GameNso[]
   gameMembers            GameMember[]
@@ -85,10 +86,9 @@ model Nso {
 }
 
 model GameNso {
-  estimatedCostItems EstimatedCostItem[]
-  id                 String              @id @default(uuid()) @db.Uuid
-  gameId             Int                 @map("game_id")
-  nsoId              String              @map("nso_id") @db.Uuid
+  id     String @id @default(uuid()) @db.Uuid
+  gameId Int    @map("game_id")
+  nsoId  String @map("nso_id") @db.Uuid
 
   game             Game              @relation(fields: [gameId], references: [id])
   nso              Nso               @relation(fields: [nsoId], references: [id])
@@ -482,13 +482,14 @@ model EstimatedCostItem {
   notes              String?
   isCoveredByCOC     Boolean @default(false) @map("is_covered_by_COC")
   travelerCategoryId Int?    @map("traveler_category_id")
-  gameNsoId          String  @map("game_nso_id") @db.Uuid
+  gameId             Int     @map("game_id")
+  sortOrder          Int     @map("sort_order")
 
   travelerCategory TravelerCategory? @relation(fields: [travelerCategoryId], references: [id])
-  gameNso          GameNso           @relation(fields: [gameNsoId], references: [id])
+  game             Game              @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@index([travelerCategoryId])
-  @@index([gameNsoId])
+  @@index([gameId, sortOrder])
   @@map("estimated_cost_items")
 }
 

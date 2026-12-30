@@ -10,11 +10,6 @@ export const draftKeys = {
     `contacts:pgtc-disciplines:${gameId}:${nsoId}`,
   calculatorTravelers: (calculatorId: number, gameId: string, nsoId: string) =>
     `calculator:${calculatorId}:travelers:${gameId}:${nsoId}`,
-  calculatorEstimatedCosts: (
-    calculatorId: number,
-    gameId: string,
-    nsoId: string,
-  ) => `calculator:${calculatorId}:estimated-costs:${gameId}:${nsoId}`,
   teamJourneyEstimate: (gameId: string, nsoId: string) =>
     `team-journey:${gameId}:${nsoId}:estimate`,
   teamJourneyDisciplines: (gameId: string, nsoId: string) =>

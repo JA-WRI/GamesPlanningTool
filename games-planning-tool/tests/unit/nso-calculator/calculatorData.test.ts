@@ -1,4 +1,4 @@
-// about 50% ai coverage
+// above 50% ai coverage
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { getCalculatorData } from '@/lib/calculator';
@@ -63,14 +63,20 @@ describe('getCalculatorData', () => {
     );
   });
 
-  it('fetches Estimated Costs for only the selected game-NSO pair', async () => {
-    await getCalculatorData(gameId, nsoId);
-
-    expect(prisma.estimatedCostItem.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { gameNsoId },
-      }),
+  it('reads the same ordered Game costs for both participating NSOs', async () => {
+    const costs = [{ id: 2, name: 'Meals', sortOrder: 0, costInCents: 11800 }];
+    vi.mocked(prisma.estimatedCostItem.findMany).mockResolvedValue(
+      costs as never,
     );
+    for (const id of [nsoId, '550e8400-e29b-41d4-a716-446655440001']) {
+      const result = await getCalculatorData(gameId, id);
+      expect(result?.estimatedCosts).toEqual(costs);
+      expect(prisma.estimatedCostItem.findMany).toHaveBeenLastCalledWith({
+        where: { gameId },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+      });
+    }
+    expect(prisma.estimatedCostItem.findMany).toHaveBeenCalledTimes(2);
   });
 
   it('uses exchange rates fetched from Prisma', async () => {
