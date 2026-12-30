@@ -21,7 +21,7 @@ describe('NSO-scoped draft dependency matching', () => {
       draftKeys.nsoContacts(String(gameId), nsoId),
       draftKeys.pgtcDisciplines(String(gameId), nsoId),
       draftKeys.calculatorTravelers(1, String(gameId), nsoId),
-      draftKeys.calculatorEstimatedCosts(1, String(gameId), nsoId),
+      `calculator:1:estimated-costs:${gameId}:${nsoId}`, // Legacy NSO draft
       draftKeys.teamJourneyEstimate(String(gameId), nsoId),
       draftKeys.teamJourneyDisciplines(String(gameId), nsoId),
       draftKeys.teamJourneyPerformance(String(gameId), nsoId),

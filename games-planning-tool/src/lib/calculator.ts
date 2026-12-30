@@ -72,10 +72,8 @@ export async function getCalculatorData(gameId: number, nsoId: string) {
       }),
 
       prisma.estimatedCostItem.findMany({
-        where: {
-          gameNsoId: gameNso.id,
-        },
-        orderBy: { id: 'asc' },
+        where: { gameId },
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       }),
 
       prisma.conversionRate.findMany(),

@@ -8,10 +8,7 @@ import { ConversionRatesError } from '@/lib/calculator-errors';
 import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import CalculatorClient from '@/features/nso-calculator/components/CalculatorClient';
-import {
-  saveTravelerItems,
-  saveEstimatedCostItems,
-} from '@/features/nso-calculator/components/calculator-actions';
+import { saveTravelerItems } from '@/features/nso-calculator/components/calculator-actions';
 import { getDraftDocument } from '@/lib/draft-actions';
 import { DRAFT_SCHEMA_VERSION, draftKeys } from '@/lib/draft-keys';
 import PropertyPricingSection from '@/features/nso-calculator/components/PropertyPricingSection';
@@ -87,17 +84,10 @@ export default async function CalculatorPage({
     gameId,
     nsoId,
   );
-  const estimatedCostsDraftKey = draftKeys.calculatorEstimatedCosts(
-    calculatorId,
-    gameId,
-    nsoId,
-  );
-  const [calculatorData, initialTravelerDraft, initialEstimatedCostsDraft] =
-    await Promise.all([
-      loadCalculator(game.id, nsoId),
-      getDraftDocument(travelerDraftKey, DRAFT_SCHEMA_VERSION),
-      getDraftDocument(estimatedCostsDraftKey, DRAFT_SCHEMA_VERSION),
-    ]);
+  const [calculatorData, initialTravelerDraft] = await Promise.all([
+    loadCalculator(game.id, nsoId),
+    getDraftDocument(travelerDraftKey, DRAFT_SCHEMA_VERSION),
+  ]);
 
   if (!calculatorData) notFound();
   if (calculatorData === 'rates-unavailable') return renderRatesUnavailable();
@@ -107,7 +97,6 @@ export default async function CalculatorPage({
       key={`${gameId}:${nsoId}:${calculatorId}`}
       calculatorId={calculatorId}
       travelerDraftKey={travelerDraftKey}
-      estimatedCostsDraftKey={estimatedCostsDraftKey}
       rates={calculatorData.rates}
       categories={calculatorData.categories}
       initialTravelers={calculatorData.travelers.map(dbTravelerToRow)}
@@ -115,9 +104,7 @@ export default async function CalculatorPage({
       initialEstimatedCosts={calculatorData.estimatedCosts.map(
         dbEstimatedCostToRow,
       )}
-      initialEstimatedCostsDraft={initialEstimatedCostsDraft}
       onSaveTravelers={saveTravelerItems.bind(null, nsoId, gameId)}
-      onSaveEstimatedCosts={saveEstimatedCostItems.bind(null, nsoId, gameId)}
       gameName={game.name}
     >
       {renderPropertyPricing(game.id)}

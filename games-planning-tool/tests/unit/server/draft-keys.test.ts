@@ -22,9 +22,6 @@ describe('draftKeys', () => {
     expect(draftKeys.calculatorTravelers(12, '5', 'nso-1')).toBe(
       'calculator:12:travelers:5:nso-1',
     );
-    expect(draftKeys.calculatorEstimatedCosts(12, '5', 'nso-1')).toBe(
-      'calculator:12:estimated-costs:5:nso-1',
-    );
     expect(draftKeys.teamJourneyDisciplines('5', 'nso-1')).toBe(
       'team-journey:5:nso-1:disciplines',
     );

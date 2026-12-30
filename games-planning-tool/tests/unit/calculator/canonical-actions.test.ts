@@ -1,43 +1,10 @@
-// 90% AI
+// Above 50% AI generated
 import { expect, it, vi } from 'vitest';
-import {
-  saveEstimatedCosts,
-  saveTravelers,
-} from '@/features/nso-calculator/action';
-import {
-  saveEstimatedCostItems,
-  saveTravelerItems,
-} from '@/features/nso-calculator/components/calculator-actions';
+import { saveTravelers } from '@/features/nso-calculator/action';
+import { saveTravelerItems } from '@/features/nso-calculator/components/calculator-actions';
 vi.mock('@/features/nso-calculator/action', () => ({
-  saveEstimatedCosts: vi.fn(),
   saveTravelers: vi.fn(),
 }));
-vi.mock('@/lib/calculator', () => ({ getCalculatorData: vi.fn() }));
-
-it('routes draft cost commits through the original cents-based saving action', async () => {
-  vi.mocked(saveEstimatedCosts).mockResolvedValue([
-    {
-      id: 42,
-      name: 'Travel',
-      costInCents: 13800,
-      unitOfMeasure: 'CAD',
-      notes: null,
-    },
-  ] as Awaited<ReturnType<typeof saveEstimatedCosts>>);
-  const rows = [
-    {
-      id: 'temporary',
-      category: 'Travel',
-      amount: 138,
-      unitOfMeasure: 'CAD',
-      notes: '',
-    },
-  ];
-  expect(await saveEstimatedCostItems('nso', '7', 1, rows)).toEqual([
-    { ...rows[0], id: '42' },
-  ]);
-  expect(saveEstimatedCosts).toHaveBeenCalledWith(7, 'nso', rows);
-});
 
 it('maps saved traveler IDs, days, cents and calculated totals back to the grid', async () => {
   vi.mocked(saveTravelers).mockResolvedValue([

@@ -18,19 +18,13 @@ type CalculatorClientProps = {
   readonly gameName: string;
   readonly children?: React.ReactNode;
   readonly travelerDraftKey: string;
-  readonly estimatedCostsDraftKey: string;
   readonly initialTravelers?: CalculatorRow[];
   readonly initialTravelerDraft?: unknown;
   readonly initialEstimatedCosts?: EstimatedCostRow[];
-  readonly initialEstimatedCostsDraft?: unknown;
   readonly onSaveTravelers: (
     calculatorId: number,
     rows: CalculatorRow[],
   ) => Promise<CalculatorRow[]>;
-  readonly onSaveEstimatedCosts: (
-    calculatorId: number,
-    rows: EstimatedCostRow[],
-  ) => Promise<EstimatedCostRow[]>;
 };
 
 export default function CalculatorClient(props: CalculatorClientProps) {
@@ -54,11 +48,7 @@ export default function CalculatorClient(props: CalculatorClientProps) {
       />
       <EstimatedCosts
         rates={rates}
-        calculatorId={calculatorId}
         initialItems={props.initialEstimatedCosts}
-        initialDraft={props.initialEstimatedCostsDraft}
-        draftKey={props.estimatedCostsDraftKey}
-        onSaveAction={props.onSaveEstimatedCosts}
         currency={currency}
         onCurrencyChange={(nextCurrency) => {
           travelerGrid.current?.prepareCurrencyChange();

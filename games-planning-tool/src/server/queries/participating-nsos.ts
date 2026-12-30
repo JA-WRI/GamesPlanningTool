@@ -147,13 +147,7 @@ export async function hasNsoPlanningData(
   const membership = await db.gameNso.findUnique({
     where: { gameId_nsoId: pair },
     select: {
-      _count: {
-        select: {
-          tasks: true,
-          announcements: true,
-          estimatedCostItems: true,
-        },
-      },
+      _count: { select: { tasks: true, announcements: true } },
       teamSizeEstimate: { select: { nsoId: true } },
     },
   });
@@ -166,7 +160,6 @@ export async function hasNsoPlanningData(
   if (
     membership._count.tasks ||
     membership._count.announcements ||
-    membership._count.estimatedCostItems ||
     membership.teamSizeEstimate
   )
     return true;

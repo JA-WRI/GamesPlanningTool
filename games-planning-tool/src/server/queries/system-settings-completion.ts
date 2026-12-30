@@ -102,9 +102,21 @@ async function isAccreditationTypesComplete(gameId: number): Promise<boolean> {
   return count > 0;
 }
 
-// TODO(#122): Estimated Costs (calculator rates)
 async function isEstimatedCostsComplete(gameId: number): Promise<boolean> {
-  return false;
+  const items = await prisma.estimatedCostItem.findMany({
+    where: { gameId },
+    select: { name: true, costInCents: true, unitOfMeasure: true },
+  });
+
+  return (
+    items.length > 0 &&
+    items.every(
+      (item) =>
+        item.name.trim() !== '' &&
+        item.costInCents > 0 &&
+        item.unitOfMeasure.trim() !== '',
+    )
+  );
 }
 
 /* eslint-enable @typescript-eslint/no-unused-vars */
