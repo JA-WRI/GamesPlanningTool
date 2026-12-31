@@ -19,12 +19,13 @@ export default function StatusPage({
     // The negative margins cancel the application layout's padding, so the strap
     // meets the nav and a swinging pass is only cut off at the screen edge.
     <div className="-mx-4 -mt-4 overflow-clip px-4 pb-16">
-      <div className="mx-auto max-w-md">
+      {/* Starts slightly tilted and swings to rest when the page loads. */}
+      <div className="mx-auto max-w-md origin-top transition-[rotate] duration-1500 ease-[cubic-bezier(0.3,2.5,0.5,1)] motion-reduce:transition-none starting:rotate-3">
         <SwingOnDrag>
           <div className="h-16 w-7 bg-[#c8102e]" />
           <div className="relative z-10 h-10 w-3 rounded-b bg-muted" />
           <div className="-mt-6 w-full overflow-hidden rounded-3xl bg-surface text-center shadow-[0_12px_32px_rgba(43,36,40,0.14)]">
-            <div className="border-b-8 border-gold bg-burgundy px-8 pt-4 pb-20 text-white">
+            <div className="border-b-8 border-gold bg-dark-burgundy px-8 pt-4 pb-20 text-white">
               <div className="mx-auto h-2.5 w-16 rounded-full bg-surface" />
               <div className="mt-8 text-9xl leading-none font-bold tracking-tight tabular-nums">
                 {icon ?? statusCode}
@@ -109,7 +110,7 @@ function SwingOnDrag({ children }: { children: ReactNode }) {
   return (
     <div
       // pan-y keeps vertical scrolling working on touch screens
-      className="pass-swing flex cursor-grab touch-pan-y flex-col items-center select-none active:cursor-grabbing"
+      className="flex origin-top cursor-grab touch-pan-y flex-col items-center select-none active:cursor-grabbing"
       onPointerDown={grab}
       onPointerMove={drag}
       onPointerUp={release}
