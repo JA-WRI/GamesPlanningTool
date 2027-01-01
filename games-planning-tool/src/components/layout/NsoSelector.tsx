@@ -15,10 +15,12 @@ export default function NsoSelector({ games }: { games: GameWithNsos[] }) {
   const searchParams = useSearchParams();
   const params = useParams<{ gameId: string; nsoId?: string }>();
 
-  if (!params.gameId) return null; //for the admin pages
+  // No game on the admin pages, or the URL's game doesn't exist
+  const game = findGame(games, params.gameId);
+  if (!game) return null;
 
-  const gameNsos = findGame(games, params.gameId)?.nsos ?? [];
-  const selected = params.nsoId ?? searchParams.get('nso') ?? '';
+  const urlNsoId = (params.nsoId ?? searchParams.get('nso'))?.toLowerCase();
+  const selected = game.nsos.find((nso) => nso.id === urlNsoId)?.id ?? '';
 
   function handleChange(newNsoId: string) {
     router.push(
@@ -38,12 +40,12 @@ export default function NsoSelector({ games }: { games: GameWithNsos[] }) {
       aria-label="Select NSO"
       className="rounded-full bg-white px-6 p-2 pr-5 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
     >
-      {!params.nsoId && (
+      {!selected && (
         <option value="" disabled>
           Select NSO
         </option>
       )}
-      {gameNsos.map((nso) => (
+      {game.nsos.map((nso) => (
         <option key={nso.id} value={nso.id}>
           {nso.name}
         </option>

@@ -56,7 +56,7 @@ export function nsoSwitchHref({
   newNso: string;
 }) {
   if (nsoId) {
-    const section = pathname.split('/')[3];
+    const section = pathname.split('/')[3] ?? 'dashboard';
     return section === 'dashboard'
       ? `/${gameId}/dashboard?nso=${newNso}` //if on the dashboard, stay on the dashboard for chosen game
       : `/${gameId}/${newNso}/${section}`; //if on an NSO page, stay on the same section, but for the chosen NSO

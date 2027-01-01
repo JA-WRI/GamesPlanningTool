@@ -11,9 +11,11 @@ import type { GameWithNsos, Role } from '@/lib/types';
 // The header's Game and NSO selectors, hidden on admin pages
 export default function HeaderSelectors({
   role,
+  userNsoId,
   games,
 }: {
   role: Role;
+  userNsoId?: string;
   games: GameWithNsos[];
 }) {
   const pathname = usePathname();
@@ -21,7 +23,7 @@ export default function HeaderSelectors({
 
   return (
     <div className="flex gap-8">
-      <GamesSelector role={role} games={games} />
+      <GamesSelector role={role} userNsoId={userNsoId} games={games} />
       {(role === 'coc' || role === 'admin') && (
         <Suspense>
           <NsoSelector games={games} />

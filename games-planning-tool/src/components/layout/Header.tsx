@@ -42,7 +42,7 @@ export default function Header({
               Games Planning Tool
             </div>
           </div>
-          <HeaderSelectors role={role} games={games} />
+          <HeaderSelectors role={role} userNsoId={user.nsoId} games={games} />
         </div>
         <div className="flex items-center gap-8">
           {/* temporary: remove the toggle once real authentication is implemented */}
