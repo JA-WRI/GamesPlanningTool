@@ -78,7 +78,7 @@ function SwingOnDrag({ children }: { children: ReactNode }) {
     if (event.button !== 0) return;
     const card = event.currentTarget;
     // Catch it where it is, even in the middle of a swing.
-    const angle = parseFloat(getComputedStyle(card).rotate) || 0;
+    const angle = Number.parseFloat(getComputedStyle(card).rotate) || 0;
     card.getAnimations().forEach((animation) => animation.cancel());
     card.style.rotate = `${angle}deg`;
     card.setPointerCapture(event.pointerId);
@@ -95,7 +95,7 @@ function SwingOnDrag({ children }: { children: ReactNode }) {
     if (grabOffset.current === null) return;
     grabOffset.current = null;
     const card = event.currentTarget;
-    const angle = parseFloat(card.style.rotate) || 0;
+    const angle = Number.parseFloat(card.style.rotate) || 0;
     card.style.rotate = '';
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     card.animate(
