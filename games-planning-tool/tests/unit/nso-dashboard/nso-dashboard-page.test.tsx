@@ -21,6 +21,7 @@ describe('NSO Dashboard Page', () => {
   it('counts every TaskStatus, shows required actions, and excludes complete tasks from deadlines', async () => {
     const deadline = new Date();
     deadline.setUTCDate(deadline.getUTCDate() + 1);
+
     findPairing.mockResolvedValueOnce({
       announcements: [],
       game: {
@@ -50,22 +51,36 @@ describe('NSO Dashboard Page', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: /Planning Progress.*20% complete/ }),
+      screen.getByRole('heading', {
+        name: 'Planning Progress',
+        level: 2,
+      }),
     ).toBeInTheDocument();
+
     expect(
       screen.getByRole('img', {
         name: 'Planning status breakdown: Complete: 1, Submitted: 1, Action Required: 1, In Progress: 1, Not Started: 1',
       }),
     ).toBeInTheDocument();
+
+    expect(screen.getByText('Complete (20%)')).toBeInTheDocument();
+    expect(screen.getByText('Submitted (20%)')).toBeInTheDocument();
+    expect(screen.getByText('Action Required (20%)')).toBeInTheDocument();
+    expect(screen.getByText('In Progress (20%)')).toBeInTheDocument();
+    expect(screen.getByText('Not Started (20%)')).toBeInTheDocument();
+
     const actions = within(
       screen.getAllByRole('region', { name: 'Actions Required' }).at(-1)!,
     );
+
     expect(actions.getAllByRole('listitem')).toHaveLength(1);
     expect(actions.getByText('Accreditation')).toBeInTheDocument();
     expect(actions.getByText('Confirm the team roster.')).toBeInTheDocument();
+
     const deadlines = within(
       screen.getAllByRole('region', { name: 'Deadlines Ahead' }).at(-1)!,
     );
+
     expect(deadlines.getAllByRole('listitem')).toHaveLength(4);
     expect(deadlines.getByText('Review and Completion')).toBeInTheDocument();
     expect(deadlines.queryByText('Contact Info')).not.toBeInTheDocument();

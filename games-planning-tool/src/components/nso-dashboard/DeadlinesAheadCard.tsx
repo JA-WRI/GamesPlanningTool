@@ -34,7 +34,7 @@ export default function DeadlinesAheadCard({
       <div
         role="region"
         aria-labelledby="deadlines-heading"
-        className="mt-8 h-[428px] overflow-y-auto rounded-lg pr-1"
+        className="mt-3 h-[428px] overflow-y-auto rounded-lg pr-1"
       >
         <ul className="space-y-3">
           {deadlines.map((deadline) => (
@@ -47,7 +47,7 @@ export default function DeadlinesAheadCard({
                   dateTime={deadline.date}
                   className="text-[10px] font-bold text-terracotta"
                 >
-                  {deadline.dateLabel}
+                  Due {deadline.dateLabel}
                 </time>
                 <h3 className="mt-1 text-sm font-semibold">{deadline.title}</h3>
                 <p className="mt-1 text-xs leading-5 text-muted">

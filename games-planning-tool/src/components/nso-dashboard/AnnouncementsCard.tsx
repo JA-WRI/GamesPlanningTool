@@ -22,13 +22,13 @@ export default function AnnouncementsCard({
   return (
     <DashboardPanel id="announcements-heading" title="Announcements">
       {announcements.length === 0 ? (
-        <p className="mt-8 text-sm text-muted">No announcements yet.</p>
+        <p className="mt-3 text-sm text-muted">No announcements yet.</p>
       ) : (
-        <ol className="mt-8 space-y-4">
+        <ol className="mt-3 space-y-4">
           {announcements.map((announcement, index) => (
             <li
               key={announcement.id}
-              className="flex items-center gap-3 rounded-lg border border-muted/20 px-3 py-3 sm:gap-4"
+              className="flex items-start gap-3 rounded-lg border border-muted/20 px-3 pt-4 pb-2 sm:gap-4"
             >
               <span
                 aria-hidden="true"
@@ -45,16 +45,16 @@ export default function AnnouncementsCard({
                     {announcement.body}
                   </p>
                 )}
-              </div>
 
-              <time
-                dateTime={announcement.publishedAt}
-                className="shrink-0 text-xs text-muted"
-              >
-                {publishedDateFormatter.format(
-                  new Date(announcement.publishedAt),
-                )}
-              </time>
+                <time
+                  dateTime={announcement.publishedAt}
+                  className="mt-2 block text-right text-xs italic text-muted"
+                >
+                  {publishedDateFormatter.format(
+                    new Date(announcement.publishedAt),
+                  )}
+                </time>
+              </div>
             </li>
           ))}
         </ol>

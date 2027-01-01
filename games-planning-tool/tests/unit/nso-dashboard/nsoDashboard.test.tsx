@@ -34,6 +34,7 @@ describe('DashboardPanel', () => {
     );
 
     const section = screen.getByRole('region', { name: 'Example panel' });
+
     expect(within(section).getByRole('heading', { level: 2 })).toHaveAttribute(
       'id',
       'example-heading',
@@ -80,8 +81,10 @@ describe('ActionsRequiredCard', () => {
     expect(
       screen.getByRole('heading', { name: 'Actions Required', level: 2 }),
     ).toBeInTheDocument();
+
     const rows = within(screen.getByRole('list')).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
+
     expect(
       within(rows[0]).getByRole('heading', { name: 'Review travel' }),
     ).toBeInTheDocument();
@@ -89,6 +92,7 @@ describe('ActionsRequiredCard', () => {
       within(rows[0]).getByText('Confirm arrival details.'),
     ).toBeInTheDocument();
     expect(within(rows[0]).getByText('1')).toBeInTheDocument();
+
     expect(
       within(rows[1]).getByRole('heading', { name: 'Confirm team' }),
     ).toBeInTheDocument();
@@ -107,6 +111,23 @@ describe('ActionsRequiredCard', () => {
 
     expect(screen.getByText('No actions required.')).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('does not expose the placeholder arrow as a functional button', () => {
+    render(
+      <ActionsRequiredCard
+        actions={[
+          {
+            id: 'costs',
+            title: 'Estimated Costs',
+            description: 'Review estimates.',
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Estimated Costs')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });
 
@@ -139,29 +160,45 @@ describe('AnnouncementsCard', () => {
         name: 'Training schedule released',
       }),
     ).toBeInTheDocument();
+
     expect(
       within(withBody).getByText('Check your assigned practice time.'),
     ).toBeInTheDocument();
+
     expect(within(withBody).getByRole('time')).toHaveAttribute(
       'datetime',
       '2026-11-07',
     );
 
+    expect(within(withBody).getByRole('time')).toHaveClass(
+      'italic',
+      'text-right',
+    );
+
     expect(
       within(withoutBody).getByRole('heading', { name: 'Travel update' }),
     ).toBeInTheDocument();
+
     expect(within(withoutBody).getByRole('time')).toHaveAttribute(
       'datetime',
       '2026-11-06',
     );
+
     expect(
       within(withoutBody).queryByRole('paragraph'),
     ).not.toBeInTheDocument();
   });
+
+  it('shows an empty message when there are no announcements', () => {
+    render(<AnnouncementsCard announcements={[]} />);
+
+    expect(screen.getByText('No announcements yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  });
 });
 
 describe('PlanningProgressCard', () => {
-  it('shows completion and legend percentages for a mix of task statuses', () => {
+  it('shows the legend percentages without putting them in the title', () => {
     render(
       <PlanningProgressCard
         counts={{
@@ -177,11 +214,13 @@ describe('PlanningProgressCard', () => {
     expect(
       screen.getByRole('heading', {
         level: 2,
-        name: /planning progress.*25% complete/i,
+        name: 'Planning Progress',
       }),
     ).toBeInTheDocument();
+
     expect(screen.getByText('Complete (25%)')).toBeInTheDocument();
     expect(screen.getByText('In Progress (75%)')).toBeInTheDocument();
+    expect(chartMock).toHaveBeenCalled();
   });
 
   it('explains why an empty plan has no chart', () => {
@@ -196,6 +235,12 @@ describe('PlanningProgressCard', () => {
         }}
       />,
     );
+
+    expect(
+      screen.getByRole('heading', {
+        name: 'Planning Progress',
+      }),
+    ).toBeInTheDocument();
 
     expect(
       screen.getByText(
@@ -221,10 +266,11 @@ describe('PlanningProgressCard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: /planning progress.*0% complete/i,
+        name: 'Planning Progress',
       }),
     ).toBeInTheDocument();
 
+    expect(screen.getByText('Complete (0%)')).toBeInTheDocument();
     expect(screen.getByText('Action Required (25%)')).toBeInTheDocument();
     expect(screen.getByText('In Progress (75%)')).toBeInTheDocument();
     expect(chartMock).toHaveBeenCalled();
@@ -268,12 +314,11 @@ describe('DeadlinesAheadCard', () => {
 
       expect(within(row).getByText(label)).toBeInTheDocument();
 
-      expect(within(row).getByRole('time')).toHaveAttribute(
-        'datetime',
-        '2026-11-14',
-      );
+      const date = within(row).getByRole('time');
 
-      expect(within(row).getByRole('time')).toHaveTextContent('Nov 14, 2026');
+      expect(date).toHaveAttribute('datetime', '2026-11-14');
+      expect(date).toHaveTextContent('Due Nov 14, 2026');
+
       expect(screen.queryByText('No deadlines ahead.')).not.toBeInTheDocument();
     },
   );

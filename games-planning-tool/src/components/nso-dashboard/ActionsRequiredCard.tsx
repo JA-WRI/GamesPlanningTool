@@ -25,13 +25,13 @@ export default function ActionsRequiredCard({
       <div
         role="region"
         aria-labelledby="actions-heading"
-        className="mt-8 h-[428px] overflow-y-auto rounded-lg pr-1"
+        className="mt-3 h-[428px] overflow-y-auto rounded-lg pr-1"
       >
         <ol className="space-y-3">
           {actions.map((action, index) => (
             <li
               key={action.id}
-              className="flex min-h-[98px] items-center gap-4 rounded-lg border border-muted/20 px-3 py-3"
+              className="flex min-h-[98px] items-center gap-3 rounded-lg border border-muted/20 px-3 py-2"
             >
               <span
                 aria-hidden="true"
@@ -39,12 +39,33 @@ export default function ActionsRequiredCard({
               >
                 {index + 1}
               </span>
-              <div className="min-w-0">
+
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm font-semibold">{action.title}</h3>
                 <p className="mt-1 text-xs leading-5 text-muted">
                   {action.description}
                 </p>
               </div>
+
+              <span
+                aria-hidden="true"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-muted/30 text-foreground"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" />
+                </svg>
+              </span>
             </li>
           ))}
         </ol>
