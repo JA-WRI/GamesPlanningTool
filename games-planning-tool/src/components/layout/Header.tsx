@@ -27,7 +27,7 @@ export default function Header({
 }) {
   const { role } = user;
   return (
-    <header className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-3 bg-burgundy px-4 py-3 lg:pl-24">
+    <header className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-3 bg-dark-maroon px-4 py-3 lg:pl-24">
       {/* On wide screens the badge hangs over the navbar, which leaves room for it. */}
       <Image
         src="/Team-Canada-logo.png"
@@ -49,7 +49,7 @@ export default function Header({
         </div>
         <button
           title={user.name}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-burgundy outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-dark-maroon outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-dark-maroon"
         >
           {initials(user.name)}
         </button>

@@ -11,7 +11,8 @@
   --color-ocean: #238db2;
   --color-teal: #0bab84;
   --color-terracotta: #ab4c27;
-  --color-burgundy: #380c06;
+  --color-burgundy: #8a181a;
+  --color-dark-maroon: #380c06;
   --color-gold: #cea60f;
 
   --color-background: #f8f5f0;
@@ -56,21 +57,22 @@ body [class*='Mui'] {
       appearance: base-select;
     }
 
+    /* A name too long for the box wraps, and the fixed height shows only its first line. */
     .header-select {
-      @apply items-center gap-1.5 border-0 whitespace-nowrap open:bg-white/15;
+      @apply items-start gap-1.5 border-0 leading-8 whitespace-normal open:bg-white/15;
     }
 
     .header-select::picker-icon {
       content: '';
-      @apply size-2 shrink-0 -translate-y-0.5 rotate-45 border-r-2 border-b-2 border-current opacity-80;
+      @apply mt-2.5 size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-current opacity-80;
     }
 
     .header-select::picker(select) {
-      @apply mt-1.5 rounded-lg border border-gray-200 bg-white p-1 text-foreground shadow-lg;
+      @apply mt-1.5 max-w-[calc(100vw-1rem)] rounded-lg border border-gray-200 bg-white p-1 text-foreground shadow-lg;
     }
 
     .header-select option {
-      @apply rounded-md px-2.5 py-2 text-sm font-medium outline-none hover:bg-gray-100 focus-visible:bg-gray-100;
+      @apply rounded-md px-2.5 py-2 whitespace-normal text-sm leading-5 font-medium outline-none hover:bg-gray-100 focus-visible:bg-gray-100;
     }
 
     .header-select option:disabled {
