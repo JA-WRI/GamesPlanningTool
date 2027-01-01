@@ -11,6 +11,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('not found');
   },
+  redirect: (path: string) => {
+    throw new Error(`redirect ${path}`);
+  },
 }));
 vi.mock('@/server/auth/session', () => ({ getSession: mocks.getSession }));
 vi.mock('@/server/queries/games', () => ({
@@ -66,14 +69,13 @@ describe('NSO route access', () => {
     ).rejects.toThrow('not found');
   });
 
-  it('rejects another NSO even when both participate in the same game', async () => {
+  it('sends an NSO user to Forbidden for another NSO even when both participate in the same game', async () => {
     await expect(
       NsoLayout({
         children,
         params: Promise.resolve({ gameId: '1', nsoId: other }),
       }),
-    ).rejects.toThrow('not found');
-    expect(mocks.findUnique).not.toHaveBeenCalled();
+    ).rejects.toThrow('redirect /forbidden');
     await expect(
       NsoLayout({
         children,
@@ -94,6 +96,23 @@ describe('NSO route access', () => {
       ).resolves.toBeDefined();
     },
   );
+
+  it('shows Not Found to an NSO user when the NSO does not exist', async () => {
+    mocks.findUnique.mockResolvedValue(null);
+    await expect(
+      NsoLayout({
+        children,
+        params: Promise.resolve({ gameId: '1', nsoId: other }),
+      }),
+    ).rejects.toThrow('not found');
+  });
+
+  it('shows Not Found when the game does not exist', async () => {
+    mocks.getSession.mockResolvedValue({ user: { role: 'admin' } });
+    await expect(
+      GameLayout({ children, params: Promise.resolve({ gameId: '999' }) }),
+    ).rejects.toThrow('not found');
+  });
 
   it('rejects missing and inactive memberships', async () => {
     mocks.findUnique

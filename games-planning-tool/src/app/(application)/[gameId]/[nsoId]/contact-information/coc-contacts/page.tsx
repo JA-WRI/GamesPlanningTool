@@ -2,13 +2,15 @@
 import { notFound } from 'next/navigation';
 import ContactsGridPageCOC from '@/features/contact-information/components/ContactsGridCOCPage';
 import { getCocContacts } from '@/server/queries/coc-contacts';
+import { requireNsoAccess } from '@/server/auth/guards';
 
 export default async function Page({
   params,
 }: {
   params: Promise<{ gameId: string; nsoId: string }>;
 }) {
-  const { gameId } = await params;
+  const { gameId, nsoId } = await params;
+  await requireNsoAccess(nsoId);
 
   const gameNumber = Number(gameId);
   if (!Number.isInteger(gameNumber)) notFound();

@@ -14,6 +14,7 @@ import { normalizeResourceCategories } from '@/lib/resources-data';
 import { getNsoCategories } from '@/server/queries/nsos';
 import { planningSteps } from '@/lib/dashboard-data';
 import { TaskStatus } from '@/generated/prisma/enums';
+import { requireNsoAccess } from '@/server/auth/guards';
 
 type DashboardPageProps = {
   params: Promise<{
@@ -188,6 +189,7 @@ async function loadDashboardResources(): Promise<Resource[]> {
 
 export default async function Page({ params }: DashboardPageProps) {
   const { gameId, nsoId } = await params;
+  await requireNsoAccess(nsoId);
   const pairing = await loadDashboardPairing(gameId, nsoId);
   const { counts, actions, deadlines } = getPlanningCardData(
     getOrderedSteps(pairing),

@@ -6,6 +6,9 @@ const { getParticipatingNsos, getNsoCatalog, getGameById } = vi.hoisted(() => ({
   getNsoCatalog: vi.fn(),
   getGameById: vi.fn(),
 }));
+vi.mock('@/server/auth/session', () => ({
+  getSession: async () => ({ user: { role: 'admin' } }),
+}));
 vi.mock('@/lib/draft-actions', () => ({
   getDraftDocumentState: vi.fn(),
 }));

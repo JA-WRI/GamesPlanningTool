@@ -17,6 +17,7 @@ describe('canEditNso', () => {
     });
 
     expect(await canEditNso(NSO_ID)).toBe(true);
+    expect(await canEditNso(NSO_ID.toUpperCase())).toBe(true);
     expect(await canEditNso('another-nso')).toBe(false);
   });
 

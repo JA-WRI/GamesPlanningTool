@@ -94,11 +94,14 @@ export default function Navbar({
   const searchParams = useSearchParams();
   const { nsoId, gameId } = useParams<{ nsoId?: string; gameId?: string }>();
 
-  const game = gameId ?? String(games[0]?.id ?? '');
+  // Ids in the URL are only used when they exist, so the links still work from the Not Found page.
+  const currentGame = findGame(games, gameId) ?? games[0];
+  const game = String(currentGame?.id ?? '');
   // COC/Admin fall back to the first NSO taking part in the current game.
   // NSO users always use their own NSO, never another team's.
-  const defaultNso = findGame(games, game)?.nsos[0]?.id ?? '';
-  const pickedNso = nsoId ?? searchParams.get('nso');
+  const defaultNso = currentGame?.nsos[0]?.id ?? '';
+  const urlNso = (nsoId ?? searchParams.get('nso'))?.toLowerCase();
+  const pickedNso = currentGame?.nsos.find((n) => n.id === urlNso)?.id;
   const nso = role === 'nso' ? (userNsoId ?? '') : (pickedNso ?? defaultNso);
 
   // Only show navigation items allowed for the current role.

@@ -2,6 +2,7 @@
 import React from 'react';
 import { ResourcesPageContent } from '@/features/resources/components/ResourcesPageContent';
 import { listResources, resourceVisibilityFor } from '@/lib/resources';
+import { requireNsoAccess } from '@/server/auth/guards';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ type ResourcesPageProps = {
 
 export default async function ResourcesPage({ params }: ResourcesPageProps) {
   const { gameId, nsoId } = await params;
+  await requireNsoAccess(nsoId);
   const visibility = await resourceVisibilityFor(gameId, nsoId);
   const resources = await listResources(visibility);
 

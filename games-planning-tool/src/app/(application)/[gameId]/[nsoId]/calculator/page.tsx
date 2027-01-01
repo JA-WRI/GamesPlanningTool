@@ -16,6 +16,7 @@ import { getDraftDocument } from '@/lib/draft-actions';
 import { DRAFT_SCHEMA_VERSION, draftKeys } from '@/lib/draft-keys';
 import PropertyPricingSection from '@/features/nso-calculator/components/PropertyPricingSection';
 import { getGamesWithNsos } from '@/server/queries/games';
+import { requireNsoAccess } from '@/server/auth/guards';
 import { getSession } from '@/server/auth/session';
 import { findGame, gamesForUser } from '@/lib/routing/Navigation';
 
@@ -24,21 +25,19 @@ export default async function CalculatorPage({
 }: {
   params: Promise<{ gameId: string; nsoId: string }>;
 }) {
-  const [{ gameId, nsoId }, games, session] = await Promise.all([
+  const [{ gameId, nsoId: urlNsoId }, games, session] = await Promise.all([
     params,
     getGamesWithNsos(),
     getSession(),
   ]);
+  // UUIDs in the URL may be typed in either case; draft keys need one form.
+  const nsoId = urlNsoId.toLowerCase();
   const game = findGame(
     gamesForUser(games, session.user.role, session.user.nsoId),
     gameId,
   );
-  if (
-    !game ||
-    !game.nsos.some((nso) => nso.id === nsoId) ||
-    (session.user.role === 'nso' && session.user.nsoId !== nsoId)
-  )
-    notFound();
+  if (!game || !game.nsos.some((nso) => nso.id === nsoId)) notFound();
+  await requireNsoAccess(nsoId);
 
   const calculatorId = 1;
   const travelerDraftKey = draftKeys.calculatorTravelers(

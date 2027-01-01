@@ -2,7 +2,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TaskStatus } from '@/generated/prisma/enums';
 
-const { findMany } = vi.hoisted(() => ({ findMany: vi.fn() }));
+const { findMany, getSession } = vi.hoisted(() => ({
+  findMany: vi.fn(),
+  getSession: vi.fn(),
+}));
+vi.mock('server-only', () => ({}));
+vi.mock('@/server/auth/session', () => ({ getSession }));
+vi.mock('next/navigation', () => ({
+  redirect: (path: string) => {
+    throw new Error(`REDIRECT:${path}`);
+  },
+}));
 vi.mock('@/lib/prisma', () => ({ prisma: { gameNso: { findMany } } }));
 vi.mock('@/app/(application)/[gameId]/(coc)/dashboard/DashboardClient', () => ({
   default: () => null,
@@ -12,6 +22,23 @@ import DashboardPage from '@/app/(application)/[gameId]/(coc)/dashboard/page';
 beforeEach(() => {
   vi.resetAllMocks();
   findMany.mockResolvedValue([]);
+  getSession.mockResolvedValue({ user: { role: 'coc' } });
+});
+
+describe('COC dashboard access', () => {
+  const open = () =>
+    DashboardPage({ params: Promise.resolve({ gameId: '1' }) });
+
+  it.each(['admin', 'coc'])('opens for %s users', async (role) => {
+    getSession.mockResolvedValue({ user: { role } });
+    await expect(open()).resolves.toBeDefined();
+  });
+
+  it('sends NSO users to Forbidden without loading any data', async () => {
+    getSession.mockResolvedValue({ user: { role: 'nso', nsoId: 'nso-1' } });
+    await expect(open()).rejects.toThrow('REDIRECT:/forbidden');
+    expect(findMany).not.toHaveBeenCalled();
+  });
 });
 
 describe('COC dashboard database loading', () => {

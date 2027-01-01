@@ -73,6 +73,7 @@ vi.mock(
       onStaffRowsChange,
       onAthleteRowsChange,
       onRemoveRow,
+      pinnedFields,
     }: {
       staffRows: TeamJourneyRow[];
       athleteRows: TeamJourneyRow[];
@@ -80,8 +81,10 @@ vi.mock(
       onStaffRowsChange: (rows: TeamJourneyRow[]) => void;
       onAthleteRowsChange: (rows: TeamJourneyRow[]) => void;
       onRemoveRow: (row: TeamJourneyRow) => void;
+      pinnedFields?: string[];
     }) => (
       <div>
+        <div data-testid="pinned-fields">{pinnedFields?.join(',')}</div>
         <div data-testid="staff-rows">
           {staffRows.map((row) => row.firstName).join(',')}
         </div>
@@ -238,6 +241,14 @@ describe('TeamJourneyTable', () => {
     render(<TeamJourneyTable initialRows={initialRows} onSave={vi.fn()} />);
 
     expect(screen.getByTestId('is-editing')).toHaveTextContent('false');
+  });
+
+  it('pins the name columns by default', () => {
+    render(<TeamJourneyTable initialRows={initialRows} onSave={vi.fn()} />);
+
+    expect(screen.getByTestId('pinned-fields')).toHaveTextContent(
+      'firstName,lastName',
+    );
   });
 
   it('passes the selected row to the remove handler', () => {
