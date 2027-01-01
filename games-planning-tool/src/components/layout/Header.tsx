@@ -1,4 +1,4 @@
-//No substantial AI generated Code
+//More than 50% AI Generated
 import Image from 'next/image';
 import HeaderSelectors from './HeaderSelectors';
 import DevUserToggle from './DevUserToggle';
@@ -27,35 +27,33 @@ export default function Header({
 }) {
   const { role } = user;
   return (
-    <div className="flex items-center justify-between bg-terracotta p-3">
-      <div className="page-container justify-between flex items-center">
-        <div className="flex items-center">
-          <div className="flex items-center gap-5">
-            <Image
-              src="/Team-Canada-logo.png"
-              alt="team canada logo"
-              width={30}
-              height={30}
-              className="gap-2 w-auto"
-            />
-            <div className="text-xl font-bold text-white lg:pr-10 2xl:pr-15">
-              Games Planning Tool
-            </div>
-          </div>
-          <HeaderSelectors role={role} games={games} />
-        </div>
-        <div className="flex items-center gap-8">
-          {/* temporary: remove the toggle once real authentication is implemented */}
-          <DevUserToggle users={devUsers} currentUserId={user.id} />
-          <div className="text-center text-sm">
-            <div className="font-bold text-white">{user.name}</div>
-            <div className="text-xs text-gray-300">{ROLE_LABELS[role]}</div>
-          </div>
-          <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white font-bold">
-            {initials(user.name)}
-          </button>
-        </div>
+    <header className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-3 bg-burgundy px-4 py-3 lg:pl-24">
+      {/* On wide screens the badge hangs over the navbar, which leaves room for it. */}
+      <Image
+        src="/Team-Canada-logo.png"
+        alt="team canada logo"
+        width={51}
+        height={80}
+        className="h-11 w-auto lg:absolute lg:left-5.5 lg:top-3 lg:h-20"
+      />
+      <div className="min-w-0 flex-1 text-lg font-bold leading-tight text-white lg:flex-none">
+        Games Planning Tool
       </div>
-    </div>
+      <HeaderSelectors role={role} games={games} />
+      <div className="ml-auto flex items-center gap-4">
+        {/* temporary: remove the toggle once real authentication is implemented */}
+        <DevUserToggle users={devUsers} currentUserId={user.id} />
+        <div className="mr-2 hidden text-right text-sm leading-tight xl:block">
+          <div className="font-bold text-white">{user.name}</div>
+          <div className="text-xs text-white/75">{ROLE_LABELS[role]}</div>
+        </div>
+        <button
+          title={user.name}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-burgundy outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
+        >
+          {initials(user.name)}
+        </button>
+      </div>
+    </header>
   );
 }

@@ -20,12 +20,17 @@ export default function HeaderSelectors({
   if (isAdminPath(pathname)) return null;
 
   return (
-    <div className="flex gap-8">
+    <div className="order-last -ml-2 flex w-full items-center gap-1 lg:order-none lg:ml-3 lg:w-auto lg:border-l lg:border-white/30 lg:pl-5">
       <GamesSelector role={role} games={games} />
       {(role === 'coc' || role === 'admin') && (
-        <Suspense>
-          <NsoSelector games={games} />
-        </Suspense>
+        <>
+          <span aria-hidden="true" className="text-white/50">
+            /
+          </span>
+          <Suspense>
+            <NsoSelector games={games} />
+          </Suspense>
+        </>
       )}
     </div>
   );

@@ -36,7 +36,7 @@ export default function NsoSelector({ games }: { games: GameWithNsos[] }) {
       value={selected}
       onChange={(e) => handleChange(e.target.value)}
       aria-label="Select NSO"
-      className="rounded-full bg-white px-6 p-2 pr-5 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-burgundy"
+      className="header-select"
     >
       {!params.nsoId && (
         <option value="" disabled>
