@@ -4,6 +4,7 @@ import { Alert } from '@mui/material';
 import TeamJourneyStepper from '@/features/team-journey/components/TeamJourneyStepper';
 import StepNavButtons from '@/features/team-journey/components/StepNavButtons';
 import { type JourneyStepStatuses } from '@/features/team-journey/lib/stepperLogic';
+import type { TimelineData } from '@/features/accreditation/lib/timelineLogic';
 import type {
   MedalObjectiveRow,
   MedalRow,
@@ -25,6 +26,8 @@ type TeamJourneyClientProps = {
   nsoId: string;
   saved: SavedTeamJourney;
   stepStatuses: JourneyStepStatuses;
+  timeline: TimelineData | null;
+  canEdit: boolean;
   draftKeys: {
     estimate: string;
     disciplines: string;
@@ -49,6 +52,8 @@ export default function TeamJourneyClient({
   nsoId,
   saved,
   stepStatuses,
+  timeline,
+  canEdit,
   draftKeys,
   initialDrafts,
   members,
@@ -84,7 +89,14 @@ export default function TeamJourneyClient({
         />
       </div>
       <div hidden={currentStep !== 2}>
-        <TeamJourneyMembersStep members={members} onSave={saves.saveMembers} />
+        <TeamJourneyMembersStep
+          members={members}
+          onSave={saves.saveMembers}
+          timeline={timeline}
+          canEdit={canEdit}
+          gameId={gameId}
+          nsoId={nsoId}
+        />
       </div>
       <StepNavButtons currentStep={currentStep} onStepChange={goToStep} />
     </div>

@@ -57,4 +57,34 @@ describe('TeamJourneyToolbar', () => {
 
     expect(screen.queryByText(/unable to save/i)).not.toBeInTheDocument();
   });
+
+  it('renders the columns menu next to the search bar', () => {
+    render(
+      <TeamJourneyToolbar
+        searchQuery=""
+        saveError={null}
+        onSearchChange={vi.fn()}
+        columnsMenu={<button type="button">Pinned Columns</button>}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Pinned Columns' }),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the toolbar actions next to the search bar', () => {
+    render(
+      <TeamJourneyToolbar
+        searchQuery=""
+        saveError={null}
+        onSearchChange={vi.fn()}
+        toolbarActions={<button type="button">Add Accreditation</button>}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Add Accreditation' }),
+    ).toBeInTheDocument();
+  });
 });

@@ -48,6 +48,7 @@ describe('parsePeriodInput', () => {
   const input = {
     gameMemberId: MEMBER_ID,
     propertyId: HOTEL_ID,
+    accreditationTypeId: 3,
     startDate: '2028-07-14',
     endDate: '2028-07-20',
     status: 'TENTATIVE',
@@ -57,6 +58,7 @@ describe('parsePeriodInput', () => {
     expect(parsePeriodInput(input)).toEqual({
       gameMemberId: MEMBER_ID,
       propertyId: HOTEL_ID,
+      accreditationTypeId: 3,
       start: day('2028-07-14'),
       end: day('2028-07-20'),
       status: 'TENTATIVE',
@@ -75,11 +77,35 @@ describe('parsePeriodInput', () => {
       'period',
       { ...input, gameMemberId: 'not-an-id' },
       { ...input, propertyId: undefined },
+      { ...input, accreditationTypeId: undefined },
+      { ...input, accreditationTypeId: '3' },
+      { ...input, accreditationTypeId: 0 },
+      { ...input, accreditationTypeId: 1.5 },
       { ...input, startDate: '2028-02-30' },
       { ...input, status: 'MAYBE' },
     ]) {
       expect(parsePeriodInput(bad)).toBeNull();
     }
+  });
+});
+
+describe('allowedDays', () => {
+  it("uses the person's arrival and departure when set", () => {
+    expect(allowedDays(GAMES, day('2028-07-01'), day('2028-08-10'))).toEqual(
+      range('2028-07-01', '2028-08-10'),
+    );
+  });
+
+  it('falls back to 30 days around the Games when not set', () => {
+    expect(allowedDays(GAMES, null, null)).toEqual(
+      range('2028-06-14', '2028-08-29'),
+    );
+  });
+
+  it('keeps travel dates in the wrong order for validation to report', () => {
+    expect(allowedDays(GAMES, day('2028-07-25'), day('2028-07-15'))).toEqual(
+      range('2028-07-25', '2028-07-15'),
+    );
   });
 });
 
@@ -103,29 +129,23 @@ describe('periodsOverlap', () => {
   });
 });
 
-describe('allowedDays', () => {
-  it('uses the Games days when the person has no travel dates', () => {
-    expect(allowedDays(GAMES, null, null)).toEqual(GAMES);
-  });
-
-  it('starts earlier and ends later for early arrivals and late departures', () => {
-    expect(allowedDays(GAMES, day('2028-07-11'), day('2028-07-31'))).toEqual(
-      range('2028-07-11', '2028-07-31'),
-    );
-  });
-
-  it('never makes the Games days shorter', () => {
-    expect(allowedDays(GAMES, day('2028-07-16'), day('2028-07-25'))).toEqual(
-      GAMES,
-    );
-  });
-});
-
 describe('findPeriodError', () => {
   it('accepts a valid period', () => {
     expect(
       findPeriodError(range('2028-07-14', '2028-07-20'), GAMES, []),
     ).toBeNull();
+  });
+
+  it("explains when the person's arrival is after their departure", () => {
+    expect(
+      findPeriodError(
+        range('2028-07-21', '2028-07-30'),
+        range('2028-07-25', '2028-07-15'),
+        [],
+      ),
+    ).toBe(
+      "This person's arrival date must be on or before their departure date.",
+    );
   });
 
   it('accepts a one day period', () => {
