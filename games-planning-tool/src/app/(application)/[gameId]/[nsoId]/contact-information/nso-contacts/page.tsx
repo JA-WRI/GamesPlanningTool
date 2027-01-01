@@ -7,6 +7,7 @@ import ContactsGridNSOPage from '@/features/contact-information/components/Conta
 import { getDraftDocument } from '@/lib/draft-actions';
 import { asDraftRows, DRAFT_SCHEMA_VERSION, draftKeys } from '@/lib/draft-keys';
 import type { ContactRow } from '@/components/contact-information/ContactGrid';
+import { requireNsoAccess } from '@/server/auth/guards';
 
 const NSO_ROLES = [
   'HPD',
@@ -30,6 +31,7 @@ export default async function Page({
   params: Promise<{ gameId: string; nsoId: string }>;
 }) {
   const { gameId, nsoId } = await params;
+  await requireNsoAccess(nsoId);
   const draftKey = draftKeys.nsoContacts(gameId, nsoId);
   const [contacts, rawDraft] = await Promise.all([
     getNsoContacts(nsoId, gameId),

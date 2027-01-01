@@ -1,7 +1,7 @@
 // AI contribution: 30%
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
-import { getSession } from '@/server/auth/session';
+import { requireNsoAccess } from '@/server/auth/guards';
 
 export default async function NsoLayout({
   children,
@@ -24,14 +24,6 @@ export default async function NsoLayout({
     notFound();
   }
 
-  const session = await getSession();
-  if (
-    session.user.role === 'nso' &&
-    session.user.nsoId?.toLowerCase() !== nsoId.toLowerCase()
-  ) {
-    notFound();
-  }
-
   const pairing = await prisma.gameNso.findUnique({
     where: {
       gameId_nsoId: { gameId: dbGameId, nsoId },
@@ -47,6 +39,8 @@ export default async function NsoLayout({
   if (!pairing || !pairing.nso.isActive) {
     notFound();
   }
+
+  await requireNsoAccess(nsoId);
 
   return <>{children}</>;
 }

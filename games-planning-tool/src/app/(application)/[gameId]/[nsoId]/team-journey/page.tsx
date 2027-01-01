@@ -18,6 +18,7 @@ import type { DisciplineGridRow } from '@/features/team-size/lib/disciplineGridL
 import { getMedalRows } from '@/server/queries/medalPotentialDb';
 import { getJourneyStepStatuses } from '@/server/queries/journeyStepsDb';
 import { getTeamJourneyMembers } from '@/server/queries/teamjourneyDb';
+import { requireNsoAccess } from '@/server/auth/guards';
 
 type TeamJourneyPageProps = {
   params: Promise<{ gameId: string; nsoId: string }>;
@@ -28,6 +29,7 @@ export default async function TeamJourneyPage({
   params,
 }: TeamJourneyPageProps) {
   const { gameId, nsoId } = await params;
+  await requireNsoAccess(nsoId);
   const [teamSize, medalRows, stepStatuses, members] = await Promise.all([
     getTeamSize(gameId, nsoId),
     getMedalRows(gameId, nsoId),

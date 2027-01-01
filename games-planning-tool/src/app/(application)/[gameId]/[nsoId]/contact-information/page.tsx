@@ -2,6 +2,7 @@
 import NSOGeneralInfoSection from '@/features/contact-information/components/NSOInfoPage';
 import { getNsoInfo } from '@/server/queries/nso-info';
 import { notFound } from 'next/navigation';
+import { requireNsoAccess } from '@/server/auth/guards';
 
 export default async function Page({
   params,
@@ -9,6 +10,7 @@ export default async function Page({
   params: Promise<{ gameId: string; nsoId: string }>;
 }) {
   const { gameId, nsoId } = await params;
+  await requireNsoAccess(nsoId);
   const info = await getNsoInfo(nsoId, Number(gameId));
   if (!info) notFound();
 

@@ -74,7 +74,7 @@ it('asks for a game when the one in the URL does not exist', () => {
 });
 
 it('sends an NSO user to their own dashboard from a page without an NSO', () => {
-  visit('/unauthorized', {});
+  visit('/forbidden', {});
   render(<HeaderSelectors role="nso" userNsoId="nso-b" games={games} />);
 
   pick('Select game', '4');

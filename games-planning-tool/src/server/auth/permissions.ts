@@ -4,7 +4,9 @@ import { getSession } from './session';
 export async function canEditNso(nsoId: string): Promise<boolean> {
   const session = await getSession();
   if (!session?.user) return false;
-  if (session.user.role === 'nso') return session.user.nsoId === nsoId;
+  // UUIDs from the URL may be typed in either case.
+  if (session.user.role === 'nso')
+    return session.user.nsoId?.toLowerCase() === nsoId.toLowerCase();
   return true;
 }
 

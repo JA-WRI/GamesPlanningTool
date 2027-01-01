@@ -3,6 +3,7 @@ import React from 'react';
 import { ResourcesPageContent } from '@/features/resources/components/ResourcesPageContent';
 import { listResources } from '@/lib/resources';
 import { getNsoCategories } from '@/server/queries/nsos';
+import { requireRole } from '@/server/auth/guards';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ export const metadata = {
 };
 
 export default async function ResourceManagementPage() {
+  await requireRole('admin');
   const [resources, nsoCategories] = await Promise.all([
     listResources(),
     getNsoCategories(),

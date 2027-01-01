@@ -6,6 +6,11 @@ import { STEPS } from '@/lib/dashboard-data';
 
 const { findPairing } = vi.hoisted(() => ({ findPairing: vi.fn() }));
 
+vi.mock('server-only', () => ({}));
+vi.mock('@/server/auth/session', () => ({
+  getSession: vi.fn().mockResolvedValue({ user: { role: 'admin' } }),
+}));
+
 vi.mock('@/server/queries/nsos', () => ({
   getNsoCategories: vi.fn().mockResolvedValue([]),
 }));

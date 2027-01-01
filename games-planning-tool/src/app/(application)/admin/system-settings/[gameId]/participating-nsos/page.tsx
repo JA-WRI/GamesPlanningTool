@@ -9,12 +9,14 @@ import {
   isParticipatingNsosDraft,
   isValidGameId,
 } from '@/features/system-settings/participating-nsos-validation';
+import { requireRole } from '@/server/auth/guards';
 
 export default async function ParticipatingNsosPage({
   params,
 }: {
   params: Promise<{ gameId: string }>;
 }) {
+  await requireRole('admin');
   const { gameId } = await params;
   const numericGameId = Number(gameId);
   if (!isValidGameId(numericGameId)) notFound();

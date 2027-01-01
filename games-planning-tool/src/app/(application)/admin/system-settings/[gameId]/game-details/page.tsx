@@ -2,7 +2,7 @@
 import { notFound } from 'next/navigation';
 import GameDetailsForm from '@/features/system-settings/components/GameDetailsForm';
 import { formatGameDate } from '@/features/system-settings/gameDetails';
-import { isAdmin } from '@/server/auth/permissions';
+import { requireRole } from '@/server/auth/guards';
 import { getGameById } from '@/server/queries/games';
 
 export default async function GameDetailsPage({
@@ -10,7 +10,7 @@ export default async function GameDetailsPage({
 }: {
   params: Promise<{ gameId: string }>;
 }) {
-  if (!(await isAdmin())) notFound();
+  await requireRole('admin');
   const { gameId } = await params;
   const game = await getGameById(gameId);
   if (!game) notFound();

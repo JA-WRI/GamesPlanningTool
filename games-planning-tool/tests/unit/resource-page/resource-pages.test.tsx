@@ -4,8 +4,9 @@ import { render, screen } from '@testing-library/react';
 import ResourcesPage from '@/app/(application)/[gameId]/[nsoId]/resources/page';
 import ResourceManagementPage from '@/app/(application)/admin/resource-management/page';
 
+vi.mock('server-only', () => ({}));
 vi.mock('@/server/auth/session', () => ({
-  getSession: vi.fn().mockResolvedValue(null),
+  getSession: vi.fn().mockResolvedValue({ user: { role: 'admin' } }),
 }));
 
 vi.mock('@/server/queries/nsos', () => ({

@@ -49,7 +49,7 @@ describe('dragging the pass', () => {
     const { container } = render(
       <StatusPage statusCode={404} title="Title" message="Message" />,
     );
-    const card = container.querySelector<HTMLElement>('.pass-swing')!;
+    const card = container.querySelector<HTMLElement>('.cursor-grab')!;
     fireEvent.pointerDown(card, { button: 0, clientX: 0, clientY: 100 });
     fireEvent.pointerMove(card, { clientX, clientY });
     return card;

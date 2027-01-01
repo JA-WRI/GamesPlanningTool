@@ -3,12 +3,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { afterEach, expect, it } from 'vitest';
-import UnauthorizedPage from '@/app/(application)/unauthorized/page';
+import ForbiddenPage from '@/app/(application)/forbidden/page';
 
 afterEach(cleanup);
 
 it('shows the 403 code and title', () => {
-  render(<UnauthorizedPage />);
+  render(<ForbiddenPage />);
 
   expect(screen.getByText('Error 403')).toBeInTheDocument();
   expect(

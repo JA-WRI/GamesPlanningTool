@@ -50,17 +50,16 @@ describe('Admin-only guard (/admin layout)', () => {
     sessionAs('admin');
     render(await AdminLayout({ children: <p>Admin page</p> }));
     expect(screen.getByText('Admin page')).toBeInTheDocument();
-    expect(mocks.notFound).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
   });
 
   it.each(['coc', 'nso'] as const)(
-    'shows Not Found to %s users',
+    'sends %s users to the Forbidden page',
     async (role) => {
       sessionAs(role);
       await expect(
         AdminLayout({ children: <p>Admin page</p> }),
-      ).rejects.toThrow('NEXT_NOT_FOUND');
-      expect(mocks.notFound).toHaveBeenCalledOnce();
+      ).rejects.toThrow('NEXT_REDIRECT /forbidden');
     },
   );
 });

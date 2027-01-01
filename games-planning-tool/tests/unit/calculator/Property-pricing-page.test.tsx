@@ -12,6 +12,9 @@ vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NOT_FOUND');
   },
+  redirect: (path: string) => {
+    throw new Error(`REDIRECT:${path}`);
+  },
 }));
 vi.mock('@/features/nso-calculator/components/CalculatorClient', () => ({
   default: () => null,
@@ -110,5 +113,17 @@ it('prevents an NSO user opening another participating NSO calculator', async ()
   });
   await expect(
     Page({ params: params(String(game.id), otherParticipatingNso.id) }),
-  ).rejects.toThrow('NOT_FOUND');
+  ).rejects.toThrow('REDIRECT:/forbidden');
+});
+
+it('opens the same calculator and drafts when the NSO id is in capitals', async () => {
+  const open = (nsoId: string) =>
+    Page({ params: params(String(game.id), nsoId) });
+  const lower = await open(participatingNso.id);
+  const upper = await open(participatingNso.id.toUpperCase());
+
+  expect(upper.props.travelerDraftKey).toBe(lower.props.travelerDraftKey);
+  expect(upper.props.estimatedCostsDraftKey).toBe(
+    lower.props.estimatedCostsDraftKey,
+  );
 });
