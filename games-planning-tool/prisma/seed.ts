@@ -1097,7 +1097,7 @@ async function seedProperties(gameId: number) {
 
 // sample accreditation periods for 3 people of one NSO, inside the Games dates
 async function seedAccreditationPeriods(gameId: number, nsoId: string) {
-  const [[first, second, third], [hotelA, hotelB]] = await Promise.all([
+  const [[first, second, third], [hotelA, hotelB], types] = await Promise.all([
     prisma.gameMember.findMany({
       where: { gameId, member: { nsoId } },
       orderBy: { member: { lastName: 'asc' } },
@@ -1108,9 +1108,22 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
       orderBy: { displayOrder: 'asc' },
       take: 2,
     }),
+    prisma.gameAccreditationType.findMany({
+      where: { gameId },
+      orderBy: { accreditationTypeId: 'asc' },
+    }),
   ]);
-  // needs 3 people and 2 hotels, skip if the seed data changes
-  if (!first || !second || !third || !hotelA || !hotelB) {
+  const typeA = types[0]?.accreditationTypeId;
+  const typeB = types[1]?.accreditationTypeId ?? typeA;
+  // needs 3 people, 2 hotels and an accreditation type, skip if the seed data changes
+  if (
+    !first ||
+    !second ||
+    !third ||
+    !hotelA ||
+    !hotelB ||
+    typeA === undefined
+  ) {
     console.warn('Skipping accreditation periods: not enough people or hotels');
     return;
   }
@@ -1121,12 +1134,14 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
       {
         gameMemberId: first.id,
         gamePropertyId: hotelA.id,
+        accreditationTypeId: typeA,
         startDate: d('2028-07-14'),
         endDate: d('2028-07-20'),
       },
       {
         gameMemberId: first.id,
         gamePropertyId: hotelB.id,
+        accreditationTypeId: typeB,
         startDate: d('2028-07-21'),
         endDate: d('2028-07-30'),
         status: AccreditationStatus.TENTATIVE,
@@ -1135,6 +1150,7 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
       {
         gameMemberId: second.id,
         gamePropertyId: hotelA.id,
+        accreditationTypeId: typeA,
         startDate: d('2028-07-14'),
         endDate: d('2028-07-30'),
       },
@@ -1142,6 +1158,7 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
       {
         gameMemberId: third.id,
         gamePropertyId: hotelB.id,
+        accreditationTypeId: typeB,
         startDate: d('2028-07-16'),
         endDate: d('2028-07-22'),
         status: AccreditationStatus.DEVIATION,
@@ -1149,6 +1166,7 @@ async function seedAccreditationPeriods(gameId: number, nsoId: string) {
       {
         gameMemberId: third.id,
         gamePropertyId: hotelA.id,
+        accreditationTypeId: typeA,
         startDate: d('2028-07-26'),
         endDate: d('2028-07-30'),
       },
@@ -1427,11 +1445,11 @@ async function main() {
   // Properties (hotels + prices) linked to the game
   await seedProperties(game.id);
 
-  // Accreditation periods (needs the roster and the hotels above)
-  await seedAccreditationPeriods(game.id, nsos.athletics.id);
-
   // Accreditation types enabled for the game
   await seedAccreditationTypes(game.id);
+
+  // Accreditation periods (needs the roster, hotels and accreditation types above)
+  await seedAccreditationPeriods(game.id, nsos.athletics.id);
 
   // Resources (helper function)
   await seedResources();
@@ -1463,6 +1481,7 @@ async function seedAccreditationTypes(gameId: number) {
     where: {
       name: { in: enabledTypes },
     },
+    orderBy: { id: 'asc' },
   });
 
   await prisma.gameAccreditationType.createMany({

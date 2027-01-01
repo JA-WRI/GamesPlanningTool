@@ -8,6 +8,7 @@ const { prismaMock, canEditNso } = vi.hoisted(() => {
     gameNso: { count: vi.fn() },
     gameMember: { findFirst: vi.fn() },
     gameProperty: { findUnique: vi.fn() },
+    gameAccreditationType: { findUnique: vi.fn() },
     game: { findUnique: vi.fn() },
     accreditationPeriod: {
       findMany: vi.fn(),
@@ -36,11 +37,14 @@ const HOTEL_ID = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
 // the id of the hotel linked to the game, what the period stores
 const GAME_HOTEL_ID = 'a1b2c3d4-1111-4222-8333-444455556666';
 const PERIOD_ID = '16fd2706-8baf-433b-82eb-8c7fada847da';
+const EARLIER_ID = '2a9f6f56-6c1a-4a7f-9f3d-4f2b1c0d9e8a';
+const TYPE_ID = 3;
 const day = (value: string) => new Date(`${value}T00:00:00Z`);
 
 const INPUT = {
   gameMemberId: MEMBER_ID,
   propertyId: HOTEL_ID,
+  accreditationTypeId: 3,
   startDate: '2028-07-21',
   endDate: '2028-07-30',
   status: 'CONFIRMED',
@@ -59,6 +63,9 @@ beforeEach(() => {
     gameDeparture: null,
   });
   prismaMock.gameProperty.findUnique.mockResolvedValue({ id: GAME_HOTEL_ID });
+  prismaMock.gameAccreditationType.findUnique.mockResolvedValue({
+    accreditationTypeId: TYPE_ID,
+  });
   prismaMock.game.findUnique.mockResolvedValue({
     startDate: day('2028-07-14'),
     endDate: day('2028-07-30'),
@@ -95,6 +102,7 @@ describe('createAccreditationPeriod', () => {
       data: {
         gameMemberId: MEMBER_ID,
         gamePropertyId: GAME_HOTEL_ID,
+        accreditationTypeId: TYPE_ID,
         startDate: day('2028-07-21'),
         endDate: day('2028-07-30'),
         status: 'CONFIRMED',
@@ -174,6 +182,25 @@ describe('createAccreditationPeriod', () => {
     });
   });
 
+  it('refuses an accreditation type not enabled for the game', async () => {
+    prismaMock.gameAccreditationType.findUnique.mockResolvedValue(null);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: false,
+      error: 'This accreditation type is not available for this Game.',
+    });
+    expect(prismaMock.gameAccreditationType.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          gameId_accreditationTypeId: {
+            gameId: 1,
+            accreditationTypeId: TYPE_ID,
+          },
+        },
+      }),
+    );
+    expect(prismaMock.accreditationPeriod.create).not.toHaveBeenCalled();
+  });
+
   it('refuses an end date before the start date', async () => {
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
@@ -186,15 +213,24 @@ describe('createAccreditationPeriod', () => {
     });
   });
 
-  it('refuses dates outside the Games', async () => {
+  it('refuses dates more than 30 days outside the Games', async () => {
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
-      endDate: '2028-08-02',
+      endDate: '2028-08-30',
     });
     expect(result).toEqual({
       ok: false,
-      error: 'The dates must be between 2028-07-14 and 2028-07-30.',
+      error: 'The dates must be between 2028-06-14 and 2028-08-29.',
     });
+  });
+
+  it('allows 30 days either side of the Games days', async () => {
+    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
+      ...INPUT,
+      startDate: '2028-06-14',
+      endDate: '2028-08-29',
+    });
+    expect(result).toEqual({ ok: true });
   });
 
   it('refuses a period when the Games dates are not set yet', async () => {
@@ -218,15 +254,56 @@ describe('createAccreditationPeriod', () => {
     expect(prismaMock.accreditationPeriod.create).not.toHaveBeenCalled();
   });
 
-  it('allows days before the Games when the person arrives early', async () => {
+  it("allows the person's arrival and departure days", async () => {
     prismaMock.gameMember.findFirst.mockResolvedValue({
-      gameArrival: day('2028-07-11'),
-      gameDeparture: day('2028-07-31'),
+      gameArrival: day('2028-07-01'),
+      gameDeparture: day('2028-08-10'),
     });
     const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
       ...INPUT,
-      startDate: '2028-07-11',
-      endDate: '2028-07-31',
+      startDate: '2028-07-01',
+      endDate: '2028-08-10',
+    });
+    expect(result).toEqual({ ok: true });
+  });
+
+  it("refuses dates outside the person's arrival and departure", async () => {
+    prismaMock.gameMember.findFirst.mockResolvedValue({
+      gameArrival: day('2028-07-01'),
+      gameDeparture: day('2028-08-10'),
+    });
+    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
+      ...INPUT,
+      startDate: '2028-06-30',
+      endDate: '2028-08-10',
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: 'The dates must be between 2028-07-01 and 2028-08-10.',
+    });
+  });
+
+  it('explains when arrival and departure dates are in the wrong order', async () => {
+    prismaMock.gameMember.findFirst.mockResolvedValue({
+      gameArrival: day('2028-07-25'),
+      gameDeparture: day('2028-07-15'),
+    });
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: false,
+      error:
+        "This person's arrival date must be on or before their departure date.",
+    });
+  });
+
+  it('uses the 30-day fallback for a missing travel date', async () => {
+    prismaMock.gameMember.findFirst.mockResolvedValue({
+      gameArrival: day('2028-07-01'),
+      gameDeparture: null,
+    });
+    const result = await createAccreditationPeriod(GAME_ID, NSO_ID, {
+      ...INPUT,
+      startDate: '2028-07-01',
+      endDate: '2028-08-29',
     });
     expect(result).toEqual({ ok: true });
   });
@@ -249,6 +326,97 @@ describe('createAccreditationPeriod', () => {
     expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
       ok: true,
     });
+  });
+
+  it('merges a contiguous identical period into the existing one', async () => {
+    const earlier = {
+      id: EARLIER_ID,
+      gamePropertyId: GAME_HOTEL_ID,
+      accreditationTypeId: TYPE_ID,
+      status: 'CONFIRMED',
+      startDate: day('2028-07-14'),
+      endDate: day('2028-07-20'),
+    };
+    const created = {
+      ...earlier,
+      id: PERIOD_ID,
+      startDate: day('2028-07-21'),
+      endDate: day('2028-07-30'),
+    };
+    prismaMock.accreditationPeriod.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([earlier, created]);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: true,
+    });
+    expect(prismaMock.accreditationPeriod.update).toHaveBeenCalledWith({
+      where: { id: EARLIER_ID },
+      data: { endDate: day('2028-07-30') },
+    });
+    expect(prismaMock.accreditationPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [PERIOD_ID] } },
+    });
+  });
+
+  it('merges a chain of contiguous identical periods', async () => {
+    const first = {
+      id: EARLIER_ID,
+      gamePropertyId: GAME_HOTEL_ID,
+      accreditationTypeId: TYPE_ID,
+      status: 'CONFIRMED',
+      startDate: day('2028-07-14'),
+      endDate: day('2028-07-16'),
+    };
+    const second = {
+      ...first,
+      id: '8b1f7b0e-30c4-4c2d-9b4e-1a2b3c4d5e6f',
+      startDate: day('2028-07-17'),
+      endDate: day('2028-07-20'),
+    };
+    const created = {
+      ...first,
+      id: PERIOD_ID,
+      startDate: day('2028-07-21'),
+      endDate: day('2028-07-30'),
+    };
+    prismaMock.accreditationPeriod.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([first, second, created]);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: true,
+    });
+    expect(prismaMock.accreditationPeriod.update).toHaveBeenCalledWith({
+      where: { id: EARLIER_ID },
+      data: { endDate: day('2028-07-30') },
+    });
+    expect(prismaMock.accreditationPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [second.id, PERIOD_ID] } },
+    });
+  });
+
+  it('leaves identical periods with a gap separate', async () => {
+    const earlier = {
+      id: EARLIER_ID,
+      gamePropertyId: GAME_HOTEL_ID,
+      accreditationTypeId: TYPE_ID,
+      status: 'CONFIRMED',
+      startDate: day('2028-07-14'),
+      endDate: day('2028-07-18'),
+    };
+    const created = {
+      ...earlier,
+      id: PERIOD_ID,
+      startDate: day('2028-07-21'),
+      endDate: day('2028-07-30'),
+    };
+    prismaMock.accreditationPeriod.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([earlier, created]);
+    expect(await createAccreditationPeriod(GAME_ID, NSO_ID, INPUT)).toEqual({
+      ok: true,
+    });
+    expect(prismaMock.accreditationPeriod.update).not.toHaveBeenCalled();
+    expect(prismaMock.accreditationPeriod.deleteMany).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -325,6 +493,39 @@ describe('updateAccreditationPeriod', () => {
     await updateAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID, datesOnly);
     const { data } = prismaMock.accreditationPeriod.update.mock.calls[0][0];
     expect(data.status).toBeUndefined();
+  });
+
+  it('merges an updated period with a contiguous identical neighbour', async () => {
+    prismaMock.accreditationPeriod.count.mockResolvedValue(1);
+    const earlier = {
+      id: EARLIER_ID,
+      gamePropertyId: GAME_HOTEL_ID,
+      accreditationTypeId: TYPE_ID,
+      status: 'CONFIRMED',
+      startDate: day('2028-07-14'),
+      endDate: day('2028-07-20'),
+    };
+    const edited = {
+      ...earlier,
+      id: PERIOD_ID,
+      startDate: day('2028-07-21'),
+      endDate: day('2028-07-30'),
+    };
+    prismaMock.accreditationPeriod.findMany
+      .mockResolvedValueOnce([
+        { startDate: earlier.startDate, endDate: earlier.endDate },
+      ])
+      .mockResolvedValueOnce([earlier, edited]);
+    expect(
+      await updateAccreditationPeriod(GAME_ID, NSO_ID, PERIOD_ID, INPUT),
+    ).toEqual({ ok: true });
+    expect(prismaMock.accreditationPeriod.update).toHaveBeenCalledWith({
+      where: { id: EARLIER_ID },
+      data: { endDate: day('2028-07-30') },
+    });
+    expect(prismaMock.accreditationPeriod.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [PERIOD_ID] } },
+    });
   });
 
   it('refuses an invalid period id', async () => {
