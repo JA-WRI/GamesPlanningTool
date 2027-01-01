@@ -15,14 +15,9 @@ export default function PlanningProgressCard({
   counts: ProgressCounts;
 }) {
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
-  const complete =
-    total === 0 ? 0 : Math.round((counts.COMPLETE / total) * 100);
   if (total === 0) {
     return (
-      <DashboardPanel
-        id="progress-heading"
-        title="Planning Progress – 0% complete"
-      >
+      <DashboardPanel id="progress-heading" title="Planning Progress">
         <p className="mt-6 text-sm text-muted">
           No planning tasks yet. Your progress will appear here once tasks are
           added.
@@ -64,12 +59,9 @@ export default function PlanningProgressCard({
     },
   ];
   return (
-    <DashboardPanel
-      id="progress-heading"
-      title={`Planning Progress – ${complete}% complete`}
-    >
-      <div className="mt-6 flex flex-col items-center justify-center gap-6 sm:flex-row sm:flex-wrap xl:flex-nowrap">
-        <div className="w-full max-w-72 shrink-0">
+    <DashboardPanel id="progress-heading" title="Planning Progress">
+      <div className="mt-3 flex flex-col items-center gap-6">
+        <div className="w-full max-w-72">
           <div
             role="img"
             aria-label={`Planning status breakdown: ${segments
@@ -79,11 +71,14 @@ export default function PlanningProgressCard({
             <DonutChart segments={segments} className="h-64 w-full" />
           </div>
         </div>
-        <div className="w-full max-w-64 rounded-xl border border-muted/20 bg-background p-5 shadow-sm [&_ul]:flex-col [&_ul]:items-start [&_ul]:gap-4">
+
+        <div className="w-full rounded-xl border border-muted/20 bg-background p-3 shadow-sm [&_ul]:flex-row [&_ul]:flex-wrap [&_ul]:justify-center [&_ul]:gap-4">
           <ChartLegend
             items={segments.map((segment) => ({
               ...segment,
-              label: `${segment.label} (${Math.round((segment.value / total) * 100)}%)`,
+              label: `${segment.label} (${Math.round(
+                (segment.value / total) * 100,
+              )}%)`,
             }))}
           />
         </div>
