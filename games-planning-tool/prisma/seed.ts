@@ -1,7 +1,8 @@
-// 50% or more AI-generated
+// 50% or more AI generated code
 // Exceeds 500 lines: mostly seed data so all developer databases share generic content.
 import 'dotenv/config';
 import crypto from 'crypto';
+import { parsePlanningTimestamp } from '../src/features/system-settings/localPlanningTime';
 import { prisma } from '../src/lib/prisma';
 import {
   Role,
@@ -1229,8 +1230,8 @@ async function main() {
       city: 'Los Angeles',
       startDate: d('2028-07-14'),
       endDate: d('2028-07-30'),
-      planningPeriodStart: d('2027-06-01'),
-      planningPeriodEnd: d('2028-05-01'),
+      planningPeriodStart: parsePlanningTimestamp('2027-06-01'),
+      planningPeriodEnd: parsePlanningTimestamp('2028-05-01'),
       isActive: true,
       stepDeadlines: {
         create: [

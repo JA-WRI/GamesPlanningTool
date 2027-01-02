@@ -3,6 +3,7 @@ import 'server-only';
 import { cache } from 'react';
 import {
   formatGameDate,
+  formatPlanningTimestamp,
   validateGameDetails,
 } from '@/features/system-settings/gameDetails';
 import { prisma } from '@/lib/prisma';
@@ -73,8 +74,8 @@ async function isGameDetailsComplete(gameId: number): Promise<boolean> {
     city: game.city,
     startDate: formatGameDate(game.startDate),
     endDate: formatGameDate(game.endDate),
-    planningPeriodStart: formatGameDate(game.planningPeriodStart),
-    planningPeriodEnd: formatGameDate(game.planningPeriodEnd),
+    planningPeriodStart: formatPlanningTimestamp(game.planningPeriodStart),
+    planningPeriodEnd: formatPlanningTimestamp(game.planningPeriodEnd),
   }).ok;
 }
 

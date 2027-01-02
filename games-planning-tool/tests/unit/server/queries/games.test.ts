@@ -13,9 +13,11 @@ vi.mock('@/lib/prisma', () => ({
   prisma: { game: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() } },
 }));
 
+import { Prisma } from '@/generated/prisma/browser';
 import { prisma } from '@/lib/prisma';
 import {
   getGameById,
+  getGamesByStatus,
   getGamesWithNsos,
   updateGame,
   updateGameActive,
@@ -153,7 +155,10 @@ describe('getGameById', () => {
 });
 
 it('updates Game Details without sending an active status to Prisma', async () => {
-  const data = { name: 'Paris 2024', startDate: new Date('2024-07-26') };
+  const data = {
+    name: 'Paris 2024',
+    startDate: new Date('2024-07-26'),
+  };
   await updateGame(8, data);
 
   expect(prisma.game.update).toHaveBeenLastCalledWith({
@@ -175,3 +180,13 @@ it.each([false, true])(
     });
   },
 );
+
+it('lists games without requesting a per-game time zone', async () => {
+  mockRows([]);
+  await getGamesByStatus();
+  expect(findMany.mock.lastCall?.[0]?.select).not.toHaveProperty('timeZone');
+});
+
+it('keeps the planning zone out of the generated Game schema', () => {
+  expect(Prisma.GameScalarFieldEnum).not.toHaveProperty('timeZone');
+});
